@@ -1,0 +1,1 @@
+"""Spatial validation rule functions."""

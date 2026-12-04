@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+.hd_logs/
+.snapshots/
+_converted/
+*.blend
+*.blend1
+
+# Real user housing workspaces
+projects/
+
+# Test project data & intermediate outputs (keep tests/*.py tracked)
+tests/*
+!tests/*.py
