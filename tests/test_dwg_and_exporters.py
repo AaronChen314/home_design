@@ -183,3 +183,119 @@ def test_exporters_dxf_bom_skp(tmp_path: Path) -> None:
     dae_text = Path(skp_res["dae_path"]).read_text(encoding="utf-8")
     assert "<vcount>4 4 4 4 4 4</vcount>" in dae_text
     assert Path(skp_res["skp_ruby_bridge"]).exists()
+
+
+def test_circle_extraction_and_furniture_hints_dedup_labels(tmp_path: Path) -> None:
+    doc = ezdxf.new("R2018")
+    doc.units = ezdxf.units.MM
+    for lname in ("H活动家具", "G固定家具", "B标注", "Y原始墙体"):
+        doc.layers.add(lname)
+    msp = doc.modelspace()
+
+    # Outer & inner double-line bookcase frame (2147x450 vs 2107x410 -> inner must be deduplicated)
+    msp.add_lwpolyline([(0, 0), (2147, 0), (2147, 450), (0, 450)], close=True, dxfattribs={"layer": "G固定家具"})
+    msp.add_lwpolyline([(20, 20), (2127, 20), (2127, 430), (20, 430)], close=True, dxfattribs={"layer": "G固定家具"})
+    # Round tea table (diameter 1100mm)
+    msp.add_circle((4000, 1500), radius=550.0, dxfattribs={"layer": "H活动家具"})
+    # Wall rectangle on skipped wall layer (must NOT enter furniture_hints)
+    msp.add_lwpolyline([(0, 3000), (5000, 3000), (5000, 3240), (0, 3240)], close=True, dxfattribs={"layer": "Y原始墙体"})
+    # Nearby MTEXT labels
+    msp.add_mtext("书柜", dxfattribs={"layer": "B标注", "insert": (1000, 220)})
+    msp.add_mtext("茶桌", dxfattribs={"layer": "B标注", "insert": (4000, 1500)})
+
+    dxf_path = tmp_path / "furn_hints.dxf"
+    doc.saveas(str(dxf_path))
+    res = parse_dwg_sheet(dxf_path, "sheet_01", tmp_path / "out")
+    cand = json.loads(Path(res["candidates_json"]).read_text(encoding="utf-8"))
+
+    assert len(cand["circles"]) == 1
+    assert cand["circles"][0]["diameter_mm"] == 1100.0
+    hints = cand["furniture_hints"]
+    assert len(hints) == 2
+    cab_hint = next(h for h in hints if h["layer"] == "G固定家具")
+    assert cab_hint["size_mm"] == [2147.0, 450.0]
+    assert "书柜" in cab_hint["nearby_labels"]
+    circle_hint = next(h for h in hints if h["shape"] == "circle")
+    assert circle_hint["size_mm"] == [1100.0, 1100.0]
+    assert "茶桌" in circle_hint["nearby_labels"]
+
+
+def test_open_polyline_curtain_and_small_insert_extraction(tmp_path: Path) -> None:
+    from hd.dwg.furn_extract import extract_furniture_hints
+
+    inserts = [
+        {"id": "ins_curt", "layer": "F-窗帘", "bbox_mm": [100.0, 200.0, 158.0, 1012.0], "size_mm": [58.0, 812.0], "rot_deg": 0.0},
+        {"id": "ins_head", "layer": "G-洁具", "bbox_mm": [1000.0, 500.0, 1376.0, 749.0], "size_mm": [376.0, 249.0], "rot_deg": 0.0},
+        {"id": "ins_tiny", "layer": "G-洁具", "bbox_mm": [0.0, 0.0, 30.0, 30.0], "size_mm": [30.0, 30.0], "rot_deg": 0.0},
+    ]
+    polylines = [
+        # Zero-height horizontal open polyline (length 2200mm) MUST survive dedup and get >=40mm min dimension
+        {"id": "pl_open_h", "layer": "G固定家具", "closed": False, "points": [[2000.0, 4000.0], [4200.0, 4000.0]]},
+        # Short open polyline < 450mm MUST be filtered out
+        {"id": "pl_short", "layer": "G固定家具", "closed": False, "points": [[0.0, 0.0], [300.0, 0.0]]},
+    ]
+    lines = [
+        {"id": "ln_feat", "layer": "G固定家具", "start": [22712.9, 18789.2], "end": [26672.9, 18789.2]},
+        {"id": "ln_short", "layer": "G固定家具", "start": [0.0, 0.0], "end": [200.0, 0.0]},
+    ]
+    hints = extract_furniture_hints(inserts, polylines, [], [], lines=lines)
+    by_ref = {h["source_ref"]: h for h in hints}
+    assert "ins_curt" in by_ref and by_ref["ins_curt"]["size_mm"] == [58.0, 812.0]
+    assert "ins_head" in by_ref
+    assert "ins_tiny" not in by_ref
+    assert "pl_open_h" in by_ref
+    assert by_ref["pl_open_h"]["shape"] == "open_line"
+    assert by_ref["pl_open_h"]["size_mm"] == [2200.0, 40.0]
+    assert "pl_short" not in by_ref
+    assert "ln_feat" in by_ref and by_ref["ln_feat"]["shape"] == "open_line"
+    assert by_ref["ln_feat"]["size_mm"] == [3960.0, 40.0]
+    assert "ln_short" not in by_ref
+
+    doc = ezdxf.new("R2018")
+    doc.units = ezdxf.units.MM
+    doc.layers.add("G固定家具")
+    doc.modelspace().add_line((500.0, 1000.0), (4460.0, 1000.0), dxfattribs={"layer": "G固定家具"})
+    dxf_path = tmp_path / "open_line_dxf.dxf"
+    doc.saveas(str(dxf_path))
+    parsed = parse_dwg_sheet(dxf_path, "sheet_01", tmp_path / "out_ln")
+    cand = json.loads(Path(parsed["candidates_json"]).read_text(encoding="utf-8"))
+    assert any(h["shape"] == "open_line" and h["size_mm"] == [3960.0, 40.0] for h in cand["furniture_hints"])
+
+
+def test_elevation_map_and_cli(tmp_path: Path, capsys) -> None:
+    from hd.cli import main as cli_main
+    from hd.dwg.elevation_svg import render_elevation_map
+
+    base_path = tmp_path / "base_shell.json"
+    base_path.write_text(json.dumps({
+        "schema_version": "1.0", "unit": "mm", "project_name": "ElevationDemo", "ceiling_height_mm": 2850.0,
+        "outer_boundary": [[0.0, 0.0], [6000.0, 0.0], [6000.0, 5000.0], [0.0, 5000.0]],
+        "walls": [
+            {"id": "w_s", "start": [100.0, 100.0], "end": [5900.0, 100.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_e", "start": [5900.0, 100.0], "end": [5900.0, 4900.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_n", "start": [5900.0, 4900.0], "end": [100.0, 4900.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_w", "start": [100.0, 4900.0], "end": [100.0, 100.0], "thickness_mm": 200.0, "load_bearing": True},
+        ],
+        "openings": [
+            # Connected L-corner windows sharing sill=500, height=1500 -> clustered into ONE W01
+            {"id": "win_e", "kind": "window", "wall_id": "w_e", "offset_mm": 2800.0, "width_mm": 2000.0, "height_mm": 1500.0, "sill_mm": 500.0},
+            {"id": "win_n", "kind": "window", "wall_id": "w_n", "offset_mm": 0.0, "width_mm": 2200.0, "height_mm": 1500.0, "sill_mm": 500.0},
+            {"id": "sd_s", "kind": "sliding_door", "wall_id": "w_s", "offset_mm": 1000.0, "width_mm": 2400.0, "height_mm": 2150.0, "sill_mm": 0.0},
+            {"id": "d_main", "kind": "door", "wall_id": "w_w", "offset_mm": 1000.0, "width_mm": 1200.0, "height_mm": 2200.0, "sill_mm": 0.0, "swing": "in_left"},
+        ],
+        "rooms": [{"id": "r1", "name": "客厅", "polygon": [[200.0, 200.0], [5800.0, 200.0], [5800.0, 4800.0], [200.0, 4800.0]]}],
+    }), encoding="utf-8")
+
+    res = render_elevation_map(base_path, tmp_path / "elev_direct")
+    assert res["ceiling_height_mm"] == 2850
+    assert res["window_group_count"] == 3
+    ids = {g["id"] for g in res["window_groups"]}
+    assert ids == {"W01", "SD01", "D01"}
+    svg_txt = Path(str(res["svg_path"])).read_text(encoding="utf-8")
+    assert "Ceiling = 2850 mm" in svg_txt and "W01: 离地 500 / 窗高 1500 / 顶 +2000mm" in svg_txt
+
+    rc = cli_main(["elevation-map", str(base_path), "-o", str(tmp_path / "elev_cli")])
+    assert rc == 0
+    out_txt = capsys.readouterr().out.strip()
+    assert len(out_txt.splitlines()) < 25
+    assert json.loads(out_txt)["window_group_count"] == 3

@@ -13,6 +13,8 @@ from hd.assets.normalizer import find_blender_binary, parse_size_mm, prep_asset
 from hd.blender.auto_render import render_blend_view
 from hd.blender.build_floor import build_floor_via_blender
 from hd.dwg.converter import blender_install_hint, find_oda_converter, oda_install_hint
+from hd.dwg.elevation_svg import render_elevation_map
+from hd.dwg.overlay import render_alpha_overlay
 from hd.dwg.parser import parse_dwg_sheet
 from hd.dwg.splitter import inspect_dwg
 from hd.exporters.to_bom import export_bom
@@ -82,6 +84,18 @@ def _build_parser() -> argparse.ArgumentParser:
     p_parse.add_argument("-o", "--out-dir", type=Path, required=True)
     p_parse.add_argument("--gap", type=float, default=2000.0)
 
+    p_ovl = sub.add_parser("overlay", help="Render 1:1 alpha overlay (CAD vs BaseShell/VariantState + 4 quadrants)")
+    p_ovl.add_argument("input_path", type=Path)
+    p_ovl.add_argument("--sheet", required=True)
+    p_ovl.add_argument("--base", type=Path, required=True)
+    p_ovl.add_argument("--state", type=Path, default=None)
+    p_ovl.add_argument("-o", "--out-dir", type=Path, required=True)
+    p_ovl.add_argument("--gap", type=float, default=2000.0)
+
+    p_elev = sub.add_parser("elevation-map", help="Render window/door elevation markers (W01..Wn, ceiling height)")
+    p_elev.add_argument("base_path", type=Path)
+    p_elev.add_argument("-o", "--out-dir", type=Path, required=True)
+
     p_solve = sub.add_parser("solve-check", help="Solve relative placements, validate clearances, refresh layout_2d.svg")
     p_solve.add_argument("state_path", type=Path)
     p_solve.add_argument("--no-write", action="store_true")
@@ -142,6 +156,16 @@ def main(argv: list[str] | None = None) -> int:
             "annotated_png": res["annotated_png"],
         }
         _emit(compact)
+        return 0
+    if args.cmd == "overlay":
+        _emit(
+            render_alpha_overlay(
+                args.input_path, args.sheet, args.base, args.out_dir, state_path=args.state, gap_mm=args.gap
+            )
+        )
+        return 0
+    if args.cmd == "elevation-map":
+        _emit(render_elevation_map(args.base_path, args.out_dir))
         return 0
     if args.cmd == "solve-check":
         report = run_solve_check(args.state_path, write_state=(not args.no_write))

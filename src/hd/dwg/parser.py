@@ -18,6 +18,7 @@ from hd.dwg.cad_svg import (
     render_cad_svg,
 )
 from hd.dwg.converter import ensure_dxf
+from hd.dwg.furn_extract import extract_furniture_hints
 from hd.dwg.splitter import cluster_modelspace_sheets, entity_bounds_2d
 
 
@@ -96,6 +97,7 @@ def parse_dwg_sheet(
     lines: list[dict[str, object]] = []
     polylines: list[dict[str, object]] = []
     arcs: list[dict[str, object]] = []
+    circles: list[dict[str, object]] = []
     inserts: list[dict[str, object]] = []
     texts: list[dict[str, object]] = []
     overlays: list[tuple[float, float, str]] = []
@@ -174,6 +176,15 @@ def parse_dwg_sheet(
                     "door_radius_candidate": bool(600.0 <= r <= 1200.0),
                 }
             )
+        elif dtype == "CIRCLE":
+            cx, cy = round(ent.dxf.center.x - ax, 2), round(ent.dxf.center.y - ay, 2)
+            r = round(float(ent.dxf.radius), 2)
+            diam = round(r * 2.0, 2)
+            oid = f"O{len(circles)+1:02d}"
+            bbox_mm = [round(cx - r, 1), round(cy - r, 1), round(cx + r, 1), round(cy + r, 1)]
+            circles.append({"id": oid, "layer": layer, "center": [cx, cy], "diameter_mm": diam, "bbox_mm": bbox_mm})
+            if diam >= 300.0:
+                overlays.append((cx, cy, oid))
         elif dtype == "INSERT":
             ix, iy = round(ent.dxf.insert.x - ax, 2), round(ent.dxf.insert.y - ay, 2)
             bid = f"B{len(inserts)+1:02d}"
@@ -236,6 +247,7 @@ def parse_dwg_sheet(
         geom_norm, out_dir / "annotated.svg", overlays=overlays, png_width=2200
     )
 
+    furniture_hints = extract_furniture_hints(inserts, polylines, circles, texts, lines=lines)
     min_nx, max_nx = (min(norm_xs), max(norm_xs)) if norm_xs else (0.0, 1000.0)
     min_ny, max_ny = (min(norm_ys), max(norm_ys)) if norm_ys else (0.0, 1000.0)
     candidates = {
@@ -250,8 +262,10 @@ def parse_dwg_sheet(
         "lines": lines,
         "polylines": polylines,
         "arcs": arcs,
+        "circles": circles,
         "inserts": inserts,
         "texts": texts,
+        "furniture_hints": furniture_hints,
     }
     cand_path = out_dir / "candidates.json"
     cand_path.write_text(json.dumps(candidates, ensure_ascii=False, indent=2), encoding="utf-8")
