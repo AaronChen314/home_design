@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -17,11 +16,12 @@ from hd.schema import (
     VariantState,
     Wall,
 )
-from hd.spatial.geom import (
-    inward_wall_normal,
-    item_front_vector,
-    line_intersection_2d,
-    wall_unit_vectors,
+from hd.spatial.placement import (
+    ITEM_RELATIVE_MODES,
+    solve_against_wall,
+    solve_corner,
+    solve_in_opening,
+    solve_relative_to_item,
 )
 
 
@@ -115,64 +115,10 @@ def load_scene(state_path: Path) -> ResolvedScene:
     )
 
 
-def _wall_rot_deg(nx: float, ny: float) -> float:
-    return round(math.degrees(math.atan2(-nx, ny)) % 360.0, 3)
-
-
-def _solve_against_wall(
-    item: SceneItem,
-    wall: Wall,
-    room_poly: Polygon,
-    *,
-    force_center: bool = False,
-) -> Transform3D:
-    length, ux, uy, _, _ = wall_unit_vectors(wall)
-    nx, ny = inward_wall_normal(wall, room_poly)
-    w, d, _ = item.size_mm
-    p = item.placement
-    if force_center or p.align == "center":
-        s = length / 2.0 + p.offset_mm
-    elif p.align == "start":
-        s = w / 2.0 + p.offset_mm
-    else:
-        s = length - w / 2.0 - p.offset_mm
-
-    dist = wall.thickness_mm / 2.0 + d / 2.0 + p.gap_mm
-    x = wall.start[0] + ux * s + nx * dist
-    y = wall.start[1] + uy * s + ny * dist
-    return Transform3D(x_mm=round(x, 2), y_mm=round(y, 2), z_mm=0.0, rot_deg=_wall_rot_deg(nx, ny))
-
-
-def _solve_corner(
-    item: SceneItem,
-    w1: Wall,
-    w2: Wall,
-    room_poly: Polygon,
-) -> Transform3D:
-    _, u1x, u1y, _, _ = wall_unit_vectors(w1)
-    _, u2x, u2y, _, _ = wall_unit_vectors(w2)
-    n1x, n1y = inward_wall_normal(w1, room_poly)
-    n2x, n2y = inward_wall_normal(w2, room_poly)
-    w, d, _ = item.size_mm
-    p = item.placement
-
-    off1 = w1.thickness_mm / 2.0 + d / 2.0 + p.gap_mm
-    off2 = w2.thickness_mm / 2.0 + w / 2.0 + p.offset_mm
-    p1 = (w1.start[0] + n1x * off1, w1.start[1] + n1y * off1)
-    p2 = (w2.start[0] + n2x * off2, w2.start[1] + n2y * off2)
-    pt = line_intersection_2d(p1, (u1x, u1y), p2, (u2x, u2y))
-    if pt is None:
-        raise ValueError(
-            f"Item '{item.id}' corner placement failed: walls '{w1.id}' and '{w2.id}' are parallel"
-        )
-    return Transform3D(
-        x_mm=round(pt[0], 2), y_mm=round(pt[1], 2), z_mm=0.0, rot_deg=_wall_rot_deg(n1x, n1y)
-    )
-
-
 def _solve_single_item(
     item: SceneItem,
     wall_map: dict[str, Wall],
+    opening_map: dict[str, Opening],
     room_polys: dict[str, Polygon],
     solved_items: dict[str, SceneItem],
 ) -> Transform3D:
@@ -186,9 +132,17 @@ def _solve_single_item(
     if p.mode in ("against_wall", "fill_wall"):
         if not p.wall_id or p.wall_id not in wall_map:
             raise ValueError(f"Item '{item.id}' ({p.mode}) requires valid wall_id, got '{p.wall_id}'")
-        return _solve_against_wall(
+        return solve_against_wall(
             item, wall_map[p.wall_id], room_poly, force_center=(p.mode == "fill_wall")
         )
+
+    if p.mode == "in_opening":
+        if not p.opening_id or p.opening_id not in opening_map:
+            raise ValueError(f"Item '{item.id}' (in_opening) requires valid opening_id, got '{p.opening_id}'")
+        op = opening_map[p.opening_id]
+        if op.wall_id not in wall_map:
+            raise ValueError(f"Opening '{op.id}' on item '{item.id}' references unknown wall_id '{op.wall_id}'")
+        return solve_in_opening(item, op, wall_map[op.wall_id], room_poly)
 
     if p.mode == "corner":
         if not p.wall_id or p.wall_id not in wall_map:
@@ -197,27 +151,14 @@ def _solve_single_item(
             raise ValueError(
                 f"Item '{item.id}' (corner) requires valid secondary_wall_id, got '{p.secondary_wall_id}'"
             )
-        return _solve_corner(item, wall_map[p.wall_id], wall_map[p.secondary_wall_id], room_poly)
+        return solve_corner(item, wall_map[p.wall_id], wall_map[p.secondary_wall_id], room_poly)
 
-    if p.mode == "in_front_of":
+    if p.mode in ITEM_RELATIVE_MODES:
         if not p.target_item_id or p.target_item_id not in solved_items:
             raise ValueError(
-                f"Item '{item.id}' (in_front_of) requires solved target_item_id, got '{p.target_item_id}'"
+                f"Item '{item.id}' ({p.mode}) requires solved target_item_id, got '{p.target_item_id}'"
             )
-        target = solved_items[p.target_item_id]
-        ttf = target.computed_transform
-        assert ttf is not None
-        fx, fy = item_front_vector(ttf.rot_deg)
-        rx, ry = (fy, -fx)
-        dist = target.size_mm[1] / 2.0 + item.size_mm[1] / 2.0 + p.gap_mm
-        x = ttf.x_mm + fx * dist + rx * p.offset_mm
-        y = ttf.y_mm + fy * dist + ry * p.offset_mm
-        return Transform3D(
-            x_mm=round(x, 2),
-            y_mm=round(y, 2),
-            z_mm=0.0,
-            rot_deg=round((ttf.rot_deg + p.rot_deg) % 360.0, 3),
-        )
+        return solve_relative_to_item(item, solved_items[p.target_item_id])
 
     if p.mode == "center":
         c = room_poly.centroid
@@ -244,6 +185,7 @@ def _solve_single_item(
 def solve_scene(scene: ResolvedScene) -> ResolvedScene:
     """Resolve all SceneItem placement specs into global millimeter Transform3D."""
     wall_map = {w.id: w for w in scene.active_walls}
+    opening_map = {op.id: op for op in scene.active_openings}
     room_polys = {r.id: Polygon(r.polygon) for r in scene.rooms}
     pending = list(scene.items)
     solved_map: dict[str, SceneItem] = {}
@@ -252,17 +194,17 @@ def solve_scene(scene: ResolvedScene) -> ResolvedScene:
         progressed = False
         next_pending: list[SceneItem] = []
         for item in pending:
-            if item.placement.mode == "in_front_of" and not (item.locked_by_user and item.computed_transform):
+            if item.placement.mode in ITEM_RELATIVE_MODES and not (item.locked_by_user and item.computed_transform):
                 tid = item.placement.target_item_id
                 if tid and tid not in solved_map and any(x.id == tid for x in scene.items):
                     next_pending.append(item)
                     continue
-            item.computed_transform = _solve_single_item(item, wall_map, room_polys, solved_map)
+            item.computed_transform = _solve_single_item(item, wall_map, opening_map, room_polys, solved_map)
             solved_map[item.id] = item
             progressed = True
         if not progressed:
             ids = [x.id for x in next_pending]
-            raise ValueError(f"Cyclic or unresolved in_front_of dependency among items: {ids}")
+            raise ValueError(f"Cyclic or unresolved item-relative dependency among items: {ids}")
         pending = next_pending
 
     scene.variant.items = [solved_map[it.id] for it in scene.items]

@@ -148,3 +148,137 @@ def test_multi_room_variants_pass_and_snapshot(tmp_path: Path) -> None:
         assert report.snapshot_path and Path(report.snapshot_path).exists()
         svg = Path(report.layout_svg_path)
         assert svg.exists() and "<svg" in svg.read_text(encoding="utf-8")
+
+
+def test_group_id_clearance_and_chair_tuck_exemptions(tmp_path: Path) -> None:
+    # 1. Dining table + chair tucked 120mm under table edge in same group => PASS
+    dining_items = [
+        {
+            "id": "dining_table",
+            "name": "餐桌",
+            "category": "table",
+            "group_id": "dining_set",
+            "room_id": "r1",
+            "size_mm": [1600.0, 900.0, 750.0],
+            "placement": {"mode": "center"},
+        },
+        {
+            "id": "dining_chair",
+            "name": "餐椅",
+            "category": "chair",
+            "group_id": "dining_set",
+            "room_id": "r1",
+            "size_mm": [480.0, 480.0, 820.0],
+            "placement": {"mode": "in_front_of", "target_item_id": "dining_table", "gap_mm": -120.0, "rot_deg": 180.0},
+        },
+    ]
+    report_dining = run_solve_check(_make_rule_project(tmp_path / "ok_dining", items=dining_items))
+    assert report_dining.ok, f"Unexpected dining issues: {[i.model_dump() for i in report_dining.issues]}"
+
+    # 2. Desk + chair in same group_id => exempt from desk front clearance (150mm < 700mm)
+    study_items = [
+        {
+            "id": "desk_01",
+            "name": "书桌",
+            "category": "desk",
+            "group_id": "study_set",
+            "room_id": "r1",
+            "size_mm": [1400.0, 700.0, 750.0],
+            "placement": {"mode": "against_wall", "wall_id": "w_n", "align": "center"},
+        },
+        {
+            "id": "desk_chair",
+            "name": "书椅",
+            "category": "chair",
+            "group_id": "study_set",
+            "room_id": "r1",
+            "size_mm": [520.0, 520.0, 900.0],
+            "placement": {"mode": "in_front_of", "target_item_id": "desk_01", "gap_mm": 150.0, "rot_deg": 180.0},
+        },
+    ]
+    report_study = run_solve_check(_make_rule_project(tmp_path / "ok_study", items=study_items))
+    assert report_study.ok, f"Unexpected study issues: {[i.model_dump() for i in report_study.issues]}"
+
+    # Chair overlapped >200mm (300mm) or ungrouped must still fail
+    bad_items = [
+        {
+            "id": "dining_table",
+            "name": "餐桌",
+            "category": "table",
+            "group_id": "dining_set",
+            "room_id": "r1",
+            "size_mm": [1600.0, 900.0, 750.0],
+            "placement": {"mode": "center"},
+        },
+        {
+            "id": "dining_chair",
+            "name": "餐椅",
+            "category": "chair",
+            "group_id": "dining_set",
+            "room_id": "r1",
+            "size_mm": [480.0, 480.0, 820.0],
+            "placement": {"mode": "in_front_of", "target_item_id": "dining_table", "gap_mm": -300.0, "rot_deg": 180.0},
+        },
+    ]
+    report_bad = run_solve_check(_make_rule_project(tmp_path / "bad_tuck", items=bad_items))
+    assert not report_bad.ok
+    assert any(i.code == "ITEM_COLLISION" for i in report_bad.issues)
+
+    # Vertical Z non-overlap: bay-window curtain at z_mm=450 above 450mm sill must NOT collide
+    stacked_items = [
+        {
+            "id": "bay_sill",
+            "name": "主卧飘窗",
+            "category": "other",
+            "room_id": "r1",
+            "size_mm": [2000.0, 500.0, 450.0],
+            "placement": {"mode": "absolute", "position_mm": [2000.0, 2000.0, 0.0]},
+        },
+        {
+            "id": "bay_curtain",
+            "name": "飘窗窗帘",
+            "category": "other",
+            "room_id": "r1",
+            "size_mm": [2000.0, 120.0, 2200.0],
+            "placement": {"mode": "absolute", "position_mm": [2000.0, 1850.0, 450.0]},
+        },
+    ]
+    report_stacked = run_solve_check(_make_rule_project(tmp_path / "ok_stacked_z", items=stacked_items))
+    assert report_stacked.ok, f"Unexpected stacked Z issues: {[i.model_dump() for i in report_stacked.issues]}"
+
+    # Recessed window-niche curtain inside opening Z-span passes; item below sill_mm still fails WALL_COLLISION
+    base_win = {
+        "schema_version": "1.0", "unit": "mm",
+        "outer_boundary": [[0.0, 0.0], [5000.0, 0.0], [5000.0, 5000.0], [0.0, 5000.0]],
+        "walls": [
+            {"id": "w_s", "start": [140.0, 140.0], "end": [4860.0, 140.0], "thickness_mm": 280.0, "load_bearing": True},
+            {"id": "w_e", "start": [4860.0, 140.0], "end": [4860.0, 4860.0], "thickness_mm": 280.0, "load_bearing": True},
+            {"id": "w_n", "start": [4860.0, 4860.0], "end": [140.0, 4860.0], "thickness_mm": 280.0, "load_bearing": True},
+            {"id": "w_w", "start": [140.0, 4860.0], "end": [140.0, 140.0], "thickness_mm": 280.0, "load_bearing": True},
+        ],
+        "openings": [{"id": "win_e", "kind": "window", "wall_id": "w_e", "offset_mm": 1200.0, "width_mm": 2000.0, "height_mm": 1950.0, "sill_mm": 450.0}],
+        "fixed_obstacles": [],
+        "rooms": [{"id": "r1", "name": "次卧", "polygon": [[280.0, 280.0], [4720.0, 280.0], [4720.0, 4720.0], [280.0, 4720.0]]}],
+    }
+    niche_dir = tmp_path / "niche_ok"
+    (niche_dir / "base").mkdir(parents=True)
+    (niche_dir / "variants" / "v1").mkdir(parents=True)
+    (niche_dir / "base" / "base_shell.json").write_text(json.dumps(base_win), encoding="utf-8")
+    ok_niche = {
+        "schema_version": "1.0", "variant_id": "v1", "base_shell_path": "../../base/base_shell.json",
+        "items": [{"id": "curt_niche", "name": "窗帘", "category": "other", "room_id": "r1", "size_mm": [100.0, 1800.0, 1940.0],
+                   "placement": {"mode": "absolute", "position_mm": [4860.0, 2340.0, 452.0]}}],
+    }
+    ok_sp = niche_dir / "variants" / "v1" / "state.json"
+    ok_sp.write_text(json.dumps(ok_niche), encoding="utf-8")
+    assert run_solve_check(ok_sp).ok
+
+    bad_niche = {
+        "schema_version": "1.0", "variant_id": "v1", "base_shell_path": "../../base/base_shell.json",
+        "items": [{"id": "low_box", "name": "踢脚柜", "category": "cabinet", "room_id": "r1", "size_mm": [100.0, 1800.0, 400.0],
+                   "placement": {"mode": "absolute", "position_mm": [4860.0, 2340.0, 0.0]}}],
+    }
+    bad_sp = niche_dir / "variants" / "v1" / "bad_state.json"
+    bad_sp.write_text(json.dumps(bad_niche), encoding="utf-8")
+    bad_rep = run_solve_check(bad_sp)
+    assert not bad_rep.ok and any(i.code == "WALL_COLLISION" for i in bad_rep.issues)

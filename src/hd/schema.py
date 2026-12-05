@@ -7,6 +7,21 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 Point2D = tuple[float, float]
+ItemSymbol = Literal[
+    "curtain",
+    "sheer",
+    "feature_wall",
+    "sill",
+    "sink_cabinet",
+    "cooktop_cabinet",
+    "shower_3panel",
+    "shower_l",
+    "shower_arc",
+    "fireplace",
+    "screen",
+    "tatami",
+    "open_shelf",
+]
 
 
 class Wall(BaseModel):
@@ -19,6 +34,7 @@ class Wall(BaseModel):
     height_mm: float = Field(default=2800.0, gt=0)
     load_bearing: bool = False
     room_ids: list[str] = Field(default_factory=list)
+    polygon_mm: Optional[list[Point2D]] = None
 
 
 class Opening(BaseModel):
@@ -85,15 +101,28 @@ class CabinetLOD200(BaseModel):
     door_gap_mm: float = Field(default=2.5, ge=0.0)
     toe_kick_mm: float = Field(default=100.0, ge=0.0)
     handle_style: Literal["hidden_j", "long_bar", "knob", "push"] = "hidden_j"
+    front_style: Literal["solid_doors", "open_shelf", "glass_doors"] = "solid_doors"
     finish: str = "warm_walnut"
 
 
 class PlacementSpec(BaseModel):
     """Relative placement intent resolved deterministically by spatial.solver."""
 
-    mode: Literal["against_wall", "in_front_of", "corner", "fill_wall", "center", "absolute"]
+    mode: Literal[
+        "against_wall",
+        "in_front_of",
+        "beside_left",
+        "beside_right",
+        "behind",
+        "corner",
+        "fill_wall",
+        "center",
+        "in_opening",
+        "absolute",
+    ]
     wall_id: Optional[str] = None
     secondary_wall_id: Optional[str] = None
+    opening_id: Optional[str] = None
     target_item_id: Optional[str] = None
     align: Literal["start", "center", "end"] = "center"
     offset_mm: float = 0.0
@@ -120,13 +149,17 @@ class SceneItem(BaseModel):
         "other",
     ]
     room_id: str
+    shape: Literal["rect", "circle"] = "rect"
+    group_id: Optional[str] = None
     size_mm: tuple[float, float, float]
     placement: PlacementSpec
     computed_transform: Optional[Transform3D] = None
     lod200: Optional[CabinetLOD200] = None
+    symbol: Optional[ItemSymbol] = None
     asset_id: Optional[str] = None
     min_front_clearance_mm: Optional[float] = None
     locked_by_user: bool = False
+    polygon_mm: Optional[list[Point2D]] = None
 
 
 class CameraPreset(BaseModel):

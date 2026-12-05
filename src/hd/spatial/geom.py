@@ -22,7 +22,9 @@ def wall_unit_vectors(wall: Wall) -> tuple[float, float, float, float, float]:
 
 
 def wall_polygon(wall: Wall) -> Polygon:
-    """Build rectangular Shapely Polygon representing wall footprint."""
+    """Build rectangular (or custom polygon_mm) Shapely Polygon representing wall footprint."""
+    if wall.polygon_mm and len(wall.polygon_mm) >= 3:
+        return Polygon(wall.polygon_mm)
     length, ux, uy, nx, ny = wall_unit_vectors(wall)
     half_t = wall.thickness_mm / 2.0
     sx, sy = wall.start
@@ -37,10 +39,20 @@ def wall_polygon(wall: Wall) -> Polygon:
 
 
 def item_polygon(item: SceneItem, transform: Transform3D | None = None) -> Polygon:
-    """Build oriented Shapely Polygon for a SceneItem using its transform."""
+    """Build oriented Shapely Polygon (custom polygon_mm, circular buffer, or box) for a SceneItem."""
+    if item.polygon_mm and len(item.polygon_mm) >= 3:
+        base_poly = Polygon(item.polygon_mm)
+        if transform is not None and item.computed_transform is not None:
+            dx = transform.x_mm - item.computed_transform.x_mm
+            dy = transform.y_mm - item.computed_transform.y_mm
+            if abs(dx) > 1e-6 or abs(dy) > 1e-6:
+                return translate(base_poly, xoff=dx, yoff=dy)
+        return base_poly
     tf = transform or item.computed_transform
     if tf is None:
         raise ValueError(f"Item '{item.id}' has no computed_transform")
+    if item.shape == "circle":
+        return Point(tf.x_mm, tf.y_mm).buffer(item.size_mm[0] / 2.0, quad_segs=16)
     w, d, _ = item.size_mm
     rect = box(-w / 2.0, -d / 2.0, w / 2.0, d / 2.0)
     rotated = rotate(rect, tf.rot_deg, origin=(0.0, 0.0), use_radians=False)

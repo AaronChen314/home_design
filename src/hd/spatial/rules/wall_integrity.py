@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from shapely.geometry import Polygon, box
+from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
-from hd.schema import DiagnosticIssue
-from hd.spatial.geom import item_polygon, wall_polygon
+from hd.schema import DiagnosticIssue, Opening
+from hd.spatial.geom import item_polygon, wall_polygon, wall_unit_vectors
 from hd.spatial.solver import ResolvedScene
 
 
@@ -52,11 +52,16 @@ def check_wall_and_boundary_collisions(scene: ResolvedScene) -> list[DiagnosticI
     issues: list[DiagnosticIssue] = []
     outer_poly = Polygon(scene.base_shell.outer_boundary)
     wall_polys = [(w, wall_polygon(w)) for w in scene.active_walls]
+    openings_by_wall: dict[str, list[Opening]] = {}
+    for op in scene.active_openings:
+        openings_by_wall.setdefault(op.wall_id, []).append(op)
     room_names = {r.id: r.name for r in scene.rooms}
 
     for item in scene.items:
         it_poly = item_polygon(item)
         rname = room_names.get(item.room_id, item.room_id)
+        z0 = item.computed_transform.z_mm if item.computed_transform else 0.0
+        z1 = z0 + item.size_mm[2]
 
         if not outer_poly.buffer(2.0).contains(it_poly):
             outside_area = it_poly.difference(outer_poly).area
@@ -75,11 +80,21 @@ def check_wall_and_boundary_collisions(scene: ResolvedScene) -> list[DiagnosticI
                 )
 
         for wall, w_poly in wall_polys:
-            inter = it_poly.intersection(w_poly)
+            eff_w_poly = w_poly
+            op_cuts = []
+            for op in openings_by_wall.get(wall.id, []):
+                if op.sill_mm <= z0 + 5.0 and (op.sill_mm + op.height_mm) >= z1 - 5.0:
+                    _, ux, uy, _, _ = wall_unit_vectors(wall)
+                    p1 = (wall.start[0] + ux * op.offset_mm, wall.start[1] + uy * op.offset_mm)
+                    p2 = (wall.start[0] + ux * (op.offset_mm + op.width_mm), wall.start[1] + uy * (op.offset_mm + op.width_mm))
+                    op_cuts.append(LineString([p1, p2]).buffer(wall.thickness_mm / 2.0 + 5.0, cap_style=2))
+            if op_cuts:
+                eff_w_poly = w_poly.difference(unary_union(op_cuts))
+            inter = it_poly.intersection(eff_w_poly)
             if inter.area > 50.0:
                 ix1, iy1, ix2, iy2 = inter.bounds
                 depth_mm = round(min(ix2 - ix1, iy2 - iy1), 1)
-                hint = _penetration_hint(it_poly.bounds, w_poly.bounds)
+                hint = _penetration_hint(it_poly.bounds, eff_w_poly.bounds)
                 issues.append(
                     DiagnosticIssue(
                         code="WALL_COLLISION",

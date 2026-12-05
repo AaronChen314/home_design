@@ -60,11 +60,22 @@ def check_item_overlaps(scene: ResolvedScene) -> list[DiagnosticIssue]:
         it_a, pa = polys[i]
         for j in range(i + 1, len(polys)):
             it_b, pb = polys[j]
+            za0 = it_a.computed_transform.z_mm if it_a.computed_transform else 0.0
+            zb0 = it_b.computed_transform.z_mm if it_b.computed_transform else 0.0
+            if za0 + it_a.size_mm[2] <= zb0 + 1.0 or zb0 + it_b.size_mm[2] <= za0 + 1.0:
+                continue
             inter = pa.intersection(pb)
             if inter.area <= 100.0:
                 continue
             ix1, iy1, ix2, iy2 = inter.bounds
             overlap_mm = round(min(ix2 - ix1, iy2 - iy1), 1)
+            same_group = it_a.group_id is not None and it_a.group_id == it_b.group_id
+            is_chair_table = (
+                (it_a.category == "chair" and it_b.category in {"table", "desk"})
+                or (it_b.category == "chair" and it_a.category in {"table", "desk"})
+            )
+            if same_group and is_chair_table and overlap_mm <= 200.0:
+                continue
             ax1, ay1, ax2, ay2 = pa.bounds
             bx1, by1, bx2, by2 = pb.bounds
             candidates = [
@@ -166,7 +177,11 @@ def check_front_clearances(scene: ResolvedScene) -> list[DiagnosticIssue]:
         zone = item_front_zone(item, req)
         it_poly = item_polys[item.id]
         fx, fy = item_front_vector(item.computed_transform.rot_deg)
-        ignored = paired_targets.get(item.id, set())
+        ignored = set(paired_targets.get(item.id, set()))
+        if item.group_id is not None:
+            ignored.update(
+                other.id for other in scene.items if other.id != item.id and other.group_id == item.group_id
+            )
 
         blockers: list[tuple[str, Polygon]] = list(wall_polys)
         for other in scene.items:
