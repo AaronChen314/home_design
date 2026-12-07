@@ -10,14 +10,14 @@ description: 2D 平面还原度视觉质检与零遗漏对账 SOP。在完成 `b
 ## 一、第一步：运行 `hd overlay --state` 检查 `unmodeled_diff.png`（抓漏利器）
 运行：
 ```bash
-hd overlay <raw.dwg|dxf> --sheet <id> --base base/base_shell.json --state variants/<v>/state.json -o variants/<v>/overlay/
+hd overlay <raw.dwg|dxf> --sheet <id> --base base/base_shell.json --state variants/<v>/state.json [--gap 2000] -o variants/<v>/overlay/
 ```
 工具会自动按紧缩容差扣除已建模墙体、管井、门扇扇形与构件区域，将原图中**尚未被覆盖的 CAD 笔画**按图层高亮渲染至 `unmodeled_diff.png`：
 - **亮品红 (`#FF007F`)**：未建模的固定木作/背景墙线、非闭合橱柜台面折线、飘窗内沿台面线或漏摆的活动家具（如床头柜、小隔板）；
 - **亮青色 (`#00F5FF`)**：未覆盖的淋浴玻璃隔断延伸段、L 型侧挡水屏、墙装花洒混水阀点位；
 - **亮紫色 (`#A855F7`)**：漏掉的窗帘/纱帘组（包括内嵌在厚窗洞内的窗帘）。
 
-> **判定标准**：除纯外挑结构线、天花窗帘盒虚线或中心对称轴线外，所有户内实体家具、木作背景墙、台面、淋浴屏与窗帘对应的荧光笔画必须清零。
+> **判定标准**：除纯外挑结构线、天花窗帘盒虚线或中心对称轴线外，所有户内实体家具、木作背景墙、台面、淋浴屏与窗帘对应的荧光笔画必须清零（常见漏项消歧与修补原语详见 [dwg-recognition](../dwg-recognition/SKILL.md) 与 [interior-rules](../interior-rules/SKILL.md)）。
 
 ## 二、第二步：逐象限核查 `q1_nw.png` ～ `q4_se.png`（对齐度核验）
 用视觉读取工具逐一打开四个象限高清叠图，重点检查：

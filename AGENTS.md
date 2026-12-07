@@ -1,6 +1,6 @@
 # AGENTS.md — Home Design MVP (`hd`) 工程治理宪法
 
-本仓库是一个**纯确定性家装设计 Agent 工具箱（`hd` CLI + 领域 Skills + 多版本工程文件夹）**，配合外部多模态 GUI Harness（Antigravity / Claude Code / Codex）完成全平层住宅从非标 `.dwg` 解析到 3D 渲染、施工图 `.dwg` / `.skp` / BOM 导出的端到端工作流。
+本仓库是一个**纯确定性家装设计 Agent 工具箱（`hd` CLI + 领域 Skills + 多版本工程文件夹）**，配合外部多模态 GUI Harness（Antigravity / Claude Code / Codex）完成全平层住宅从非标 `.dwg` 解析到 3D 渲染、单柜木作深化、全案报价、施工图 `.dwg` / `.skp` / BOM 导出与零断链打包的端到端工作流。
 
 ---
 
@@ -31,22 +31,28 @@
 
 ---
 
-## 二、项目工作区多版本目录规范（「1 份只读底图 + 多方案独立目录」）
+## 二、共享资源与项目工作区多版本目录规范（「共享资产库 + 1 份只读底图 + 多方案独立目录」）
 
-任何真实或示例家装项目都必须遵循以下目录结构（禁止把多套方案塞进同一个大 JSON）：
+仓库根目录集中托管跨项目复用的预核验 `+Y` 3D 家具白名单库 [`assets_library/`](assets_library/index.json) 与共享 2K 多通道 PBR 贴图/HDRI 库 `textures_library/`；任何真实或示例家装项目都必须遵循以下目录结构（禁止把多套方案塞进同一个大 JSON）：
 
 ```text
 <project_dir>/
 ├── inputs/                  # 原始输入：raw_all.dwg / .dxf、风格参考图、sheets_index.svg
 ├── base/                    # 【唯一只读地基】全方案共享物理红线（左下角对齐 0,0 毫米坐标）
 │   ├── base_shell.json      # 承重墙、原隔墙、门窗洞口、排污立管、梁柱、房间外轮廓
-│   └── base.svg
+│   └── base.svg             # 含 elevation_markers.png 层高与门窗标高确认图
+├── assets/                  # 项目级归一化 3D 资产与 palettes/*.json 自定义色板
 ├── variants/                # 【多方案并行沙盒】每套方案独立子目录，支持多 Agent 并行深化
 │   ├── v1_keep_3rooms/
 │   │   ├── state.json       # 相对 base 的拆改墙 ID + 新建墙 + 房间软硬装 + 材质灯光机位
-│   │   ├── layout_2d.svg    # hd solve-check 刷新产出
+│   │   ├── layout_2d.svg    # hd solve-check 刷新产出（含 .png 与 overlay/ 叠图差分）
 │   │   ├── .snapshots/      # 每次校验通过（0 errors）自动快照
-│   │   └── exports/         # 该方案独立的 .dxf / .dwg / .dae / .rb / .csv / .json / .blend
+│   │   ├── elevations/      # hd millwork-elevations 2D 定制木作立面展开图 (.svg)
+│   │   ├── renders_pbr/     # hd render-suite 渲染成果（另含 renders_clay/、renders_cutaway/）
+│   │   ├── millwork_studio/ # hd millwork-studio 独立单柜 LOD 350 深化模型、四合一 CAD 与拆单表
+│   │   ├── quotation/       # hd quote 上海三档硬装·主材·定制预算 CSV、交互式 HTML 工作台与 JSON
+│   │   ├── exports/         # hd export 5 图联排 .dxf/.dwg、SketchUp .dae/.glb/.rb/.skp 与 BOM
+│   │   └── bundle/          # hd bundle 零断链交互画册与自包含交付包
 │   └── v2_open_study/
 │       └── ...
 └── .hd_logs/                # 第三方进程（dwg2dxf / ODA / Blender）详细运行日志

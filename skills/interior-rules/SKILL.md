@@ -1,27 +1,40 @@
 ---
 name: interior-rules
-description: 室内空间人体工学、相对摆放原语、专用构件符号（`symbol`）、连续台面融合、窗龛内嵌（`in_opening`）与异形楔形木作（`polygon_mm`）建模规范。在编写或修改 `variants/<v>/state.json` 时使用。
+description: 室内空间人体工学、相对摆放与台面吸附原语（`on_top_of`）、定制木作齐边吊与竖向分舱（`lod200.align_top` / `lod200.bays`）、三维竖向碰撞校验规则及异形楔形木作（`polygon_mm`）规范。在编写或修补 `variants/<v>/state.json` 时使用。
 ---
 
 # 室内空间强排规则与构件建模规范 (`interior-rules`)
 
-编写 `state.json` 时，所有尺寸单位均为毫米（`mm`）。基础通道宽度与家具前方预留净距详见同目录参考表 [ergonomics_core.md](file:///Users/aaron/Documents/github/home_design/skills/interior-rules/ergonomics_core.md)。
+编写或通过 `hd room-view` / `hd item-patch` 修改 `state.json` 时，所有尺寸单位均为毫米（`mm`）。基础通道宽度与家具前方预留净距详见同目录参考表 [ergonomics_core.md](ergonomics_core.md)。
 
-## 一、优先采用确定性相对摆放原语（`PlacementSpec.mode`）
-- **`against_wall` / `fill_wall` / `corner`**：贴墙或转角摆放，求解器自动根据房间内法线计算 `rot_deg`（局部 `+Y` 朝向室内正面，`-Y` 贴靠墙面）。
-- **`in_front_of` / `behind` / `beside_left` / `beside_right`**：围绕主家具（如餐桌配 6 把餐椅、双人床配左右床头柜与床尾凳、沙发配屏风与茶几）成组联动摆放。
-- **`in_opening`（窗龛内嵌原语）**：针对厚墙深窗洞内嵌的窗帘、纱帘或窗台坐垫，指定 `opening_id` 与 `align: "start" | "end" | "center"`，求解器自动吸附至窗洞室内侧、继承窗洞切向旋转角并将 `z_mm` 抬升至窗台面之上，零三角函数手算且自动豁免窗洞标高区间内的墙体碰撞。
+## 一、确定性相对摆放与三维表面吸附原语（`PlacementSpec.mode`）
+- **`against_wall` / `fill_wall` / `corner`**：贴墙、满墙居中或双墙转角摆放，求解器自动根据房间内法线计算 `rot_deg`（局部 `+Y` 朝向室内正面，`-Y` 贴靠墙面）。
+- **`in_front_of` / `behind` / `beside_left` / `beside_right`**：围绕主家具（如餐桌配 6 把餐椅、双人床配左右床头柜与床尾凳、沙发配茶几与边几）成组联动摆放。
+- **`on_top_of`（自动 3D 台面/床垫面 Z 轴吸附原语）**：
+  - 用于将台灯、花瓶、托盘、装饰画摆件、显示器或抱枕搭毯精确放置在宿主家具（`target_item_id`）台面之上，其中 `offset_mm` 控制左右横向偏移，`gap_mm` 控制前后纵向偏移；
+  - 求解器会自动解算目标高度：对书桌、餐桌、茶几、餐边柜与榻榻米（`symbol: "tatami"`）自动吸附至顶面 `target.z_mm + target.height_mm`；对成品双人床/单人床（`category == "bed"`）自动识别床头板总高并吸附至床垫上表面 `min(height_mm * 0.56, 565mm)`，彻底避免床上软装悬空浮在床头靠背顶端。
+- **`in_opening`（窗龛内嵌原语）**：针对厚墙深窗洞内嵌的窗帘、纱帘或窗台坐垫，指定 `opening_id` 与 `align: "start" | "end" | "center"`，自动吸附至窗洞室内侧、继承窗洞切向角并抬升至窗台面之上，自动豁免窗洞标高区间内的墙体碰撞。
 
-## 二、显式声明 `symbol` 与 `lod200.front_style`（杜绝名称耦合）
-为保证 2D CAD 符号与 3D 模型样式不受中文起名影响，特殊构件应显式填写 `symbol`：
-- **软装与立面装饰**：`"curtain"`（布帘）、`"sheer"`（透光纱帘）、`"feature_wall"`（木格栅软包背景墙）、`"sill"`（飘窗石材地台/窗台石）、`"screen"`（折扇屏风）、`"fireplace"`（壁炉）。
-- **厨卫与睡眠细分**：`"sink_cabinet"`（带水槽龙头地柜）、`"cooktop_cabinet"`（带双头灶具地柜）、`"shower_3panel"`（三段平开淋浴屏）、`"shower_l"`（L 型转角淋浴屏）、`"shower_arc"`（圆弧转角淋浴屏）、`"tatami"`（榻榻米地台床）；花洒安装墙面可通过 `asset_id` 附加 `"head_l"` / `"head_r"` 指定左/右侧墙（默认背墙）。
-- **柜门立面造型（`lod200.front_style`）**：
-  - `"solid_doors"`（默认封闭门板，用于衣柜、储物柜、地柜）；
-  - `"open_shelf"`（开放层板格架，用于客厅主书柜、多宝博古柜、展示格）；
-  - `"glass_doors"`（通透玻璃柜门，用于酒柜、餐边展示柜）。
+## 二、显式声明 `symbol` 与 `lod200` 定制木作竖向架构
+1. **显式构件符号 `symbol`（杜绝中文名称耦合）**：
+   - **软装与立面硬装**：`"curtain"`（布帘）、`"sheer"`（透光纱帘）、`"feature_wall"`（木格栅护墙背景墙）、`"sill"`（飘窗石材地台/窗台石）、`"screen"`（折扇屏风）、`"fireplace"`（大理石壁炉）。
+   - **厨卫、书房与睡眠定制**：`"sink_cabinet"`（水槽龙头地柜）、`"cooktop_cabinet"`（灶具地柜）、`"wall_cabinet"`（标准悬挑吊柜）、`"hood_wall_cab"`（油烟机包覆吊柜）、`"study_wall_cab"`（书房悬挑书柜/吊柜）、`"open_shelf"`（开放层板格架）、`"tatami"`（榻榻米地台床）、`"tatami_wardrobe"`（榻榻米上方连接衣柜）、`"integrated_study_desk"`（一体化悬挑书桌柜）、`"shower_3panel"` / `"shower_l"` / `"shower_arc"`（三段平开/L 型/圆弧淋浴屏，花洒侧墙可通过 `asset_id` 附加 `"head_l"` / `"head_r"` 指定）。
+2. **柜门立面造型（`lod200.front_style`）**：
+   - `"solid_doors"`（封闭门板）、`"open_shelf"`（全开放层板）、`"glass_doors"`（玻璃展示门）、`"middle_open"`（中空留龛上下柜门，如玄关柜/餐边柜）、`"curio_grid"`（多宝博古分格）。
+3. **梁底标高约束（`FixedObstacle.soffit_z_mm`）与柜顶自动齐边吊（`lod200.align_top`）**：
+   - 在 `base_shell.json` 的 `fixed_obstacles` 中，结构梁（`kind: "beam"`）可通过 `soffit_z_mm` 声明真实梁底标高（可从 `hd parse-dwg` 的 `elevation_hints` 获取，见 [elevation-and-3d-staging](../elevation-and-3d-staging/SKILL.md)），求解器会自动将该房间目标吊顶标高收敛至梁底；
+   - 定制高柜、通顶衣柜与顶部吊柜应设置 `lod200.align_top: "soffit"`（自动齐平所在房间边吊/梁底标高）或 `"ceiling"`（直通结构顶板），由求解器自动根据底标高 `z_mm` 反算并写回精确柜高，根除手算误差。
+4. **定制高柜竖向分舱序列（`lod200.bays: list[MillworkBaySpec]`，对接 `hd millwork-elevations` 与 [millwork-studio](../millwork-studio/SKILL.md)）**：
+   - 自下而上精细定义餐边水吧柜、西厨电器高柜、浴室镜柜组合的每一层分舱：
+     - `kind`：`"base_doors"`（下柜门）｜`"drawers"`（抽屉组）｜`"open_niche"`（中空操作壁龛）｜`"upper_doors"`（顶部吊柜门）｜`"appliance_slot"`（内嵌厨电仓）｜`"mirror_cabinet"`（卫浴镜柜）；
+     - `height_mm`：单舱高度（留空 `null` 时自动均分扣除踢脚后的剩余净高，配合 `align_top: "soffit"` 极其丝滑）；
+     - `depth_mm`：分舱独立进深（例如下柜 `600mm`、中空龛与浅上柜设 `depth_mm: 350` 防碰头退台）；
+     - `appliance`：`"oven" | "steam_oven" | "microwave" | "coffee" | "hood" | "fridge"`；以及 `backlit: true`（壁龛暗藏灯带）、`stone_backsplash: true`（奢石防溅背板）。
 
-## 三、连续台面无缝融合与三维分层规则
-1. **连续 L/U 形低矮台面融合**：同一空间内高度 `<= 950mm` 的相邻地柜（如水槽台+转角台+灶具台），统一设置含 `"counter"` 的 `group_id`（如 `"kitchen_nw_counter"`），2D 渲染器会自动布尔合并外轮廓并隐藏内部接缝框线。
-2. **三维 Z 轴分层免碰撞**：校验器支持真实 3D 高度区间 `[z_mm, z_mm + height]` 判定——飘窗地台（`0~450mm`）上方叠放窗帘（`z_mm: 452`），或地柜（`0~850mm`）上方悬挂吊柜（`z_mm: 1500`）均合法通过。
-3. **斜墙异形木作（`polygon_mm`）**：遇到斜墙找平背景墙或衣柜背部三角封板，直接填入精确多边形世界坐标 `polygon_mm`，2D 自动裁剪格栅纹理、3D 自动拉伸实体楔形基板。
+## 三、连续台面融合、异形木作与三维竖向校验铁律
+1. **连续 L/U 形低矮台面融合**：同一房间高度 `<= 950mm` 的相邻地柜统一赋予含 `"counter"` 的 `group_id`（如 `"kitchen_nw_counter"`），2D 自动布尔合并外轮廓消除接缝线。
+2. **斜墙异形楔形木作（`polygon_mm`）**：斜墙找平背景墙或衣柜背部三角封板直接填入精确世界坐标多边形顶点 `polygon_mm`，2D 自动裁剪填充、3D 自动拉伸实体楔形基板。
+3. **`hd solve-check` 三维竖向空间校验三大规则（`vertical_3d`）**：
+   - **`CABINET_NEAR_SOFFIT_GAP`（`warning`）**：顶面标高 `>= 1900mm` 的高柜/吊柜距房间边吊底面 `soffit_z_mm` 残留 `15~180mm` 尴尬积灰缝——应设 `lod200.align_top = "soffit"` 或补齐柜高；
+   - **`WALL_CABINET_BLOCKS_WINDOW`（`warning`）**：安装标高 `z_mm >= 1000mm` 的悬挑吊柜在水平与竖向同时侵入外窗洞口，遮挡自然采光——应缩短柜宽、移出窗洞或改布无窗实墙；
+   - **`VERTICAL_3D_OVERLAP`（`error`）**：同一房间内两个悬空构件（`z_mm > 50mm`，自动豁免窗帘/纱帘/地毯）发生真实三维体积穿插——必须错开安装标高 `z_mm` 或水平位移清零报错。

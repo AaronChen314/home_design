@@ -14,6 +14,7 @@ description: 非标 CAD 图纸（一图多稿、动态块、乱图层、异形�
 ## 二、联合判读 `preview_1to1.png`、`annotated.png` 与 `candidates.json`
 - **`inserts[]`**：已过滤隐藏动态块状态并提取真实可见包围盒 `bbox_mm`、`size_mm` 与旋转角 `rot_deg`（含 `50mm+` 细窄窗帘块与墙装花洒五金块）。
 - **`polylines[]` & `lines[]`**：圆弧凸度已按 `12mm` 步长折线化；`furniture_hints[]` 同时收录闭合框（`"rect"` / `"circle"`）与长度 `>= 450mm` 的非闭合室内构件线（`"open_line"`）。
+- **`elevation_hints`**：自动提取原图层高、梁底与窗台标高标注及结构梁虚线候选框，直接对接 [elevation-and-3d-staging](../elevation-and-3d-staging/SKILL.md)。
 
 ## 三、五大高频 CAD 识图陷阱与标准消歧法则
 
@@ -37,5 +38,5 @@ description: 非标 CAD 图纸（一图多稿、动态块、乱图层、异形�
    - 拐角处房门务必核对门垛（`60~100mm` 小短墙）与开启弧圆心，确认门洞归属在正确宿主墙上。
 
 ## 四、底图与方案双重叠图门禁
-- 底图完成后必跑 `hd overlay ... --base base/base_shell.json -o base/overlay/` 核查四象限图（`wall_hatch_recall >= 0.98`）。
-- 方案完成后必跑 `hd overlay ... --state variants/<v>/state.json -o variants/<v>/overlay/` 并检查 `unmodeled_diff.png`。
+- 底图完成后必跑 `hd overlay <raw.dwg|dxf> --sheet <id> --base base/base_shell.json [--gap 2000] -o base/overlay/` 核查四象限图（`wall_hatch_recall >= 0.98`）。
+- 方案完成后必跑 `hd overlay <raw.dwg|dxf> --sheet <id> --base base/base_shell.json --state variants/<v>/state.json [--gap 2000] -o variants/<v>/overlay/` 并按 [cad-visual-qa](../cad-visual-qa/SKILL.md) 核查 `unmodeled_diff.png`。

@@ -1,32 +1,54 @@
 ---
 name: elevation-and-3d-staging
-description: 3D 建模前置层高/窗高可视化确认门禁与无头 Blender 光线追踪渲染规范。在从 2D 平面进入 3D 建模（`hd elevation-map`、`hd blender-build`、`hd blender-render`）时使用。
+description: 原始 CAD 标高/梁线自动提取（`elevation_hints`）、3D 前置层高/门窗标高与木作立面双确认门禁（`hd elevation-map`、`hd millwork-elevations`）、风格色板（`hd palettes`）与无头 Blender 渲染套件（`hd render-suite`）规范。
 ---
 
 # 立面标高确认与 Blender 3D 场景渲染规范 (`elevation-and-3d-staging`)
 
-平面图（DWG）通常不包含立面层高与窗台高度信息。为避免直接盲猜层高/窗高导致 3D 窗户比例失真返工，必须执行「先标高确认、后建 3D 渲染」两阶段流程。
+从 2D 平面进入 3D 建模前，若盲猜层高、梁高与窗台标高，会导致 3D 窗户比例失真、吊顶压窗或漏建顶部吊柜返工。必须严格执行**「原图 `elevation_hints` 提取 -> 门窗与木作立面双确认门禁 -> 白模先行四阶 `render-suite` 光追」**标准流程。
 
-## 一、阶段一：层高与门窗标高可视化确认门禁（`hd elevation-map`）
-1. **常规住宅默认参考标高**（图纸无立面说明时采用，并向用户声明）：
+---
+
+## 一、阶段一：原图 `elevation_hints` 提取与前置双立面确认门禁
+
+1. **优先读取 `hd parse-dwg` 自动提取的 `elevation_hints`（拒绝盲猜，配合 [dwg-recognition](../dwg-recognition/SKILL.md)）**：
+   - `hd parse-dwg` 会自动扫描原始 CAD 图元中的标高文本（如 `层高: 2950`、`CH=2.85`、`梁下/梁底/梁高: 2450`、`窗台/CT: 500`）与结构梁虚线图层（`BEAM` / `梁` / 结构虚线），在 CLI 输出与 `candidates.json["elevation_hints"]` 中返回：
+     - `inferred_ceiling_mm` / `ceiling_heights_mm`：识别出的建筑层高；
+     - `beam_soffits_mm` & `beam_candidates`：梁底标高与梁位包围盒（构建 `base/base_shell.json` 时应写入 `fixed_obstacles`，设 `kind: "beam"` 与 `soffit_z_mm`）；
+     - `window_sills_mm` & `elevation_annotations`：窗台高度及对应文字坐标定位。
+2. **常规住宅回退参考标高**（仅在原图 `elevation_hints` 未标注对应项时采用，并向用户声明）：
    - **全屋净层高 (`ceiling_height_mm`)**：`2800 mm`；
-   - **门窗顶齐平高度**：统一取 `+2400 mm`（保证全屋窗顶过梁齐平美观），入户子母门/设备推拉门 `0 ~ +2300/+2400 mm`，室内平开门 `0 ~ +2100 mm`；
+   - **门窗顶齐平高度**：统一取 `+2400 mm`（保证全屋窗顶过梁齐平美观），入户门/阳台推拉门 `0 ~ +2300/+2400 mm`，室内平开门 `0 ~ +2100 mm`；
    - **各空间窗台离地高度 (`sill_mm`)**：
-     - 客餐厅弧形落地观景窗：`100 ~ 150 mm`（低矮踢脚窗台）；
+     - 客餐厅观景落地窗 / 弧形窗：`100 ~ 150 mm`；
      - 卧室常规大窗 / 可坐式飘窗：`450 ~ 500 mm`；
      - 洗衣房高窗（避让 `850mm` 水槽台面）：`900 mm`；
-     - 厨房 / 宠物区高窗（避让台面与挡水条）：`1000 mm`；
-     - 卫生间高窗（兼顾隐私与通风）：`1100 mm`。
-2. **生成标高标注图并请用户确认**：
-   - 运行 `hd elevation-map base/base_shell.json -o base/` 生成 `base/elevation_markers.png`（自动归并多段连续飘窗/弧窗并标注 `离地 / 窗高 / 顶标高`）。
-   - 先用视觉工具自检标注无重叠，再将 `elevation_markers.png` 呈现给用户确认，获批后再启动 `hd blender-build`。
+     - 厨房高窗（避让台面与挡水条）：`1000 mm`；
+     - 卫生间高窗（兼顾隐私与排风）：`1100 mm`。
+3. **3D 前置双立面可视化门禁**：
+   - **门窗标高门禁**：运行 `hd elevation-map base/base_shell.json -o base/` 生成 `base/elevation_markers.png`（自动归并连续飘窗/弧窗并标注 `离地 / 窗高 / 顶标高`），目视自检标注无重叠并请用户确认；
+   - **木作立面防漏门禁**：运行 `hd millwork-elevations variants/<v>/state.json -o variants/<v>/elevations/`，确认定制高柜齐平边吊 `SOFFIT`、厨房/书房顶部吊柜与卫生间镜柜无遗漏（单柜板件深化详见 [millwork-studio](../millwork-studio/SKILL.md)）。
 
-## 二、阶段二：无头 Blender 3D 建模与光线追踪审片准则
-1. **2.5D Z-Band 连续切洞（零转角假柱）**：
-   - `hd blender-build` 在 Shapely 侧按高度分层直接布尔切除门窗洞并生成连续斜接玻璃壳（`WindowGlass`），天然支持 90° L 型转角窗、U 型飘窗与分段弧形窗，无布尔破面。
-2. **透明材质采光与防共面黑斑（Z-Fighting）准则**：
-   - 窗户玻璃、淋浴玻璃与窗帘/纱帘均启用 `visible_shadow = False`，确保太阳平行光与天光无阻挡照亮室内，同时避免多层半透明纱帘引发 Cycles 透明弹射耗时暴涨。
-   - 组合家具（如沙发靠背与扶手、背景墙饰面板与楔形基板）禁止出现完全重合的共面边，饰面层须外凸或内缩 `10~15 mm` 以杜绝 Cycles 光追黑斑。
-3. **出图与第一视角审片**：
-   - 鸟瞰总览图（`--view birdseye --mode final`）输出 `3840×2160` 4K 去顶视图，一眼核查全屋墙体闭合、淋浴黑框+花洒、厨房水槽+灶具、飘窗台与背景墙完整性。
-   - 重点房间人视图（`--view <room_id> --mode final`）采用两点透视（`shift_y = -0.05`）+ 多目标视锥构图打分 + 自适应采样与室内暖色面光源，每次渲染完成后必须逐张目视审片确认无遮挡、无穿模后再交付。
+---
+
+## 二、阶段二：声明式风格色板（`hd palettes`）与多房间渲染套件（`hd render-suite`）
+
+1. **查询与选定声明式色彩材质主题（`hd palettes`）**：
+   ```bash
+   hd palettes --project <project_dir>
+   ```
+   - 支持四大内置设计师色板：`old_money_emerald`（老钱风冷翡翠奢石×烟熏胡桃，`3500K`）、`french_cream`（法式奶油轻奢，`3300K`）、`minimal_microcement`（现代微水泥极简，`3800K`）、`oriental_quiet_luxury`（宋式东方静奢，`3000K`），以及 `<project>/assets/palettes/<name>.json` 项目自定义色板。
+2. **零脚本多房间白模先行与光追套件（`hd render-suite`）**：
+   - 完整四阶递进法与十大几何/光影避坑铁律详见 [clay-first-pbr-staging](../clay-first-pbr-staging/SKILL.md)：
+     ```bash
+     # 1. 10秒极速素白模 + 每间房正反双向去顶剖切白模，零盲区锁死硬装与柜体几何
+     hd render-suite variants/<v>/state.json --stage clay -o variants/<v>/renders_clay/
+     hd render-suite variants/<v>/state.json --stage cutaway -o variants/<v>/renders_cutaway/
+
+     # 2. 硬装锁定后，一键跑全屋鸟瞰 + 各房间 Cycles 2K PBR 光追并生成 suite_gallery.html（默认 --samples 32，成片推荐 64；可用 --rooms 指定房间）
+     hd render-suite variants/<v>/state.json --stage pbr --samples 64 -o variants/<v>/renders_pbr/
+     ```
+   - `hd render-suite` 会自动构建 `scene.blend`、计算防穿模两点透视机位（`shift_y = -0.05`）、沿外窗外法线朝室外偏移 `650mm` 布置防过曝窗户补光板（Window Portals）、同步吊顶筒灯阵列并挂载共享 `textures_library/` 2K 法线/粗糙度贴图与 `sunny_park_2k.hdr` 实景阳光外景。
+3. **底层单图精细补拍（按需使用）**：
+   - 当仅需单独重建 `.blend` 或针对某单一视角微调采样补拍时，仍可直接调用 `hd blender-build <state.json> -o scene.blend` 与 `hd blender-render <scene.blend> --resolved <resolved.json> --view <room_id|birdseye> --mode <draft|final> -o <out.png>`。
+   - 每次渲染完成后必须逐张目视审片，确认无窗帘过曝条纹、无共面 Z-Fighting 黑斑、无镜头贴墙遮挡后再交付。
