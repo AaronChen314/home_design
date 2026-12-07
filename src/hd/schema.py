@@ -21,6 +21,11 @@ ItemSymbol = Literal[
     "screen",
     "tatami",
     "open_shelf",
+    "wall_cabinet",
+    "hood_wall_cab",
+    "study_wall_cab",
+    "tatami_wardrobe",
+    "integrated_study_desk",
 ]
 
 
@@ -60,6 +65,7 @@ class FixedObstacle(BaseModel):
     width_mm: float = Field(gt=0.0)
     depth_mm: float = Field(gt=0.0)
     height_mm: float = Field(default=2800.0, gt=0.0)
+    soffit_z_mm: Optional[float] = None
 
 
 class RoomPoly(BaseModel):
@@ -94,6 +100,27 @@ class Transform3D(BaseModel):
     rot_deg: float = 0.0
 
 
+class MillworkBaySpec(BaseModel):
+    """Vertical compartment in a custom cabinet stack (bottom-to-top)."""
+
+    kind: Literal[
+        "base_doors",
+        "drawers",
+        "open_niche",
+        "upper_doors",
+        "appliance_slot",
+        "mirror_cabinet",
+    ] = "base_doors"
+    height_mm: Optional[float] = Field(default=None, gt=0.0)
+    depth_mm: Optional[float] = Field(default=None, gt=0.0)
+    door_count: Optional[int] = Field(default=None, ge=1)
+    appliance: Optional[
+        Literal["oven", "steam_oven", "microwave", "coffee", "hood", "fridge"]
+    ] = None
+    backlit: bool = False
+    stone_backsplash: bool = False
+
+
 class CabinetLOD200(BaseModel):
     """Appearance-level custom millwork parameters (LOD 200)."""
 
@@ -101,8 +128,10 @@ class CabinetLOD200(BaseModel):
     door_gap_mm: float = Field(default=2.5, ge=0.0)
     toe_kick_mm: float = Field(default=100.0, ge=0.0)
     handle_style: Literal["hidden_j", "long_bar", "knob", "push"] = "hidden_j"
-    front_style: Literal["solid_doors", "open_shelf", "glass_doors"] = "solid_doors"
+    front_style: Literal["solid_doors", "open_shelf", "glass_doors", "middle_open", "curio_grid"] = "solid_doors"
     finish: str = "warm_walnut"
+    align_top: Optional[Literal["none", "soffit", "ceiling"]] = None
+    bays: Optional[list[MillworkBaySpec]] = None
 
 
 class PlacementSpec(BaseModel):
@@ -114,6 +143,7 @@ class PlacementSpec(BaseModel):
         "beside_left",
         "beside_right",
         "behind",
+        "on_top_of",
         "corner",
         "fill_wall",
         "center",
