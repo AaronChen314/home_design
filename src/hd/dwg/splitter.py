@@ -18,7 +18,7 @@ from hd.dwg.cad_svg import (
     extract_cad_geometry,
     rasterize_svg_to_png,
 )
-from hd.dwg.converter import ensure_dxf, find_oda_converter
+from hd.dwg.converter import ensure_dxf
 
 
 class SheetIsland(BaseModel):

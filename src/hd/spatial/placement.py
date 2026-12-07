@@ -14,7 +14,7 @@ from hd.spatial.geom import (
     wall_unit_vectors,
 )
 
-ITEM_RELATIVE_MODES = {"in_front_of", "beside_left", "beside_right", "behind"}
+ITEM_RELATIVE_MODES = {"in_front_of", "beside_left", "beside_right", "behind", "on_top_of"}
 
 
 def wall_rot_deg(nx: float, ny: float) -> float:
@@ -103,11 +103,17 @@ def solve_relative_to_item(item: SceneItem, target: SceneItem) -> Transform3D:
     rx, ry = (fy, -fx)
     lx, ly = (-fy, fx)
     bx, by = (-fx, -fy)
-    tw, td, _ = target.size_mm
+    tw, td, th = target.size_mm
     iw, id_, _ = item.size_mm
     p = item.placement
+    z_mm = 0.0
 
-    if p.mode == "in_front_of":
+    if p.mode == "on_top_of":
+        x = ttf.x_mm + rx * p.offset_mm + fx * p.gap_mm
+        y = ttf.y_mm + ry * p.offset_mm + fy * p.gap_mm
+        surface_h = min(th * 0.56, 565.0) if (target.category == "bed" and target.symbol != "tatami") else th
+        z_mm = round(ttf.z_mm + surface_h, 2)
+    elif p.mode == "in_front_of":
         dist = td / 2.0 + id_ / 2.0 + p.gap_mm
         x, y = ttf.x_mm + fx * dist + rx * p.offset_mm, ttf.y_mm + fy * dist + ry * p.offset_mm
     elif p.mode == "behind":
@@ -116,13 +122,15 @@ def solve_relative_to_item(item: SceneItem, target: SceneItem) -> Transform3D:
     elif p.mode == "beside_right":
         dist_lr, back_align = tw / 2.0 + iw / 2.0 + p.gap_mm, (id_ - td) / 2.0 + p.offset_mm
         x, y = ttf.x_mm + rx * dist_lr + fx * back_align, ttf.y_mm + ry * dist_lr + fy * back_align
-    else:  # beside_left
+    elif p.mode == "beside_left":
         dist_lr, back_align = tw / 2.0 + iw / 2.0 + p.gap_mm, (id_ - td) / 2.0 + p.offset_mm
         x, y = ttf.x_mm + lx * dist_lr + fx * back_align, ttf.y_mm + ly * dist_lr + fy * back_align
+    else:
+        raise ValueError(f"Unsupported item-relative placement mode '{p.mode}' on item '{item.id}'")
 
     return Transform3D(
         x_mm=round(x, 2),
         y_mm=round(y, 2),
-        z_mm=0.0,
+        z_mm=z_mm,
         rot_deg=round((ttf.rot_deg + p.rot_deg) % 360.0, 3),
     )

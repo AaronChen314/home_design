@@ -34,20 +34,11 @@ def _classify_stroke(layer: str, *, include_items: bool) -> tuple[str, float, fl
 
 
 def _obs_box(obs: FixedObstacle) -> Polygon:
-    return box(
-        obs.center[0] - obs.width_mm / 2.0,
-        obs.center[1] - obs.depth_mm / 2.0,
-        obs.center[0] + obs.width_mm / 2.0,
-        obs.center[1] + obs.depth_mm / 2.0,
-    )
+    return box(obs.center[0] - obs.width_mm / 2.0, obs.center[1] - obs.depth_mm / 2.0, obs.center[0] + obs.width_mm / 2.0, obs.center[1] + obs.depth_mm / 2.0)
 
 
 def _compute_metrics(
-    geom: dict[str, object],
-    outer_poly: Polygon,
-    walls: list[Wall],
-    obstacles: list[FixedObstacle],
-    rooms: list[RoomPoly],
+    geom: dict[str, object], outer_poly: Polygon, walls: list[Wall], obstacles: list[FixedObstacle], rooms: list[RoomPoly],
 ) -> dict[str, object]:
     clip_box = outer_poly.buffer(500.0)
     hatch_polys: list[Polygon] = []
@@ -63,23 +54,11 @@ def _compute_metrics(
     struct_union = unary_union(wall_polys + obs_polys).buffer(15.0) if (wall_polys or obs_polys) else Polygon()
 
     cad_hatch_m2 = round(hatch_union.area / 1_000_000.0, 2)
-    recall = (
-        round(hatch_union.intersection(struct_union).area / hatch_union.area, 4)
-        if hatch_union.area > 1.0
-        else None
-    )
+    recall = round(hatch_union.intersection(struct_union).area / hatch_union.area, 4) if hatch_union.area > 1.0 else None
     shell_parts = [Polygon(r.polygon).buffer(0.0) for r in rooms] + wall_polys + obs_polys
     shell_union = unary_union(shell_parts) if shell_parts else Polygon()
-    coverage = (
-        round(shell_union.intersection(outer_poly).area / outer_poly.area, 4)
-        if outer_poly.area > 1.0
-        else None
-    )
-    return {
-        "cad_hatch_area_m2": cad_hatch_m2,
-        "wall_hatch_recall": recall,
-        "shell_coverage_ratio": coverage,
-    }
+    coverage = round(shell_union.intersection(outer_poly).area / outer_poly.area, 4) if outer_poly.area > 1.0 else None
+    return {"cad_hatch_area_m2": cad_hatch_m2, "wall_hatch_recall": recall, "shell_coverage_ratio": coverage}
 
 
 def _render_fused_overlay_windows(openings: list[Opening], wall_map: dict[str, Wall], sx, sy) -> list[str]:
@@ -115,17 +94,9 @@ def _render_fused_overlay_windows(openings: list[Opening], wall_map: dict[str, W
 
 
 def _render_overlay_svg(
-    geom: dict[str, object],
-    viewport: tuple[float, float, float, float],
-    out_svg: Path,
-    *,
-    rooms: list[RoomPoly],
-    walls: list[Wall],
-    openings: list[Opening],
-    obstacles: list[FixedObstacle],
-    items: list[SceneItem],
-    include_items: bool,
-    png_width: int,
+    geom: dict[str, object], viewport: tuple[float, float, float, float], out_svg: Path, *,
+    rooms: list[RoomPoly], walls: list[Wall], openings: list[Opening],
+    obstacles: list[FixedObstacle], items: list[SceneItem], include_items: bool, png_width: int,
 ) -> tuple[Path, Path | None]:
     vx0, vy0, vx1, vy1 = viewport
     vb_w, vb_h = max(500.0, vx1 - vx0), max(500.0, vy1 - vy0)
@@ -271,16 +242,10 @@ def render_alpha_overlay(
 
     metrics = _compute_metrics(geom, outer_poly, walls, base.fixed_obstacles, rooms)
     return {
-        "ok": True,
-        "sheet_id": sheet_id,
-        "converter_used": converter_used,
-        "converter_warning": conv_warning,
-        "anchor_raw_mm": [round(ax, 2), round(ay, 2)],
-        "metrics": metrics,
-        "base_overlay_svg": str(base_svg),
-        "base_overlay_png": str(base_png) if base_png else None,
+        "ok": True, "sheet_id": sheet_id, "converter_used": converter_used, "converter_warning": conv_warning,
+        "anchor_raw_mm": [round(ax, 2), round(ay, 2)], "metrics": metrics,
+        "base_overlay_svg": str(base_svg), "base_overlay_png": str(base_png) if base_png else None,
         "layout_overlay_svg": str(layout_svg) if layout_svg else None,
         "layout_overlay_png": str(layout_png) if layout_png else None,
-        "unmodeled_audit": unmodeled_audit,
-        "quadrants": quadrants,
+        "unmodeled_audit": unmodeled_audit, "quadrants": quadrants,
     }

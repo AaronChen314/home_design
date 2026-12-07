@@ -127,7 +127,11 @@ def check_door_swing_collisions(scene: ResolvedScene) -> list[DiagnosticIssue]:
         swing_poly = door_swing_polygon(op, wall)
         if swing_poly is None:
             continue
+        op_top = float(op.sill_mm + op.height_mm)
         for item, it_poly in item_polys:
+            iz0 = item.computed_transform.z_mm if item.computed_transform else 0.0
+            if iz0 >= op_top - 1.0 or iz0 + item.size_mm[2] <= op.sill_mm + 1.0:
+                continue
             inter = swing_poly.intersection(it_poly)
             if inter.area <= 100.0:
                 continue
@@ -183,9 +187,14 @@ def check_front_clearances(scene: ResolvedScene) -> list[DiagnosticIssue]:
                 other.id for other in scene.items if other.id != item.id and other.group_id == item.group_id
             )
 
+        iz0 = item.computed_transform.z_mm if item.computed_transform else 0.0
+        iz1 = iz0 + item.size_mm[2]
         blockers: list[tuple[str, Polygon]] = list(wall_polys)
         for other in scene.items:
             if other.id != item.id and other.id not in ignored:
+                oz0 = other.computed_transform.z_mm if other.computed_transform else 0.0
+                if iz1 <= oz0 + 1.0 or oz0 + other.size_mm[2] <= iz0 + 1.0:
+                    continue
                 blockers.append((other.id, item_polys[other.id]))
 
         worst_gap = req

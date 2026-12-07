@@ -10,13 +10,8 @@ from ezdxf import path as ez_path
 from ezdxf.entities import DXFEntity
 
 from hd.dwg.audit import compute_fidelity_audit
-from hd.dwg.cad_svg import (
-    build_layer_style_table,
-    compute_visible_entity_bbox,
-    decode_cad_text,
-    extract_cad_geometry,
-    render_cad_svg,
-)
+from hd.dwg.beam_elev_hints import extract_elevation_and_beam_hints
+from hd.dwg.cad_svg import build_layer_style_table, compute_visible_entity_bbox, decode_cad_text, extract_cad_geometry, render_cad_svg
 from hd.dwg.converter import ensure_dxf
 from hd.dwg.furn_extract import extract_furniture_hints
 from hd.dwg.splitter import cluster_modelspace_sheets, entity_bounds_2d
@@ -148,34 +143,20 @@ def parse_dwg_sheet(
                 closed = bool(getattr(ent, "closed", False))
                 cid = f"C{len(polylines)+1:02d}"
                 is_cab = bool(closed and 300.0 <= short_s <= 700.0)
-                polylines.append(
-                    {
-                        "id": cid,
-                        "layer": layer,
-                        "closed": closed,
-                        "has_bulge": has_bulge,
-                        "points": pts,
-                        "short_side_mm": short_s,
-                        "long_side_mm": long_s,
-                        "cabinet_range_300_700": is_cab,
-                    }
-                )
+                polylines.append({
+                    "id": cid, "layer": layer, "closed": closed, "has_bulge": has_bulge,
+                    "points": pts, "short_side_mm": short_s, "long_side_mm": long_s, "cabinet_range_300_700": is_cab,
+                })
                 if is_cab:
                     overlays.append(((min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0, cid))
         elif dtype == "ARC":
             cx, cy = round(ent.dxf.center.x - ax, 2), round(ent.dxf.center.y - ay, 2)
             r = round(float(ent.dxf.radius), 2)
-            arcs.append(
-                {
-                    "id": f"A{len(arcs)+1:02d}",
-                    "layer": layer,
-                    "center": [cx, cy],
-                    "radius_mm": r,
-                    "start_angle": round(float(ent.dxf.start_angle), 2),
-                    "end_angle": round(float(ent.dxf.end_angle), 2),
-                    "door_radius_candidate": bool(600.0 <= r <= 1200.0),
-                }
-            )
+            arcs.append({
+                "id": f"A{len(arcs)+1:02d}", "layer": layer, "center": [cx, cy], "radius_mm": r,
+                "start_angle": round(float(ent.dxf.start_angle), 2), "end_angle": round(float(ent.dxf.end_angle), 2),
+                "door_radius_candidate": bool(600.0 <= r <= 1200.0),
+            })
         elif dtype == "CIRCLE":
             cx, cy = round(ent.dxf.center.x - ax, 2), round(ent.dxf.center.y - ay, 2)
             r = round(float(ent.dxf.radius), 2)
@@ -188,27 +169,13 @@ def parse_dwg_sheet(
         elif dtype == "INSERT":
             ix, iy = round(ent.dxf.insert.x - ax, 2), round(ent.dxf.insert.y - ay, 2)
             bid = f"B{len(inserts)+1:02d}"
-            bbox_mm = (
-                [round(eb[0] - ax, 1), round(eb[1] - ay, 1), round(eb[2] - ax, 1), round(eb[3] - ay, 1)]
-                if eb is not None
-                else None
-            )
-            size_mm = (
-                [round(bbox_mm[2] - bbox_mm[0], 1), round(bbox_mm[3] - bbox_mm[1], 1)]
-                if bbox_mm is not None
-                else None
-            )
-            inserts.append(
-                {
-                    "id": bid,
-                    "layer": layer,
-                    "block_name": decode_cad_text(str(ent.dxf.name)),
-                    "pos": [ix, iy],
-                    "bbox_mm": bbox_mm,
-                    "size_mm": size_mm,
-                    "rot_deg": round(float(getattr(ent.dxf, "rotation", 0.0)), 2),
-                }
-            )
+            bbox_mm = [round(eb[0] - ax, 1), round(eb[1] - ay, 1), round(eb[2] - ax, 1), round(eb[3] - ay, 1)] if eb is not None else None
+            size_mm = [round(bbox_mm[2] - bbox_mm[0], 1), round(bbox_mm[3] - bbox_mm[1], 1)] if bbox_mm is not None else None
+            inserts.append({
+                "id": bid, "layer": layer, "block_name": decode_cad_text(str(ent.dxf.name)),
+                "pos": [ix, iy], "bbox_mm": bbox_mm, "size_mm": size_mm,
+                "rot_deg": round(float(getattr(ent.dxf, "rotation", 0.0)), 2),
+            })
             if bbox_mm is not None and size_mm is not None and max(size_mm) >= 300.0:
                 overlays.append(((bbox_mm[0] + bbox_mm[2]) / 2.0, (bbox_mm[1] + bbox_mm[3]) / 2.0, bid))
         elif dtype in {"TEXT", "MTEXT"}:
@@ -228,16 +195,10 @@ def parse_dwg_sheet(
         ss = raw["short_sides"]
         assert isinstance(ss, list)
         avg_ss = round(sum(ss) / len(ss), 1) if ss else None
-        layer_stats.append(
-            {
-                "layer": lname,
-                "entity_count": raw["entity_count"],
-                "types": raw["types"],
-                "colors": sorted(raw["colors"]),  # type: ignore[arg-type]
-                "avg_short_side_mm": avg_ss,
-                "sample_texts": raw["sample_texts"],
-            }
-        )
+        layer_stats.append({
+            "layer": lname, "entity_count": raw["entity_count"], "types": raw["types"],
+            "colors": sorted(raw["colors"]), "avg_short_side_mm": avg_ss, "sample_texts": raw["sample_texts"],  # type: ignore[arg-type]
+        })
 
     geom_norm = extract_cad_geometry(ents, doc, layer_info, offset_xy=(ax, ay))
     fidelity_audit = compute_fidelity_audit(ents, converter_used=converter_used, geom_stats=geom_norm)
@@ -248,40 +209,24 @@ def parse_dwg_sheet(
     )
 
     furniture_hints = extract_furniture_hints(inserts, polylines, circles, texts, lines=lines)
+    elevation_hints = extract_elevation_and_beam_hints(ents, (ax, ay), 1.0)
     min_nx, max_nx = (min(norm_xs), max(norm_xs)) if norm_xs else (0.0, 1000.0)
     min_ny, max_ny = (min(norm_ys), max(norm_ys)) if norm_ys else (0.0, 1000.0)
     candidates = {
-        "sheet_id": sheet_id,
-        "title": island.title,
-        "converter_used": converter_used,
-        "converter_warning": conv_warning,
-        "anchor_raw_mm": [round(ax, 2), round(ay, 2)],
+        "sheet_id": sheet_id, "title": island.title, "converter_used": converter_used,
+        "converter_warning": conv_warning, "anchor_raw_mm": [round(ax, 2), round(ay, 2)],
         "normalized_bounds_mm": [round(min_nx, 2), round(min_ny, 2), round(max_nx, 2), round(max_ny, 2)],
-        "fidelity_audit": fidelity_audit,
-        "layer_stats": layer_stats,
-        "lines": lines,
-        "polylines": polylines,
-        "arcs": arcs,
-        "circles": circles,
-        "inserts": inserts,
-        "texts": texts,
-        "furniture_hints": furniture_hints,
+        "fidelity_audit": fidelity_audit, "layer_stats": layer_stats, "lines": lines,
+        "polylines": polylines, "arcs": arcs, "circles": circles, "inserts": inserts,
+        "texts": texts, "furniture_hints": furniture_hints, "elevation_hints": elevation_hints,
     }
     cand_path = out_dir / "candidates.json"
     cand_path.write_text(json.dumps(candidates, ensure_ascii=False, indent=2), encoding="utf-8")
 
     return {
-        "ok": True,
-        "sheet_id": sheet_id,
-        "converter_used": converter_used,
-        "converter_warning": conv_warning,
-        "anchor_raw_mm": [round(ax, 2), round(ay, 2)],
-        "layer_count": len(layer_stats),
-        "layer_stats": layer_stats,
-        "fidelity_audit": fidelity_audit,
-        "candidates_json": str(cand_path),
-        "preview_1to1_svg": str(preview_svg),
-        "preview_1to1_png": str(preview_png) if preview_png else None,
-        "annotated_svg": str(annotated_svg),
-        "annotated_png": str(annotated_png) if annotated_png else None,
+        "ok": True, "sheet_id": sheet_id, "converter_used": converter_used, "converter_warning": conv_warning,
+        "anchor_raw_mm": [round(ax, 2), round(ay, 2)], "layer_count": len(layer_stats), "layer_stats": layer_stats,
+        "fidelity_audit": fidelity_audit, "elevation_hints": elevation_hints, "candidates_json": str(cand_path),
+        "preview_1to1_svg": str(preview_svg), "preview_1to1_png": str(preview_png) if preview_png else None,
+        "annotated_svg": str(annotated_svg), "annotated_png": str(annotated_png) if annotated_png else None,
     }

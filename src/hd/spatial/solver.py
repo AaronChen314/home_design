@@ -182,11 +182,51 @@ def _solve_single_item(
     raise ValueError(f"Unsupported placement mode '{p.mode}' on item '{item.id}'")
 
 
+def room_target_soffit_mm(room_name: str, room_id: str, base_shell: BaseShell) -> float:
+    """Compute room dropped-ceiling soffit elevation (mm) matching hardscape_prep convention."""
+    ceil = float(base_shell.ceiling_height_mm)
+    rlow = room_name.lower()
+    if any(k in rlow for k in ("卫", "浴", "厕", "bath", "wc")):
+        sof = ceil - 350.0
+    elif any(k in rlow for k in ("厨", "阳", "家政", "洗衣", "储", "kitchen", "balcony")):
+        sof = ceil - 200.0
+    else:
+        sof = ceil - 320.0
+    for obs in base_shell.fixed_obstacles:
+        if obs.kind == "beam" and obs.room_id == room_id and obs.soffit_z_mm:
+            sof = min(sof, float(obs.soffit_z_mm))
+    return round(sof, 1)
+
+
+def _align_item_millwork(item: SceneItem, room_names: dict[str, str], base_shell: BaseShell) -> None:
+    if item.locked_by_user or item.lod200 is None or item.computed_transform is None:
+        return
+    lod = item.lod200
+    if lod.align_top in ("soffit", "ceiling"):
+        rname = room_names.get(item.room_id, item.room_id)
+        target_top = (
+            float(base_shell.ceiling_height_mm)
+            if lod.align_top == "ceiling"
+            else room_target_soffit_mm(rname, item.room_id, base_shell)
+        )
+        new_h = round(max(200.0, target_top - item.computed_transform.z_mm), 1)
+        item.size_mm = (item.size_mm[0], item.size_mm[1], new_h)
+    if lod.bays:
+        stretch = [b for b in lod.bays if b.height_mm is None]
+        if stretch:
+            known = sum(b.height_mm for b in lod.bays if b.height_mm is not None)
+            rem = item.size_mm[2] - lod.toe_kick_mm - known
+            each_h = round(max(120.0, rem / len(stretch)), 1)
+            for b in stretch:
+                b.height_mm = each_h
+
+
 def solve_scene(scene: ResolvedScene) -> ResolvedScene:
     """Resolve all SceneItem placement specs into global millimeter Transform3D."""
     wall_map = {w.id: w for w in scene.active_walls}
     opening_map = {op.id: op for op in scene.active_openings}
     room_polys = {r.id: Polygon(r.polygon) for r in scene.rooms}
+    room_names = {r.id: r.name for r in scene.rooms}
     pending = list(scene.items)
     solved_map: dict[str, SceneItem] = {}
 
@@ -200,6 +240,7 @@ def solve_scene(scene: ResolvedScene) -> ResolvedScene:
                     next_pending.append(item)
                     continue
             item.computed_transform = _solve_single_item(item, wall_map, opening_map, room_polys, solved_map)
+            _align_item_millwork(item, room_names, scene.base_shell)
             solved_map[item.id] = item
             progressed = True
         if not progressed:

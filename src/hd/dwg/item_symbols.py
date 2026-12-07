@@ -62,19 +62,15 @@ def render_fused_countertops(items: list[SceneItem], error_ids: set[str], sy, *,
 
 
 def _draw_cabinet(item: SceneItem, sym: str, w: float, d: float, h: float, fill: str, fill_op: float, st: str, sw: int, *, suppress_rect: bool = False) -> list[str]:
+    if (item.computed_transform.z_mm if item.computed_transform else 0.0) >= 1150.0:
+        return [f'<rect x="{-w/2:.1f}" y="{-d/2:.1f}" width="{w:.1f}" height="{d:.1f}" fill="{fill}" fill-opacity="0.16" {st} stroke-width="14" stroke-dasharray="55,35"/>']
     name, fstyle = item.name, (item.lod200.front_style if item.lod200 else "solid_doors")
     out = [] if suppress_rect else [f'<rect x="{-w/2:.1f}" y="{-d/2:.1f}" width="{w:.1f}" height="{d:.1f}" fill="{fill}" fill-opacity="{fill_op}" {st} stroke-width="{sw}"/>']
     if sym == "sink_cabinet" or "水槽" in name:
         bw, bd = min(660.0, w * 0.52), min(390.0, d * 0.66)
-        return out + [
-            f'<rect x="{-bw/2:.1f}" y="{-bd/2:.1f}" width="{bw:.1f}" height="{bd:.1f}" rx="45" ry="45" fill="none" {st} stroke-width="12"/>',
-            f'<circle cx="0" cy="{bd * 0.18:.1f}" r="22" fill="none" {st} stroke-width="10"/>',
-            f'<line x1="0" y1="{bd/2 + 45:.1f}" x2="0" y2="{bd/2 - 20:.1f}" {st} stroke-width="14"/>',
-            f'<line x1="-45" y1="{bd/2 + 45:.1f}" x2="45" y2="{bd/2 + 45:.1f}" {st} stroke-width="12"/>',
-        ]
+        return out + [f'<rect x="{-bw/2:.1f}" y="{-bd/2:.1f}" width="{bw:.1f}" height="{bd:.1f}" rx="45" ry="45" fill="none" {st} stroke-width="12"/>', f'<circle cx="0" cy="{bd * 0.18:.1f}" r="22" fill="none" {st} stroke-width="10"/>', f'<line x1="0" y1="{bd/2 + 45:.1f}" x2="0" y2="{bd/2 - 20:.1f}" {st} stroke-width="14"/>', f'<line x1="-45" y1="{bd/2 + 45:.1f}" x2="45" y2="{bd/2 + 45:.1f}" {st} stroke-width="12"/>']
     if sym == "cooktop_cabinet" or "灶" in name:
-        cw, cd = min(700.0, w * 0.56), min(380.0, d * 0.64)
-        r1 = min(105.0, cd * 0.32)
+        cw, cd, r1 = min(700.0, w * 0.56), min(380.0, d * 0.64), min(105.0, min(380.0, d * 0.64) * 0.32)
         out.append(f'<rect x="{-cw/2:.1f}" y="{-cd/2:.1f}" width="{cw:.1f}" height="{cd:.1f}" rx="25" ry="25" fill="none" {st} stroke-width="12"/>')
         for bx in (-cw * 0.26, cw * 0.26):
             out.extend([f'<circle cx="{bx:.1f}" cy="0" r="{r1:.1f}" fill="none" {st} stroke-width="11"/>', f'<circle cx="{bx:.1f}" cy="0" r="{r1 * 0.45:.1f}" fill="none" {st} stroke-width="9"/>'])
@@ -88,10 +84,7 @@ def _draw_cabinet(item: SceneItem, sym: str, w: float, d: float, h: float, fill:
         out.append(f'<line x1="{-w/2:.1f}" y1="0" x2="{w/2:.1f}" y2="0" {st} stroke-width="9" stroke-dasharray="35,25"/>')
         return out + [f'<line x1="{-w/2 + k * (w / n_divs):.1f}" y1="{-d/2:.1f}" x2="{-w/2 + k * (w / n_divs):.1f}" y2="{d/2:.1f}" {st} stroke-width="9"/>' for k in range(1, n_divs)]
     ins = min(25.0, w * 0.08, d * 0.08)
-    out.extend([
-        f'<rect x="{-w/2 + ins:.1f}" y="{-d/2 + ins:.1f}" width="{w - 2*ins:.1f}" height="{d - 2*ins:.1f}" fill="none" {st} stroke-width="9" stroke-dasharray="45,30"/>',
-        f'<line x1="{-w/2:.1f}" y1="{d/2:.1f}" x2="{w/2:.1f}" y2="{-d/2:.1f}" {st} stroke-width="10" stroke-dasharray="55,35"/>',
-    ])
+    out.extend([f'<rect x="{-w/2 + ins:.1f}" y="{-d/2 + ins:.1f}" width="{w - 2*ins:.1f}" height="{d - 2*ins:.1f}" fill="none" {st} stroke-width="9" stroke-dasharray="45,30"/>', f'<line x1="{-w/2:.1f}" y1="{d/2:.1f}" x2="{w/2:.1f}" y2="{-d/2:.1f}" {st} stroke-width="10" stroke-dasharray="55,35"/>'])
     return out + ([f'<line x1="{-w/2:.1f}" y1="{-d/2:.1f}" x2="{w/2:.1f}" y2="{d/2:.1f}" {st} stroke-width="10" stroke-dasharray="55,35"/>'] if h > 1150.0 else [])
 
 
@@ -126,30 +119,17 @@ def _draw_shower(aid: str, sym: str, w: float, d: float, fill: str, fill_op: flo
         hx, hy, wx, wy, ax, ay, mx1, my1, mx2, my2 = -w / 2 + 210.0, 0.0, -w / 2, 0.0, -w / 2 + 190.0, 0.0, -w / 2 + 14.0, -90.0, -w / 2 + 14.0, 90.0
     else:
         hx, hy, wx, wy, ax, ay, mx1, my1, mx2, my2 = 0.0, d / 2 - 210.0, 0.0, d / 2, 0.0, d / 2 - 190.0, -90.0, d / 2 - 14.0, 90.0, d / 2 - 14.0
-    out.extend([
-        f'<line x1="{mx1:.1f}" y1="{my1:.1f}" x2="{mx2:.1f}" y2="{my2:.1f}" {st} stroke-width="14"/>',
-        f'<line x1="{wx:.1f}" y1="{wy:.1f}" x2="{ax:.1f}" y2="{ay:.1f}" {st} stroke-width="14"/>',
-        f'<circle cx="{hx:.1f}" cy="{hy:.1f}" r="78" fill="none" {st} stroke-width="12"/>',
-        f'<circle cx="{hx:.1f}" cy="{hy:.1f}" r="62" fill="none" {st} stroke-width="9"/>',
-    ])
+    out.extend([f'<line x1="{mx1:.1f}" y1="{my1:.1f}" x2="{mx2:.1f}" y2="{my2:.1f}" {st} stroke-width="14"/>', f'<line x1="{wx:.1f}" y1="{wy:.1f}" x2="{ax:.1f}" y2="{ay:.1f}" {st} stroke-width="14"/>', f'<circle cx="{hx:.1f}" cy="{hy:.1f}" r="78" fill="none" {st} stroke-width="12"/>', f'<circle cx="{hx:.1f}" cy="{hy:.1f}" r="62" fill="none" {st} stroke-width="9"/>'])
     return out
 
 
 def _draw_sanitary(name: str, aid: str, sym: str, w: float, d: float, fill: str, fill_op: float, st: str, sw: int) -> list[str]:
     if "马桶" in name:
         th, tw = d * 0.26, w * 0.90
-        return [
-            f'<rect x="{-tw/2:.1f}" y="{d/2 - th:.1f}" width="{tw:.1f}" height="{th:.1f}" rx="20" fill="{fill}" fill-opacity="{fill_op}" {st} stroke-width="{sw}"/>',
-            f'<path d="M {-w*0.42:.1f},{d/2 - th:.1f} L {-w*0.42:.1f},{-d*0.15:.1f} A {w*0.42:.1f} {d*0.35:.1f} 0 0 0 {w*0.42:.1f},{-d*0.15:.1f} L {w*0.42:.1f},{d/2 - th:.1f} Z" fill="{fill}" fill-opacity="{fill_op}" {st} stroke-width="{sw}"/>',
-            f'<ellipse cx="0" cy="{-d*0.08:.1f}" rx="{w*0.27:.1f}" ry="{d*0.23:.1f}" fill="none" {st} stroke-width="11"/>',
-        ]
+        return [f'<rect x="{-tw/2:.1f}" y="{d/2 - th:.1f}" width="{tw:.1f}" height="{th:.1f}" rx="20" fill="{fill}" fill-opacity="{fill_op}" {st} stroke-width="{sw}"/>', f'<path d="M {-w*0.42:.1f},{d/2 - th:.1f} L {-w*0.42:.1f},{-d*0.15:.1f} A {w*0.42:.1f} {d*0.35:.1f} 0 0 0 {w*0.42:.1f},{-d*0.15:.1f} L {w*0.42:.1f},{d/2 - th:.1f} Z" fill="{fill}" fill-opacity="{fill_op}" {st} stroke-width="{sw}"/>', f'<ellipse cx="0" cy="{-d*0.08:.1f}" rx="{w*0.27:.1f}" ry="{d*0.23:.1f}" fill="none" {st} stroke-width="11"/>']
     if sym in {"shower_3panel", "shower_l", "shower_arc"} or "淋浴" in name:
         return _draw_shower(aid, sym, w, d, fill, fill_op, st)
-    return [
-        f'<rect x="{-w/2:.1f}" y="{-d/2:.1f}" width="{w:.1f}" height="{d:.1f}" rx="30" ry="30" fill="{fill}" fill-opacity="{fill_op}" {st} stroke-width="{sw}"/>',
-        f'<ellipse cx="0" cy="{-d*0.04:.1f}" rx="{min(260.0, w*0.32):.1f}" ry="{min(170.0, d*0.28):.1f}" fill="none" {st} stroke-width="12"/>',
-        f'<line x1="0" y1="{d/2:.1f}" x2="0" y2="{d/2 - min(75.0, d*0.18):.1f}" {st} stroke-width="14"/>',
-    ]
+    return [f'<rect x="{-w/2:.1f}" y="{-d/2:.1f}" width="{w:.1f}" height="{d:.1f}" rx="30" ry="30" fill="{fill}" fill-opacity="{fill_op}" {st} stroke-width="{sw}"/>', f'<ellipse cx="0" cy="{-d*0.04:.1f}" rx="{min(260.0, w*0.32):.1f}" ry="{min(170.0, d*0.28):.1f}" fill="none" {st} stroke-width="12"/>', f'<line x1="0" y1="{d/2:.1f}" x2="0" y2="{d/2 - min(75.0, d*0.18):.1f}" {st} stroke-width="14"/>']
 
 
 def _draw_arch_decor(name: str, sym: str, w: float, d: float, fill: str, fill_op: float, st: str, sw: int) -> list[str]:
@@ -236,11 +216,7 @@ def render_item_symbol(item: SceneItem, is_err: bool, sy, *, sx=None, overlay_mo
             parts.append(f'<line x1="{-w/2:.1f}" y1="{-d/2 + min(85.0, d * 0.14):.1f}" x2="{w/2:.1f}" y2="{-d/2 + min(85.0, d * 0.14):.1f}" {st} stroke-width="12"/>')
             parts.append(f'<circle cx="0" cy="{d * 0.05:.1f}" r="{min(w, d) * 0.30:.1f}" fill="none" {st} stroke-width="12" stroke-dasharray="45,30"/>')
         elif "冰箱" in item.name:
-            parts.extend([
-                f'<line x1="{-w/2:.1f}" y1="{-d/2:.1f}" x2="{w/2:.1f}" y2="{d/2:.1f}" {st} stroke-width="10" stroke-dasharray="55,35"/>',
-                f'<line x1="{w/2:.1f}" y1="{-d/2:.1f}" x2="{-w/2:.1f}" y2="{d/2:.1f}" {st} stroke-width="10" stroke-dasharray="55,35"/>',
-                f'<line x1="{-w/2:.1f}" y1="{-d/2 + 35:.1f}" x2="{w/2:.1f}" y2="{-d/2 + 35:.1f}" {st} stroke-width="14"/>',
-            ])
+            parts.extend([f'<line x1="{-w/2:.1f}" y1="{-d/2:.1f}" x2="{w/2:.1f}" y2="{d/2:.1f}" {st} stroke-width="10" stroke-dasharray="55,35"/>', f'<line x1="{w/2:.1f}" y1="{-d/2:.1f}" x2="{-w/2:.1f}" y2="{d/2:.1f}" {st} stroke-width="10" stroke-dasharray="55,35"/>', f'<line x1="{-w/2:.1f}" y1="{-d/2 + 35:.1f}" x2="{w/2:.1f}" y2="{-d/2 + 35:.1f}" {st} stroke-width="14"/>'])
         else:
             arr_y, arr_hw = -d / 2.0 + min(130.0, d * 0.25), min(65.0, w * 0.18)
             parts.append(f'<polygon points="0,{-d/2 + 22:.1f} {-arr_hw:.1f},{arr_y:.1f} {arr_hw:.1f},{arr_y:.1f}" {st} fill="none" stroke-width="12"/>')
@@ -250,11 +226,7 @@ def render_item_symbol(item: SceneItem, is_err: bool, sy, *, sx=None, overlay_mo
             parts.extend([f'<line x1="0" y1="{-d/2:.1f}" x2="0" y2="{d/2:.1f}" {st} stroke-width="11" stroke-dasharray="55,35"/>', f'<line x1="{-w/2:.1f}" y1="0" x2="{w/2:.1f}" y2="0" {st} stroke-width="11" stroke-dasharray="55,35"/>'])
         else:
             hb, pw, ph = min(130.0, d * 0.08), min(650.0, w * 0.34), min(360.0, d * 0.18)
-            parts.extend([
-                f'<rect x="{-w/2:.1f}" y="{d/2 - hb:.1f}" width="{w:.1f}" height="{hb:.1f}" fill="{stroke}" fill-opacity="0.30" {st} stroke-width="12"/>',
-                *[f'<rect x="{px_c - pw/2:.1f}" y="{d/2 - hb - ph - 35:.1f}" width="{pw:.1f}" height="{ph:.1f}" rx="40" ry="40" fill="none" {st} stroke-width="12"/>' for px_c in (-w * 0.23, w * 0.23)],
-                f'<path d="M {-w/2:.1f},0 Q 0,{d*0.12:.1f} {w/2:.1f},0" fill="none" {st} stroke-width="12" stroke-dasharray="60,40"/>',
-            ])
+            parts.extend([f'<rect x="{-w/2:.1f}" y="{d/2 - hb:.1f}" width="{w:.1f}" height="{hb:.1f}" fill="{stroke}" fill-opacity="0.30" {st} stroke-width="12"/>', *[f'<rect x="{px_c - pw/2:.1f}" y="{d/2 - hb - ph - 35:.1f}" width="{pw:.1f}" height="{ph:.1f}" rx="40" ry="40" fill="none" {st} stroke-width="12"/>' for px_c in (-w * 0.23, w * 0.23)], f'<path d="M {-w/2:.1f},0 Q 0,{d*0.12:.1f} {w/2:.1f},0" fill="none" {st} stroke-width="12" stroke-dasharray="60,40"/>'])
     elif item.category == "sofa":
         parts.append(box_rect)
         if d <= 480.0:

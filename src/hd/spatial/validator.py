@@ -13,6 +13,7 @@ from hd.spatial.rules.clearance import (
     check_front_clearances,
     check_item_overlaps,
 )
+from hd.spatial.rules.vertical_3d import check_vertical_3d_rules
 from hd.spatial.rules.wall_integrity import (
     check_floor_closure,
     check_load_bearing_demolition,
@@ -41,6 +42,7 @@ def validate_scene(scene: ResolvedScene) -> list[DiagnosticIssue]:
     issues.extend(check_door_swing_collisions(scene))
     issues.extend(check_front_clearances(scene))
     issues.extend(check_floor_closure(scene))
+    issues.extend(check_vertical_3d_rules(scene))
     return issues
 
 

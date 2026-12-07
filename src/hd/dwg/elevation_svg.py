@@ -5,7 +5,7 @@ from __future__ import annotations
 from html import escape
 from pathlib import Path
 
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString
 
 from hd.dwg.cad_svg import rasterize_svg_to_png
 from hd.schema import BaseShell, Opening, Wall
