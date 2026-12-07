@@ -1,0 +1,23 @@
+{
+  "asset_id": "om_chair_cognac",
+  "target_size_mm": [
+    500.0,
+    500.0,
+    820.0
+  ],
+  "align_front_deg": 180.0,
+  "preserve_xy_aspect": false,
+  "normalized_glb": "om_chair_cognac/om_chair_cognac_norm.glb",
+  "preview_png": "om_chair_cognac/om_chair_cognac_preview.png",
+  "blender_executed": true,
+  "category": "chair",
+  "tags": [
+    "verified",
+    "old_money",
+    "chair"
+  ],
+  "hygiene_report": null,
+  "notes": "Verified from project_01 (om_chair_cognac)",
+  "quad_preview_png": null,
+  "verified": true
+}

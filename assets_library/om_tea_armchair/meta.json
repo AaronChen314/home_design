@@ -1,0 +1,23 @@
+{
+  "asset_id": "om_tea_armchair",
+  "target_size_mm": [
+    680.0,
+    680.0,
+    760.0
+  ],
+  "align_front_deg": 180.0,
+  "preserve_xy_aspect": true,
+  "normalized_glb": "om_tea_armchair/om_tea_armchair_norm.glb",
+  "preview_png": "om_tea_armchair/om_tea_armchair_preview.png",
+  "blender_executed": true,
+  "category": "chair",
+  "tags": [
+    "verified",
+    "old_money",
+    "chair"
+  ],
+  "hygiene_report": null,
+  "notes": "Verified from project_01 (om_tea_armchair)",
+  "quad_preview_png": null,
+  "verified": true
+}

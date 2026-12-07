@@ -1,0 +1,719 @@
+{
+  "schema_version": "1.0",
+  "assets": {
+    "om_bed_master_wing": {
+      "asset_id": "om_bed_master_wing",
+      "category": "bed",
+      "tags": [
+        "verified",
+        "old_money",
+        "bed"
+      ],
+      "target_size_mm": [
+        1800.0,
+        2200.0,
+        1050.0
+      ],
+      "align_front_deg": 180.0,
+      "preserve_xy_aspect": false,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_bed_master_wing)",
+      "normalized_glb": "om_bed_master_wing/om_bed_master_wing_norm.glb",
+      "preview_png": "om_bed_master_wing/om_bed_master_wing_preview.png",
+      "quad_preview_png": null
+    },
+    "om_bed_nw_walnut": {
+      "asset_id": "om_bed_nw_walnut",
+      "category": "bed",
+      "tags": [
+        "verified",
+        "old_money",
+        "bed"
+      ],
+      "target_size_mm": [
+        1500.0,
+        2000.0,
+        1000.0
+      ],
+      "align_front_deg": 180.0,
+      "preserve_xy_aspect": false,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_bed_nw_walnut)",
+      "normalized_glb": "om_bed_nw_walnut/om_bed_nw_walnut_norm.glb",
+      "preview_png": "om_bed_nw_walnut/om_bed_nw_walnut_preview.png",
+      "quad_preview_png": null
+    },
+    "om_bench_boucle": {
+      "asset_id": "om_bench_boucle",
+      "category": "chair",
+      "tags": [
+        "verified",
+        "old_money",
+        "chair"
+      ],
+      "target_size_mm": [
+        1450.0,
+        400.0,
+        450.0
+      ],
+      "align_front_deg": 0.0,
+      "preserve_xy_aspect": false,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_bench_boucle)",
+      "normalized_glb": "om_bench_boucle/om_bench_boucle_norm.glb",
+      "preview_png": "om_bench_boucle/om_bench_boucle_preview.png",
+      "quad_preview_png": null
+    },
+    "om_books_set_a": {
+      "asset_id": "om_books_set_a",
+      "category": "decor",
+      "tags": [
+        "verified",
+        "old_money",
+        "decor"
+      ],
+      "target_size_mm": [
+        280.0,
+        190.0,
+        225.0
+      ],
+      "align_front_deg": 0.0,
+      "preserve_xy_aspect": true,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_books_set_a)",
+      "normalized_glb": "om_books_set_a/om_books_set_a_norm.glb",
+      "preview_png": "om_books_set_a/om_books_set_a_preview.png",
+      "quad_preview_png": null
+    },
+    "om_books_set_b": {
+      "asset_id": "om_books_set_b",
+      "category": "decor",
+      "tags": [
+        "verified",
+        "old_money",
+        "decor"
+      ],
+      "target_size_mm": [
+        235.0,
+        190.0,
+        85.0
+      ],
+      "align_front_deg": 0.0,
+      "preserve_xy_aspect": true,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_books_set_b)",
+      "normalized_glb": "om_books_set_b/om_books_set_b_norm.glb",
+      "preview_png": "om_books_set_b/om_books_set_b_preview.png",
+      "quad_preview_png": null
+    },
+    "om_chair_cognac": {
+      "asset_id": "om_chair_cognac",
+      "category": "chair",
+      "tags": [
+        "verified",
+        "old_money",
+        "chair"
+      ],
+      "target_size_mm": [
+        500.0,
+        500.0,
+        820.0
+      ],
+      "align_front_deg": 180.0,
+      "preserve_xy_aspect": false,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_chair_cognac)",
+      "normalized_glb": "om_chair_cognac/om_chair_cognac_norm.glb",
+      "preview_png": "om_chair_cognac/om_chair_cognac_preview.png",
+      "quad_preview_png": null
+    },
+    "om_chandelier_dining": {
+      "asset_id": "om_chandelier_dining",
+      "category": "lighting",
+      "tags": [
+        "verified",
+        "old_money",
+        "lighting"
+      ],
+      "target_size_mm": [
+        780.0,
+        780.0,
+        500.0
+      ],
+      "align_front_deg": 0.0,
+      "preserve_xy_aspect": true,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_chandelier_dining)",
+      "normalized_glb": "om_chandelier_dining/om_chandelier_dining_norm.glb",
+      "preview_png": "om_chandelier_dining/om_chandelier_dining_preview.png",
+      "quad_preview_png": null
+    },
+    "om_coffee_maker": {
+      "asset_id": "om_coffee_maker",
+      "category": "appliance",
+      "tags": [
+        "verified",
+        "old_money",
+        "appliance"
+      ],
+      "target_size_mm": [
+        240.0,
+        320.0,
+        330.0
+      ],
+      "align_front_deg": 180.0,
+      "preserve_xy_aspect": true,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_coffee_maker)",
+      "normalized_glb": "om_coffee_maker/om_coffee_maker_norm.glb",
+      "preview_png": "om_coffee_maker/om_coffee_maker_preview.png",
+      "quad_preview_png": null
+    },
+    "om_coffee_nested": {
+      "asset_id": "om_coffee_nested",
+      "category": "appliance",
+      "tags": [
+        "verified",
+        "old_money",
+        "appliance"
+      ],
+      "target_size_mm": [
+        1500.0,
+        720.0,
+        420.0
+      ],
+      "align_front_deg": 90.0,
+      "preserve_xy_aspect": true,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_coffee_nested)",
+      "normalized_glb": "om_coffee_nested/om_coffee_nested_norm.glb",
+      "preview_png": "om_coffee_nested/om_coffee_nested_preview.png",
+      "quad_preview_png": null
+    },
+    "om_cooktop_gas": {
+      "asset_id": "om_cooktop_gas",
+      "category": "appliance",
+      "tags": [
+        "verified",
+        "old_money",
+        "appliance"
+      ],
+      "target_size_mm": [
+        720.0,
+        460.0,
+        48.0
+      ],
+      "align_front_deg": 180.0,
+      "preserve_xy_aspect": false,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_cooktop_gas)",
+      "normalized_glb": "om_cooktop_gas/om_cooktop_gas_norm.glb",
+      "preview_png": "om_cooktop_gas/om_cooktop_gas_preview.png",
+      "quad_preview_png": null
+    },
+    "om_credenza_curved": {
+      "asset_id": "om_credenza_curved",
+      "category": "cabinet",
+      "tags": [
+        "verified",
+        "old_money",
+        "cabinet"
+      ],
+      "target_size_mm": [
+        1450.0,
+        400.0,
+        680.0
+      ],
+      "align_front_deg": 0.0,
+      "preserve_xy_aspect": false,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_credenza_curved)",
+      "normalized_glb": "om_credenza_curved/om_credenza_curved_norm.glb",
+      "preview_png": "om_credenza_curved/om_credenza_curved_preview.png",
+      "quad_preview_png": null
+    },
+    "om_desk_walnut": {
+      "asset_id": "om_desk_walnut",
+      "category": "desk",
+      "tags": [
+        "verified",
+        "old_money",
+        "desk"
+      ],
+      "target_size_mm": [
+        1200.0,
+        600.0,
+        750.0
+      ],
+      "align_front_deg": 180.0,
+      "preserve_xy_aspect": false,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_desk_walnut)",
+      "normalized_glb": "om_desk_walnut/om_desk_walnut_norm.glb",
+      "preview_png": "om_desk_walnut/om_desk_walnut_preview.png",
+      "quad_preview_png": null
+    },
+    "om_dining_chair_boucle": {
+      "asset_id": "om_dining_chair_boucle",
+      "category": "chair",
+      "tags": [
+        "verified",
+        "old_money",
+        "chair"
+      ],
+      "target_size_mm": [
+        500.0,
+        500.0,
+        850.0
+      ],
+      "align_front_deg": 180.0,
+      "preserve_xy_aspect": false,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_dining_chair_boucle)",
+      "normalized_glb": "om_dining_chair_boucle/om_dining_chair_boucle_norm.glb",
+      "preview_png": "om_dining_chair_boucle/om_dining_chair_boucle_preview.png",
+      "quad_preview_png": null
+    },
+    "om_dining_table_marble": {
+      "asset_id": "om_dining_table_marble",
+      "category": "table",
+      "tags": [
+        "verified",
+        "old_money",
+        "table"
+      ],
+      "target_size_mm": [
+        2000.0,
+        960.0,
+        750.0
+      ],
+      "align_front_deg": 0.0,
+      "preserve_xy_aspect": false,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_dining_table_marble)",
+      "normalized_glb": "om_dining_table_marble/om_dining_table_marble_norm.glb",
+      "preview_png": "om_dining_table_marble/om_dining_table_marble_preview.png",
+      "quad_preview_png": null
+    },
+    "om_faucet_basin": {
+      "asset_id": "om_faucet_basin",
+      "category": "sanitary",
+      "tags": [
+        "verified",
+        "old_money",
+        "sanitary"
+      ],
+      "target_size_mm": [
+        140.0,
+        175.0,
+        215.0
+      ],
+      "align_front_deg": 180.0,
+      "preserve_xy_aspect": true,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_faucet_basin)",
+      "normalized_glb": "om_faucet_basin/om_faucet_basin_norm.glb",
+      "preview_png": "om_faucet_basin/om_faucet_basin_preview.png",
+      "quad_preview_png": null
+    },
+    "om_faucet_kitchen": {
+      "asset_id": "om_faucet_kitchen",
+      "category": "sanitary",
+      "tags": [
+        "verified",
+        "old_money",
+        "sanitary"
+      ],
+      "target_size_mm": [
+        160.0,
+        250.0,
+        410.0
+      ],
+      "align_front_deg": 90.0,
+      "preserve_xy_aspect": true,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_faucet_kitchen)",
+      "normalized_glb": "om_faucet_kitchen/om_faucet_kitchen_norm.glb",
+      "preview_png": "om_faucet_kitchen/om_faucet_kitchen_preview.png",
+      "quad_preview_png": null
+    },
+    "om_lamp_desk": {
+      "asset_id": "om_lamp_desk",
+      "category": "desk",
+      "tags": [
+        "verified",
+        "old_money",
+        "desk"
+      ],
+      "target_size_mm": [
+        200.0,
+        200.0,
+        300.0
+      ],
+      "align_front_deg": 0.0,
+      "preserve_xy_aspect": true,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_lamp_desk)",
+      "normalized_glb": "om_lamp_desk/om_lamp_desk_norm.glb",
+      "preview_png": "om_lamp_desk/om_lamp_desk_preview.png",
+      "quad_preview_png": null
+    },
+    "om_nightstand_lux": {
+      "asset_id": "om_nightstand_lux",
+      "category": "cabinet",
+      "tags": [
+        "verified",
+        "old_money",
+        "cabinet"
+      ],
+      "target_size_mm": [
+        700.0,
+        500.0,
+        520.0
+      ],
+      "align_front_deg": 0.0,
+      "preserve_xy_aspect": false,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_nightstand_lux)",
+      "normalized_glb": "om_nightstand_lux/om_nightstand_lux_norm.glb",
+      "preview_png": "om_nightstand_lux/om_nightstand_lux_preview.png",
+      "quad_preview_png": null
+    },
+    "om_nightstand_walnut": {
+      "asset_id": "om_nightstand_walnut",
+      "category": "cabinet",
+      "tags": [
+        "verified",
+        "old_money",
+        "cabinet"
+      ],
+      "target_size_mm": [
+        700.0,
+        500.0,
+        520.0
+      ],
+      "align_front_deg": 180.0,
+      "preserve_xy_aspect": false,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_nightstand_walnut)",
+      "normalized_glb": "om_nightstand_walnut/om_nightstand_walnut_norm.glb",
+      "preview_png": "om_nightstand_walnut/om_nightstand_walnut_preview.png",
+      "quad_preview_png": null
+    },
+    "om_oven_bake": {
+      "asset_id": "om_oven_bake",
+      "category": "appliance",
+      "tags": [
+        "verified",
+        "old_money",
+        "appliance"
+      ],
+      "target_size_mm": [
+        590.0,
+        560.0,
+        590.0
+      ],
+      "align_front_deg": 180.0,
+      "preserve_xy_aspect": false,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_oven_bake)",
+      "normalized_glb": "om_oven_bake/om_oven_bake_norm.glb",
+      "preview_png": "om_oven_bake/om_oven_bake_preview.png",
+      "quad_preview_png": null
+    },
+    "om_oven_steam": {
+      "asset_id": "om_oven_steam",
+      "category": "appliance",
+      "tags": [
+        "verified",
+        "old_money",
+        "appliance"
+      ],
+      "target_size_mm": [
+        590.0,
+        560.0,
+        455.0
+      ],
+      "align_front_deg": 180.0,
+      "preserve_xy_aspect": false,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_oven_steam)",
+      "normalized_glb": "om_oven_steam/om_oven_steam_norm.glb",
+      "preview_png": "om_oven_steam/om_oven_steam_preview.png",
+      "quad_preview_png": null
+    },
+    "om_pillow_plush": {
+      "asset_id": "om_pillow_plush",
+      "category": "decor",
+      "tags": [
+        "verified",
+        "old_money",
+        "decor"
+      ],
+      "target_size_mm": [
+        640.0,
+        420.0,
+        185.0
+      ],
+      "align_front_deg": 0.0,
+      "preserve_xy_aspect": false,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_pillow_plush)",
+      "normalized_glb": "om_pillow_plush/om_pillow_plush_norm.glb",
+      "preview_png": "om_pillow_plush/om_pillow_plush_preview.png",
+      "quad_preview_png": null
+    },
+    "om_pouf_fluted": {
+      "asset_id": "om_pouf_fluted",
+      "category": "chair",
+      "tags": [
+        "verified",
+        "old_money",
+        "chair"
+      ],
+      "target_size_mm": [
+        420.0,
+        420.0,
+        300.0
+      ],
+      "align_front_deg": 0.0,
+      "preserve_xy_aspect": true,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_pouf_fluted)",
+      "normalized_glb": "om_pouf_fluted/om_pouf_fluted_norm.glb",
+      "preview_png": "om_pouf_fluted/om_pouf_fluted_preview.png",
+      "quad_preview_png": null
+    },
+    "om_pouf_vanity": {
+      "asset_id": "om_pouf_vanity",
+      "category": "chair",
+      "tags": [
+        "verified",
+        "old_money",
+        "chair"
+      ],
+      "target_size_mm": [
+        400.0,
+        400.0,
+        450.0
+      ],
+      "align_front_deg": 0.0,
+      "preserve_xy_aspect": true,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_pouf_vanity)",
+      "normalized_glb": "om_pouf_vanity/om_pouf_vanity_norm.glb",
+      "preview_png": "om_pouf_vanity/om_pouf_vanity_preview.png",
+      "quad_preview_png": null
+    },
+    "om_shower_set": {
+      "asset_id": "om_shower_set",
+      "category": "sanitary",
+      "tags": [
+        "verified",
+        "old_money",
+        "sanitary"
+      ],
+      "target_size_mm": [
+        320.0,
+        480.0,
+        1180.0
+      ],
+      "align_front_deg": 0.0,
+      "preserve_xy_aspect": true,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_shower_set)",
+      "normalized_glb": "om_shower_set/om_shower_set_norm.glb",
+      "preview_png": "om_shower_set/om_shower_set_preview.png",
+      "quad_preview_png": null
+    },
+    "om_sofa_3seat": {
+      "asset_id": "om_sofa_3seat",
+      "category": "sofa",
+      "tags": [
+        "verified",
+        "old_money",
+        "sofa"
+      ],
+      "target_size_mm": [
+        2100.0,
+        900.0,
+        800.0
+      ],
+      "align_front_deg": 180.0,
+      "preserve_xy_aspect": false,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_sofa_3seat)",
+      "normalized_glb": "om_sofa_3seat/om_sofa_3seat_norm.glb",
+      "preview_png": "om_sofa_3seat/om_sofa_3seat_preview.png",
+      "quad_preview_png": null
+    },
+    "om_tea_armchair": {
+      "asset_id": "om_tea_armchair",
+      "category": "chair",
+      "tags": [
+        "verified",
+        "old_money",
+        "chair"
+      ],
+      "target_size_mm": [
+        680.0,
+        680.0,
+        760.0
+      ],
+      "align_front_deg": 180.0,
+      "preserve_xy_aspect": true,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_tea_armchair)",
+      "normalized_glb": "om_tea_armchair/om_tea_armchair_norm.glb",
+      "preview_png": "om_tea_armchair/om_tea_armchair_preview.png",
+      "quad_preview_png": null
+    },
+    "om_tea_table_round": {
+      "asset_id": "om_tea_table_round",
+      "category": "table",
+      "tags": [
+        "verified",
+        "old_money",
+        "table"
+      ],
+      "target_size_mm": [
+        800.0,
+        800.0,
+        520.0
+      ],
+      "align_front_deg": 0.0,
+      "preserve_xy_aspect": true,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_tea_table_round)",
+      "normalized_glb": "om_tea_table_round/om_tea_table_round_norm.glb",
+      "preview_png": "om_tea_table_round/om_tea_table_round_preview.png",
+      "quad_preview_png": null
+    },
+    "om_toilet_ceramic": {
+      "asset_id": "om_toilet_ceramic",
+      "category": "sanitary",
+      "tags": [
+        "verified",
+        "old_money",
+        "sanitary"
+      ],
+      "target_size_mm": [
+        360.0,
+        620.0,
+        760.0
+      ],
+      "align_front_deg": 180.0,
+      "preserve_xy_aspect": false,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_toilet_ceramic)",
+      "normalized_glb": "om_toilet_ceramic/om_toilet_ceramic_norm.glb",
+      "preview_png": "om_toilet_ceramic/om_toilet_ceramic_preview.png",
+      "quad_preview_png": null
+    },
+    "om_toilet_modern": {
+      "asset_id": "om_toilet_modern",
+      "category": "sanitary",
+      "tags": [
+        "verified",
+        "old_money",
+        "sanitary"
+      ],
+      "target_size_mm": [
+        390.0,
+        660.0,
+        720.0
+      ],
+      "align_front_deg": 180.0,
+      "preserve_xy_aspect": true,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_toilet_modern)",
+      "normalized_glb": "om_toilet_modern/om_toilet_modern_norm.glb",
+      "preview_png": "om_toilet_modern/om_toilet_modern_preview.png",
+      "quad_preview_png": null
+    },
+    "om_tray_decor": {
+      "asset_id": "om_tray_decor",
+      "category": "decor",
+      "tags": [
+        "verified",
+        "old_money",
+        "decor"
+      ],
+      "target_size_mm": [
+        360.0,
+        250.0,
+        62.0
+      ],
+      "align_front_deg": 0.0,
+      "preserve_xy_aspect": true,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_tray_decor)",
+      "normalized_glb": "om_tray_decor/om_tray_decor_norm.glb",
+      "preview_png": "om_tray_decor/om_tray_decor_preview.png",
+      "quad_preview_png": null
+    },
+    "om_tv_console_walnut": {
+      "asset_id": "om_tv_console_walnut",
+      "category": "furniture",
+      "tags": [
+        "verified",
+        "old_money",
+        "furniture"
+      ],
+      "target_size_mm": [
+        1450.0,
+        400.0,
+        620.0
+      ],
+      "align_front_deg": 180.0,
+      "preserve_xy_aspect": false,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_tv_console_walnut)",
+      "normalized_glb": "om_tv_console_walnut/om_tv_console_walnut_norm.glb",
+      "preview_png": "om_tv_console_walnut/om_tv_console_walnut_preview.png",
+      "quad_preview_png": null
+    },
+    "om_vase_a": {
+      "asset_id": "om_vase_a",
+      "category": "decor",
+      "tags": [
+        "verified",
+        "old_money",
+        "decor"
+      ],
+      "target_size_mm": [
+        145.0,
+        145.0,
+        250.0
+      ],
+      "align_front_deg": 0.0,
+      "preserve_xy_aspect": true,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_vase_a)",
+      "normalized_glb": "om_vase_a/om_vase_a_norm.glb",
+      "preview_png": "om_vase_a/om_vase_a_preview.png",
+      "quad_preview_png": null
+    },
+    "om_vase_b": {
+      "asset_id": "om_vase_b",
+      "category": "decor",
+      "tags": [
+        "verified",
+        "old_money",
+        "decor"
+      ],
+      "target_size_mm": [
+        155.0,
+        155.0,
+        210.0
+      ],
+      "align_front_deg": 0.0,
+      "preserve_xy_aspect": true,
+      "hygiene_report": null,
+      "notes": "Verified from project_01 (om_vase_b)",
+      "normalized_glb": "om_vase_b/om_vase_b_norm.glb",
+      "preview_png": "om_vase_b/om_vase_b_preview.png",
+      "quad_preview_png": null
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "asset_id": "om_credenza_curved",
+  "target_size_mm": [
+    1450.0,
+    400.0,
+    680.0
+  ],
+  "align_front_deg": 0.0,
+  "preserve_xy_aspect": false,
+  "normalized_glb": "om_credenza_curved/om_credenza_curved_norm.glb",
+  "preview_png": "om_credenza_curved/om_credenza_curved_preview.png",
+  "blender_executed": true,
+  "category": "cabinet",
+  "tags": [
+    "verified",
+    "old_money",
+    "cabinet"
+  ],
+  "hygiene_report": null,
+  "notes": "Verified from project_01 (om_credenza_curved)",
+  "quad_preview_png": null,
+  "verified": true
+}

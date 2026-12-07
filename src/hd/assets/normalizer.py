@@ -1,4 +1,4 @@
-"""3D asset normalization manifest and headless Blender prep script generator."""
+"""3D asset normalization manifest and headless Blender prep/preview runner."""
 
 from __future__ import annotations
 
@@ -6,6 +6,10 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+
+from hd.assets.bpy_norm_template import render_norm_bpy_script
+
+SUPPORTED_ASSET_EXTS = {".glb", ".gltf", ".blend", ".obj", ".fbx"}
 
 
 def find_blender_binary() -> str | None:
@@ -31,59 +35,27 @@ def parse_size_mm(raw: str) -> tuple[float, float, float]:
 def _render_norm_bpy_script(
     source_path: Path,
     out_glb: Path,
+    preview_png: Path,
     size_mm: tuple[float, float, float],
     align_front_deg: float,
+    preserve_xy_aspect: bool,
+    max_faces: int,
+    *,
+    quad_preview_png: Path | None = None,
+    hygiene_json: Path | None = None,
 ) -> str:
-    w_m, d_m, h_m = (round(v / 1000.0, 4) for v in size_mm)
-    return f'''"""Auto-generated Blender asset normalization script."""
-import math
-import bpy
-from mathutils import Vector
-
-bpy.ops.wm.read_factory_settings(use_empty=True)
-ext = "{source_path.suffix.lower()}"
-src = r"{source_path.resolve()}"
-if ext in {{".glb", ".gltf"}}:
-    bpy.ops.import_scene.gltf(filepath=src)
-elif ext == ".obj":
-    bpy.ops.wm.obj_import(filepath=src)
-elif ext == ".fbx":
-    bpy.ops.import_scene.fbx(filepath=src)
-else:
-    raise ValueError(f"Unsupported 3D asset extension for Blender import: {{ext}}")
-
-meshes = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
-if not meshes:
-    raise RuntimeError(f"No MESH objects imported from {{src}}")
-
-bpy.ops.object.select_all(action="DESELECT")
-for obj in meshes:
-    obj.select_set(True)
-bpy.context.view_layer.objects.active = meshes[0]
-if len(meshes) > 1:
-    bpy.ops.object.join()
-root = bpy.context.view_layer.objects.active
-root.rotation_euler[2] += math.radians({align_front_deg})
-bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-
-bbox = [root.matrix_world @ Vector(corner) for corner in root.bound_box]
-xs = [v.x for v in bbox]
-ys = [v.y for v in bbox]
-zs = [v.z for v in bbox]
-cur_w = max(1e-6, max(xs) - min(xs))
-cur_d = max(1e-6, max(ys) - min(ys))
-cur_h = max(1e-6, max(zs) - min(zs))
-root.scale = ({w_m} / cur_w, {d_m} / cur_d, {h_m} / cur_h)
-bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-
-bbox2 = [root.matrix_world @ Vector(corner) for corner in root.bound_box]
-cx = (min(v.x for v in bbox2) + max(v.x for v in bbox2)) / 2.0
-cy = (min(v.y for v in bbox2) + max(v.y for v in bbox2)) / 2.0
-min_z = min(v.z for v in bbox2)
-root.location = (root.location.x - cx, root.location.y - cy, root.location.z - min_z)
-bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
-bpy.ops.export_scene.gltf(filepath=r"{out_glb.resolve()}", export_format="GLB")
-'''
+    """Backward-compatible wrapper around render_norm_bpy_script."""
+    return render_norm_bpy_script(
+        source_path,
+        out_glb,
+        preview_png,
+        size_mm,
+        align_front_deg,
+        preserve_xy_aspect,
+        max_faces,
+        quad_preview_png=quad_preview_png,
+        hygiene_json=hygiene_json,
+    )
 
 
 def prep_asset(
@@ -92,44 +64,76 @@ def prep_asset(
     size_mm: tuple[float, float, float],
     out_dir: Path,
     align_front_deg: float = 0.0,
+    *,
+    preserve_xy_aspect: bool = False,
+    max_faces: int = 18000,
 ) -> dict[str, object]:
-    """Create asset normalization manifest, Blender script, and run Blender if installed."""
+    """Normalize a 3D asset (.glb/.gltf/.blend/.obj/.fbx) with auto-hygiene & 2x2 quad preview."""
     if not source_path.exists():
         raise FileNotFoundError(f"Asset source file not found: {source_path}")
+    if any(v <= 0 for v in size_mm):
+        raise ValueError(f"All asset dimensions must be > 0mm, got {size_mm}")
+
     asset_dir = out_dir / asset_id
     asset_dir.mkdir(parents=True, exist_ok=True)
     out_glb = asset_dir / f"{asset_id}_norm.glb"
+    preview_png = asset_dir / f"{asset_id}_preview.png"
+    quad_preview_png = asset_dir / f"{asset_id}_quad_preview.png"
+    hygiene_path = asset_dir / "hygiene_report.json"
     script_path = asset_dir / "normalize_asset.py"
     script_path.write_text(
-        _render_norm_bpy_script(source_path, out_glb, size_mm, align_front_deg),
+        render_norm_bpy_script(
+            source_path,
+            out_glb,
+            preview_png,
+            size_mm,
+            align_front_deg,
+            preserve_xy_aspect,
+            max_faces,
+            quad_preview_png=quad_preview_png,
+            hygiene_json=hygiene_path,
+        ),
         encoding="utf-8",
     )
 
     blender_bin = find_blender_binary()
     blender_executed = False
-    if blender_bin and source_path.suffix.lower() in {".glb", ".gltf", ".obj", ".fbx"}:
+    hygiene_report: dict[str, object] | None = None
+    if blender_bin and source_path.suffix.lower() in SUPPORTED_ASSET_EXTS:
         log_dir = out_dir / ".hd_logs"
         log_dir.mkdir(parents=True, exist_ok=True)
         proc = subprocess.run(
             [blender_bin, "-b", "-P", str(script_path)],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         (log_dir / f"asset_{asset_id}.log").write_text(
-            f"rc={proc.returncode}\n{proc.stdout}\n{proc.stderr}\n", encoding="utf-8"
+            f"rc={proc.returncode}\n{proc.stdout}\n{proc.stderr}\n",
+            encoding="utf-8",
         )
         if proc.returncode != 0:
-            raise RuntimeError(f"Blender asset normalization failed for '{asset_id}' (rc={proc.returncode})")
+            raise RuntimeError(
+                f"Blender asset normalization failed for '{asset_id}' (rc={proc.returncode})"
+            )
         blender_executed = True
+        if not hygiene_path.is_file():
+            raise FileNotFoundError(f"Expected hygiene_report.json after Blender run: {hygiene_path}")
+        hygiene_report = json.loads(hygiene_path.read_text(encoding="utf-8"))
 
-    meta = {
+    meta: dict[str, object] = {
         "asset_id": asset_id,
         "source_path": str(source_path.resolve()),
-        "target_size_mm": list(size_mm),
-        "align_front_deg": align_front_deg,
+        "target_size_mm": [float(size_mm[0]), float(size_mm[1]), float(size_mm[2])],
+        "align_front_deg": float(align_front_deg),
+        "preserve_xy_aspect": bool(preserve_xy_aspect),
         "normalized_glb": str(out_glb),
+        "preview_png": str(preview_png),
+        "quad_preview_png": str(quad_preview_png),
         "script_path": str(script_path),
         "blender_executed": blender_executed,
+        "hygiene_report": hygiene_report,
     }
     meta_path = asset_dir / "meta.json"
     meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -1,0 +1,23 @@
+{
+  "asset_id": "om_dining_chair_boucle",
+  "target_size_mm": [
+    500.0,
+    500.0,
+    850.0
+  ],
+  "align_front_deg": 180.0,
+  "preserve_xy_aspect": false,
+  "normalized_glb": "om_dining_chair_boucle/om_dining_chair_boucle_norm.glb",
+  "preview_png": "om_dining_chair_boucle/om_dining_chair_boucle_preview.png",
+  "blender_executed": true,
+  "category": "chair",
+  "tags": [
+    "verified",
+    "old_money",
+    "chair"
+  ],
+  "hygiene_report": null,
+  "notes": "Verified from project_01 (om_dining_chair_boucle)",
+  "quad_preview_png": null,
+  "verified": true
+}

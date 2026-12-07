@@ -1,0 +1,23 @@
+{
+  "asset_id": "om_books_set_a",
+  "target_size_mm": [
+    280.0,
+    190.0,
+    225.0
+  ],
+  "align_front_deg": 0.0,
+  "preserve_xy_aspect": true,
+  "normalized_glb": "om_books_set_a/om_books_set_a_norm.glb",
+  "preview_png": "om_books_set_a/om_books_set_a_preview.png",
+  "blender_executed": true,
+  "category": "decor",
+  "tags": [
+    "verified",
+    "old_money",
+    "decor"
+  ],
+  "hygiene_report": null,
+  "notes": "Verified from project_01 (om_books_set_a)",
+  "quad_preview_png": null,
+  "verified": true
+}

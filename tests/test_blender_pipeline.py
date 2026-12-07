@@ -8,6 +8,7 @@ from pathlib import Path
 
 from shapely.geometry import Point, Polygon
 
+from hd.assets.bpy_norm_template import render_norm_bpy_script
 from hd.blender.auto_render import _build_tall_occluders, _frustum_occlusion_area, compute_camera_pose, render_blend_view
 from hd.blender.build_floor import build_floor_via_blender, build_fused_wall_data, build_fused_wall_shells
 from hd.spatial.geom import item_polygon
@@ -15,14 +16,37 @@ from hd.spatial.solver import load_scene, solve_scene
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BPY_RUNNER = REPO_ROOT / "src" / "hd" / "blender" / "bpy_runner.py"
+BPY_HARDSCAPE = REPO_ROOT / "src" / "hd" / "blender" / "bpy_hardscape.py"
+BPY_PBR = REPO_ROOT / "src" / "hd" / "blender" / "bpy_pbr.py"
 BPY_ITEMS = REPO_ROOT / "src" / "hd" / "blender" / "bpy_items.py"
+BPY_MILLWORK = REPO_ROOT / "src" / "hd" / "blender" / "bpy_millwork.py"
+BPY_BESPOKE = REPO_ROOT / "src" / "hd" / "blender" / "bpy_bespoke.py"
+BPY_BAYS = REPO_ROOT / "src" / "hd" / "blender" / "bpy_bays.py"
+BPY_FINISHES = REPO_ROOT / "src" / "hd" / "blender" / "bpy_finishes.py"
+BPY_ASSET_LOADER = REPO_ROOT / "src" / "hd" / "blender" / "bpy_asset_loader.py"
+BPY_SKP = REPO_ROOT / "src" / "hd" / "blender" / "bpy_skp.py"
+BPY_SUITE_RENDER = REPO_ROOT / "src" / "hd" / "blender" / "bpy_suite_render.py"
+BPY_CABINET_STUDIO = REPO_ROOT / "src" / "hd" / "millwork" / "bpy_cabinet_studio.py"
+BPY_NORM_TEMPLATE = REPO_ROOT / "src" / "hd" / "assets" / "bpy_norm_template.py"
 
 
 def test_bpy_runner_imports_only_stdlib_and_blender() -> None:
     allowed_map = {
-        BPY_RUNNER: {"__future__", "json", "math", "sys", "pathlib", "bpy", "bmesh", "mathutils", "bpy_items"},
-        BPY_ITEMS: {"__future__", "math", "bmesh", "bpy"},
+        BPY_RUNNER: {"__future__", "json", "math", "sys", "pathlib", "bpy", "bmesh", "mathutils", "bpy_items", "bpy_hardscape", "bpy_pbr", "bpy_finishes", "bpy_asset_loader"},
+        BPY_HARDSCAPE: {"__future__", "math", "bmesh", "bpy"},
+        BPY_FINISHES: {"__future__", "math"},
+        BPY_PBR: {"__future__", "json", "pathlib", "bpy"},
+        BPY_ITEMS: {"__future__", "math", "bmesh", "bpy", "bpy_millwork", "bpy_bespoke", "bpy_bays", "bpy_asset_loader"},
+        BPY_MILLWORK: {"__future__", "math", "bpy_bespoke"},
+        BPY_BESPOKE: {"__future__"},
+        BPY_BAYS: {"__future__"},
+        BPY_ASSET_LOADER: {"__future__", "pathlib", "bpy", "mathutils"},
+        BPY_SKP: {"__future__", "re", "shutil", "sys", "html", "pathlib", "bmesh", "bpy"},
+        BPY_SUITE_RENDER: {"__future__", "json", "math", "sys", "pathlib", "bpy", "mathutils"},
+        BPY_CABINET_STUDIO: {"__future__", "html", "json", "math", "re", "shutil", "sys", "pathlib", "bmesh", "bpy", "mathutils"},
+        BPY_NORM_TEMPLATE: {"__future__", "pathlib"},
     }
+    assert set(allowed_map.keys()) == set((REPO_ROOT / "src").rglob("bpy_*.py"))
     for path, allowed in allowed_map.items():
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         imported: set[str] = set()
@@ -33,6 +57,15 @@ def test_bpy_runner_imports_only_stdlib_and_blender() -> None:
             elif isinstance(node, ast.ImportFrom) and node.module:
                 imported.add(node.module.split(".")[0])
         assert imported.issubset(allowed), f"Disallowed imports in {path.name}: {imported - allowed}"
+
+    norm_code = render_norm_bpy_script(Path("raw.glb"), Path("a_norm.glb"), Path("a_preview.png"), (500.0, 500.0, 500.0), 0.0, False, 12000)
+    norm_tree = ast.parse(norm_code, filename="rendered_bpy_norm.py")
+    norm_imports = {
+        alias.name.split(".")[0] for n in ast.walk(norm_tree) if isinstance(n, ast.Import) for alias in n.names
+    } | {
+        n.module.split(".")[0] for n in ast.walk(norm_tree) if isinstance(n, ast.ImportFrom) and n.module
+    }
+    assert norm_imports.issubset({"json", "math", "re", "pathlib", "bpy", "mathutils"})
 
 
 def test_blender_build_and_lshape_camera_pose(tmp_path: Path) -> None:
@@ -304,3 +337,47 @@ def test_multi_item_camera_scoring_and_open_shelf_symbols(tmp_path: Path) -> Non
     assert vis >= 3
     res = build_floor_via_blender(sp, tmp_path / "bath.blend", script_only=True)
     assert res["ok"] is True
+
+
+def test_asset_catalog_search_and_resolved_glb_binding(tmp_path: Path, monkeypatch) -> None:
+    import hd.assets.catalog as cat_mod
+    from hd.blender.build_floor import _attach_asset_paths
+    from hd.cli import main as cli_main
+
+    def _fake_json(url: str, timeout: float = 20.0) -> dict[str, object]:
+        if "search" in url:
+            return {
+                "results": [
+                    {
+                        "id": "11111111-2222-3333-4444-555555555555",
+                        "name": "Old Money Sofa",
+                        "isFree": True,
+                        "assetType": "model",
+                        "filesSize": 1_500_000,
+                        "files": [{"fileType": "gltf", "downloadUrl": "https://example.com/dl"}],
+                        "dictParameters": {"dimensionX": 2.1, "dimensionY": 0.9, "dimensionZ": 0.8, "faceCount": 4200},
+                    }
+                ]
+            }
+        if "/assets/" in url:
+            return {"files": [{"fileType": "gltf", "downloadUrl": "https://example.com/dl"}]}
+        return {"filePath": "https://cdn.example.com/sofa.glb"}
+
+    monkeypatch.setattr(cat_mod, "_http_get_json", _fake_json)
+    monkeypatch.setattr(cat_mod, "_http_get_bytes", lambda url, timeout=30.0: b"glTF_MOCK_BYTES_" * 32)
+
+    hits = cat_mod.search_models("sofa", source="blenderkit", limit=3)
+    assert len(hits) == 1 and hits[0]["ref"] == "blenderkit:11111111-2222-3333-4444-555555555555"
+
+    dl_file = cat_mod.download_catalog_model(str(hits[0]["ref"]), tmp_path / "assets" / "om_sofa")
+    assert dl_file.exists() and dl_file.suffix == ".glb"
+
+    norm_glb = tmp_path / "assets" / "om_sofa" / "om_sofa_norm.glb"
+    norm_glb.write_bytes(b"NORM_GLB")
+    var_state = tmp_path / "variants" / "v1" / "state.json"
+    var_state.parent.mkdir(parents=True)
+    payload: dict[str, object] = {"items": [{"id": "s1", "asset_id": "om_sofa"}, {"id": "c1", "asset_id": None}]}
+    matched = _attach_asset_paths(payload, var_state)
+    assert matched == 1
+    assert payload["items"][0]["asset_glb_path"] == str(norm_glb.resolve())  # type: ignore[index]
+    assert cli_main(["asset-search", "sofa", "--limit", "2"]) == 0

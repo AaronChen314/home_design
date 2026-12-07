@@ -1,0 +1,23 @@
+{
+  "asset_id": "om_tray_decor",
+  "target_size_mm": [
+    360.0,
+    250.0,
+    62.0
+  ],
+  "align_front_deg": 0.0,
+  "preserve_xy_aspect": true,
+  "normalized_glb": "om_tray_decor/om_tray_decor_norm.glb",
+  "preview_png": "om_tray_decor/om_tray_decor_preview.png",
+  "blender_executed": true,
+  "category": "decor",
+  "tags": [
+    "verified",
+    "old_money",
+    "decor"
+  ],
+  "hygiene_report": null,
+  "notes": "Verified from project_01 (om_tray_decor)",
+  "quad_preview_png": null,
+  "verified": true
+}

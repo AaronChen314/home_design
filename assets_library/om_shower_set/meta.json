@@ -1,0 +1,23 @@
+{
+  "asset_id": "om_shower_set",
+  "target_size_mm": [
+    320.0,
+    480.0,
+    1180.0
+  ],
+  "align_front_deg": 0.0,
+  "preserve_xy_aspect": true,
+  "normalized_glb": "om_shower_set/om_shower_set_norm.glb",
+  "preview_png": "om_shower_set/om_shower_set_preview.png",
+  "blender_executed": true,
+  "category": "sanitary",
+  "tags": [
+    "verified",
+    "old_money",
+    "sanitary"
+  ],
+  "hygiene_report": null,
+  "notes": "Verified from project_01 (om_shower_set)",
+  "quad_preview_png": null,
+  "verified": true
+}

@@ -1,0 +1,23 @@
+{
+  "asset_id": "om_chandelier_dining",
+  "target_size_mm": [
+    780.0,
+    780.0,
+    500.0
+  ],
+  "align_front_deg": 0.0,
+  "preserve_xy_aspect": true,
+  "normalized_glb": "om_chandelier_dining/om_chandelier_dining_norm.glb",
+  "preview_png": "om_chandelier_dining/om_chandelier_dining_preview.png",
+  "blender_executed": true,
+  "category": "lighting",
+  "tags": [
+    "verified",
+    "old_money",
+    "lighting"
+  ],
+  "hygiene_report": null,
+  "notes": "Verified from project_01 (om_chandelier_dining)",
+  "quad_preview_png": null,
+  "verified": true
+}

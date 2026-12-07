@@ -1,0 +1,23 @@
+{
+  "asset_id": "om_toilet_modern",
+  "target_size_mm": [
+    390.0,
+    660.0,
+    720.0
+  ],
+  "align_front_deg": 180.0,
+  "preserve_xy_aspect": true,
+  "normalized_glb": "om_toilet_modern/om_toilet_modern_norm.glb",
+  "preview_png": "om_toilet_modern/om_toilet_modern_preview.png",
+  "blender_executed": true,
+  "category": "sanitary",
+  "tags": [
+    "verified",
+    "old_money",
+    "sanitary"
+  ],
+  "hygiene_report": null,
+  "notes": "Verified from project_01 (om_toilet_modern)",
+  "quad_preview_png": null,
+  "verified": true
+}

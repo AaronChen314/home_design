@@ -1,0 +1,23 @@
+{
+  "asset_id": "om_oven_steam",
+  "target_size_mm": [
+    590.0,
+    560.0,
+    455.0
+  ],
+  "align_front_deg": 180.0,
+  "preserve_xy_aspect": false,
+  "normalized_glb": "om_oven_steam/om_oven_steam_norm.glb",
+  "preview_png": "om_oven_steam/om_oven_steam_preview.png",
+  "blender_executed": true,
+  "category": "appliance",
+  "tags": [
+    "verified",
+    "old_money",
+    "appliance"
+  ],
+  "hygiene_report": null,
+  "notes": "Verified from project_01 (om_oven_steam)",
+  "quad_preview_png": null,
+  "verified": true
+}

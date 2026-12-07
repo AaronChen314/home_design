@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "description": "Shared multi-channel 2K seamless PBR textures (BaseColor + _nor + _rough) and exterior HDRI environment library",
+  "texture_files": [
+    "basketweave_parquet.jpg",
+    "basketweave_parquet_nor.jpg",
+    "basketweave_parquet_rough.jpg",
+    "cognac_leather.jpg",
+    "cognac_leather_nor.jpg",
+    "cognac_leather_rough.jpg",
+    "cold_emerald_marble.jpg",
+    "cold_emerald_marble_nor.jpg",
+    "cold_emerald_marble_rough.jpg",
+    "cream_boucle.jpg",
+    "cream_boucle_nor.jpg",
+    "cream_boucle_rough.jpg",
+    "fireplace_art.jpg",
+    "fireplace_art_nor.jpg",
+    "gallery_art_warm.jpg",
+    "gallery_art_warm_nor.jpg",
+    "limewash_plaster.jpg",
+    "limewash_plaster_nor.jpg",
+    "limewash_plaster_rough.jpg",
+    "pearl_mosaic.jpg",
+    "pearl_mosaic_nor.jpg",
+    "pearl_mosaic_rough.jpg",
+    "roman_travertine.jpg",
+    "roman_travertine_nor.jpg",
+    "roman_travertine_rough.jpg",
+    "smoked_walnut.jpg",
+    "smoked_walnut_nor.jpg",
+    "smoked_walnut_rough.jpg",
+    "vintage_rug.jpg",
+    "vintage_rug_nor.jpg",
+    "vintage_rug_rough.jpg",
+    "warm_calacatta.jpg",
+    "warm_calacatta_nor.jpg",
+    "warm_calacatta_rough.jpg"
+  ],
+  "hdri_files": [
+    "sunny_park_2k.hdr"
+  ]
+}

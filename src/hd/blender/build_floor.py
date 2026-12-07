@@ -171,6 +171,24 @@ def build_fused_wall_shells(scene: ResolvedScene, strip_mm: float = 1500.0) -> l
     return shells
 
 
+def _attach_asset_paths(payload: dict[str, object], state_path: Path) -> int:
+    """Resolve `asset_glb_path` on items whose `asset_id` exists in variant or project `assets/`."""
+    st_dir = state_path.resolve().parent
+    search_roots = [st_dir / "assets", st_dir.parent.parent / "assets", Path.cwd() / "assets"]
+    matched = 0
+    for it in payload.get("items", []):  # type: ignore[attr-defined]
+        aid = str(it.get("asset_id") or "").strip()
+        if not aid:
+            continue
+        for root in search_roots:
+            cand = root / aid / f"{aid}_norm.glb"
+            if cand.exists():
+                it["asset_glb_path"] = str(cand.resolve())
+                matched += 1
+                break
+    return matched
+
+
 def build_floor_via_blender(
     state_path: Path,
     out_blend: Path,
@@ -185,6 +203,12 @@ def build_floor_via_blender(
     wall_shells, glass_shells = build_fused_wall_data(scene)
     payload["fused_wall_shells"] = wall_shells
     payload["window_glass_shells"] = glass_shells
+    from hd.blender.hardscape_prep import build_hardscape_data
+    from hd.blender.palettes import resolve_palette_spec
+
+    payload["hardscape"] = build_hardscape_data(scene)
+    payload["palette_spec"] = resolve_palette_spec(scene.variant.style, state_path)
+    asset_mesh_count = _attach_asset_paths(payload, state_path)
     resolved_json.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
     blender_bin = find_blender_binary()
@@ -201,7 +225,7 @@ def build_floor_via_blender(
     log_dir = state_path.parent / ".hd_logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     proc = subprocess.run(
-        [blender_bin, "-b", "-P", str(BPY_RUNNER_PATH), "--", "build", str(resolved_json), str(out_blend)],
+        [blender_bin, "-b", "--python-exit-code", "1", "-P", str(BPY_RUNNER_PATH), "--", "build", str(resolved_json), str(out_blend)],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -221,4 +245,5 @@ def build_floor_via_blender(
         "wall_count": len(scene.active_walls),
         "wall_shell_pieces": len(payload["fused_wall_shells"]),
         "item_count": len(scene.items),
+        "asset_mesh_count": asset_mesh_count,
     }

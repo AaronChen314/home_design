@@ -1,6 +1,6 @@
 """Pure Blender (`bpy`/`bmesh`/`mathutils`) headless build & render runner.
 
-ONLY imports Python stdlib, `bpy_items`, and Blender built-ins; NEVER imports `hd` or `.venv` packages.
+ONLY imports Python stdlib, `bpy_hardscape`, `bpy_items`, `bpy_pbr`, and Blender built-ins; NEVER imports `hd`.
 """
 
 from __future__ import annotations
@@ -14,28 +14,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import bmesh  # type: ignore[import-not-found]
 import bpy  # type: ignore[import-not-found]
-from bpy_items import add_prim, build_item_3d, set_no_shadow  # type: ignore[import-not-found]
+from bpy_asset_loader import place_sub_asset  # type: ignore[import-not-found]
+from bpy_finishes import build_architectural_finishes_3d  # type: ignore[import-not-found]
+from bpy_hardscape import build_hardscape_3d  # type: ignore[import-not-found]
+from bpy_items import add_prim, build_item_3d, reset_items_cache, set_no_shadow  # type: ignore[import-not-found]
+from bpy_pbr import apply_scene_world_uvs, build_pbr_materials  # type: ignore[import-not-found]
 from mathutils import Vector  # type: ignore[import-not-found]
 
 WET_KEYWORDS = ("卫", "厨", "洗", "宠", "设备", "阳台")
-
-
-def _hex_rgba(hex_color: str, alpha: float = 1.0) -> tuple[float, float, float, float]:
-    c = hex_color.lstrip("#")
-    return (0.92, 0.90, 0.86, alpha) if len(c) != 6 else (int(c[0:2], 16) / 255.0, int(c[2:4], 16) / 255.0, int(c[4:6], 16) / 255.0, alpha)
-
-
-def _make_mat(name: str, rgba: tuple[float, float, float, float], rough: float = 0.5, met: float = 0.0, alpha: float = 1.0):
-    mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    bsdf = mat.node_tree.nodes.get("Principled BSDF")
-    if bsdf is not None:
-        for k, v in (("Base Color", rgba), ("Roughness", rough), ("Metallic", met), ("Alpha", alpha)):
-            if k in bsdf.inputs and (k != "Alpha" or alpha < 1.0):
-                bsdf.inputs[k].default_value = v
-    if alpha < 1.0 and hasattr(mat, "blend_method"):
-        mat.blend_method = "BLEND"
-    return mat
 
 
 def _make_room_slab(name: str, pts_mm: list[list[float]], z_m: float, mat, *, face_down: bool = False) -> None:
@@ -89,23 +75,76 @@ def _extrude_shells(shells: list[dict[str, object]], name: str, mat, *, cap_mat=
     return obj
 
 
+def _build_opening_trims(data: dict[str, object], mats: dict[str, object]) -> None:
+    """Add multi-pane window mullions, gridded glass sliding partitions, and stepped door architraves."""
+    wmap = {w["id"]: w for w in data.get("active_walls", [])}  # type: ignore[attr-defined]
+    for op in data.get("active_openings", []):  # type: ignore[attr-defined]
+        w = wmap.get(op["wall_id"])
+        if w is None:
+            continue
+        sx, sy, ex, ey = w["start"][0], w["start"][1], w["end"][0], w["end"][1]
+        wlen = math.hypot(ex - sx, ey - sy)
+        if wlen < 1.0:
+            continue
+        ux, uy = (ex - sx) / wlen, (ey - sy) / wlen
+        rz = math.atan2(uy, ux)
+        ow, oh, osill = op["width_mm"] / 1000.0, op["height_mm"] / 1000.0, op.get("sill_mm", 0.0) / 1000.0
+        wt = max(0.06, w.get("thickness_mm", 200.0) / 1000.0)
+        cx = (sx + ux * (op["offset_mm"] + op["width_mm"] / 2.0)) / 1000.0
+        cy = (sy + uy * (op["offset_mm"] + op["width_mm"] / 2.0)) / 1000.0
+        oid, kind = op["id"], op["kind"]
+
+        if kind == "window":
+            ft = 0.036
+            for tag, dz in (("WinTop", osill + oh - ft / 2.0), ("WinBot", osill + ft / 2.0)):
+                add_prim(f"Obs_{tag}_{oid}", (cx, cy, dz), (ow, 0.056, ft), rz, mats["dark_metal"])
+            for tag, sgn in (("WinL", -1.0), ("WinR", 1.0)):
+                off = sgn * (ow / 2.0 - ft / 2.0)
+                add_prim(f"Obs_{tag}_{oid}", (cx + ux * off, cy + uy * off, osill + oh / 2.0), (ft, 0.056, oh), rz, mats["dark_metal"])
+            # Intermediate vertical window mullions every ~780mm on wide casement/panoramic windows
+            n_panes = max(1, int(round(ow / 0.78)))
+            for kp in range(1, n_panes):
+                off = -ow / 2.0 + kp * (ow / n_panes)
+                add_prim(f"Obs_WinMul_{kp}_{oid}", (cx + ux * off, cy + uy * off, osill + oh / 2.0), (0.028, 0.048, oh - ft), rz, mats["dark_metal"])
+        elif kind in {"arch", "sliding_door"} and ow >= 0.9:
+            add_prim(f"Obs_Head_{oid}", (cx, cy, osill + oh - 0.018), (ow, wt + 0.032, 0.036), rz, mats["dark_metal"])
+            for sgn, tag in ((-1.0, "L"), (1.0, "R")):
+                off = sgn * (ow / 2.0 - 0.018)
+                add_prim(f"Obs_Jamb{tag}_{oid}", (cx + ux * off, cy + uy * off, osill + oh / 2.0), (0.036, wt + 0.032, oh), rz, mats["dark_metal"])
+            set_no_shadow(add_prim(f"Obs_PartGlass_{oid}", (cx, cy, osill + oh / 2.0), (ow - 0.04, 0.012, oh - 0.04), rz, mats["glass"]))
+            for kz in (0.28, 0.54, 0.80):
+                add_prim(f"Obs_GridH_{int(kz*100)}_{oid}", (cx, cy, osill + oh * kz), (ow - 0.04, 0.024, 0.018), rz, mats["dark_metal"])
+            add_prim(f"Obs_GridV_{oid}", (cx, cy, osill + oh / 2.0), (0.022, 0.026, oh - 0.04), rz, mats["dark_metal"])
+        elif kind == "door":
+            # Stepped double-sided architectural door casing (jamb liner + proud architrave trim)
+            add_prim(f"Obs_DoorHead_{oid}", (cx, cy, osill + oh + 0.022), (ow + 0.11, wt + 0.034, 0.064), rz, mats["walnut"])
+            for sgn, tag in ((-1.0, "L"), (1.0, "R")):
+                off = sgn * (ow / 2.0 + 0.018)
+                add_prim(f"Obs_DoorJamb{tag}_{oid}", (cx + ux * off, cy + uy * off, osill + (oh + 0.05) / 2.0), (0.064, wt + 0.034, oh + 0.05), rz, mats["walnut"])
+
+
 def _build_rooms_and_walls(data: dict[str, object], mats: dict[str, object]) -> None:
     ceil_h_m = float(data.get("base_shell", {}).get("ceiling_height_mm", 2800.0)) / 1000.0  # type: ignore[attr-defined]
+    has_hs = isinstance(data.get("hardscape"), dict)
     for room in data.get("rooms", []):  # type: ignore[attr-defined]
         is_wet = any(k in str(room["name"]) for k in WET_KEYWORDS)
-        _make_room_slab(f"Floor_{room['id']}", room["polygon"], 0.0, mats["wet_floor"] if is_wet else mats["oak_floor"])
-        _make_room_slab(f"Ceiling_{room['id']}", room["polygon"], ceil_h_m, mats["wall"], face_down=True)
+        _make_room_slab(f"Floor_{room['id']}", room["polygon"], 0.0, mats["wall_cap"] if has_hs else (mats["wet_floor"] if is_wet else mats["oak_floor"]))
+        if not has_hs:
+            _make_room_slab(f"Ceiling_{room['id']}", room["polygon"], ceil_h_m, mats["wall"], face_down=True)
 
     shells = data.get("fused_wall_shells", [])
     if shells:
         max_h_m = max([2.8, *((float(s.get("z_min_mm", 0.0)) + float(s["height_mm"])) / 1000.0 for s in shells)])  # type: ignore[attr-defined]
         top_m = float(data.get("base_shell", {}).get("ceiling_height_mm", max_h_m * 1000.0)) / 1000.0  # type: ignore[attr-defined]
-        _extrude_shells(shells, "WallShell", mats["wall"], cap_mat=mats["wall_cap"], cap_z_min=top_m - 0.08)  # type: ignore[arg-type]
+        _extrude_shells(shells, "WallShell", mats["wall"], cap_mat=mats["wall_cap"], cap_z_min=top_m - 0.012)  # type: ignore[arg-type]
 
     g_shells = data.get("window_glass_shells")
     if g_shells is not None:
         set_no_shadow(_extrude_shells(g_shells, "WindowGlass", mats["glass"]))  # type: ignore[arg-type]
 
+    _build_opening_trims(data, mats)
+    if has_hs:
+        build_hardscape_3d(data, mats, add_prim)
     for obs in data.get("base_shell", {}).get("fixed_obstacles", []):  # type: ignore[attr-defined]
         w_m, d_m, h_m = obs["width_mm"] / 1000.0, obs["depth_mm"] / 1000.0, obs.get("height_mm", 2800.0) / 1000.0
         add_prim(f"Obs_{obs['id']}", (obs["center"][0] / 1000.0, obs["center"][1] / 1000.0, h_m / 2.0), (w_m, d_m, h_m), 0.0, mats["obstacle"])
@@ -114,23 +153,19 @@ def _build_rooms_and_walls(data: dict[str, object], mats: dict[str, object]) -> 
 def run_build(resolved_json: Path, out_blend: Path) -> None:
     """Build complete multi-room floorplan .blend from pre-resolved JSON."""
     data = json.loads(resolved_json.read_text(encoding="utf-8"))
+    state_str = str(data.get("state_path") or "")
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    wall_hex = data.get("variant", {}).get("style", {}).get("wall_color", "#F5F2EB")
-    mat_specs = [
-        ("wall", "WallMat", wall_hex, 0.78, 0.0, 1.0), ("wall_cap", "WallCapMat", "#1E293B", 0.60, 0.0, 1.0),
-        ("oak_floor", "OakFloor", "#B88B5E", 0.45, 0.0, 1.0), ("wet_floor", "WetTile", "#CBD5E1", 0.35, 0.0, 1.0),
-        ("glass", "WindowGlass", "#BAE6FD", 0.08, 0.0, 0.22), ("obstacle", "ObstacleMat", "#475569", 0.65, 0.0, 1.0),
-        ("walnut", "WalnutWood", "#5C3D28", 0.42, 0.0, 1.0), ("door", "CabinetDoor", "#EFECE6", 0.45, 0.0, 1.0),
-        ("sofa", "SofaFabric", "#EAE6DF", 0.85, 0.0, 1.0), ("fabric_white", "FabricWhite", "#F8F6F0", 0.85, 0.0, 1.0),
-        ("headboard", "Headboard", "#94A3B8", 0.80, 0.0, 1.0), ("ceramic", "CeramicWhite", "#F8FAFC", 0.15, 0.0, 1.0),
-        ("metal", "BrushedMetal", "#94A3B8", 0.32, 0.65, 1.0), ("dark_metal", "DarkMetal", "#1E293B", 0.28, 0.82, 1.0),
-        ("stone_sill", "StoneSill", "#E2E8F0", 0.25, 0.0, 1.0), ("curtain", "CurtainDrapes", "#EAE4DA", 0.90, 0.0, 1.0),
-        ("sheer", "CurtainSheer", "#F8FAFC", 0.55, 0.0, 0.38),
-    ]
-    mats = {k: _make_mat(name, _hex_rgba(hx), rough, met, alp) for k, name, hx, rough, met, alp in mat_specs}
+    reset_items_cache(resolved_json, state_str)
+    has_curtain_spans = bool((data.get("hardscape") or {}).get("curtain_spans"))  # type: ignore[union-attr]
+    mats, repeat_by_name = build_pbr_materials(resolved_json, state_str)
     _build_rooms_and_walls(data, mats)
     for item in data.get("items", []):  # type: ignore[attr-defined]
+        sym_s, nm_s = str(item.get("symbol") or ""), str(item.get("name") or "")
+        if has_curtain_spans and (sym_s in {"curtain", "sheer"} or "窗帘" in nm_s or "纱帘" in nm_s):
+            continue
         build_item_3d(item, mats)
+    build_architectural_finishes_3d(data, mats, add_prim, place_sub_asset)
+    apply_scene_world_uvs(repeat_by_name)
     bpy.ops.wm.save_as_mainfile(filepath=str(out_blend.resolve()))
 
 
@@ -145,8 +180,8 @@ def run_render(cam_cfg_path: Path, out_image: Path) -> None:
     scene.world.use_nodes = True
     bg = scene.world.node_tree.nodes.get("Background")
     if bg is not None:
-        bg.inputs[0].default_value = (0.93, 0.95, 0.98, 1.0)
-        bg.inputs[1].default_value = 0.95 if cfg["view"] == "birdseye" else 0.45
+        bg.inputs[0].default_value = (0.96, 0.94, 0.90, 1.0)
+        bg.inputs[1].default_value = 0.95 if cfg["view"] == "birdseye" else 0.52
 
     cam_data = bpy.data.cameras.new("AutoCam")
     cam_data.lens, cam_data.shift_y = float(cfg["focal_mm"]), float(cfg.get("shift_y", 0.0))
@@ -158,11 +193,11 @@ def run_render(cam_cfg_path: Path, out_image: Path) -> None:
 
     bpy.ops.object.light_add(type="SUN", location=(0.0, 0.0, 8.0))
     sun = bpy.context.active_object
-    sun.rotation_euler, sun.data.energy, sun.data.color = (math.radians(42.0), math.radians(12.0), math.radians(-35.0)), 3.2, (1.0, 0.96, 0.90)
+    sun.rotation_euler, sun.data.energy, sun.data.color = (math.radians(44.0), math.radians(14.0), math.radians(-38.0)), 3.0, (1.0, 0.95, 0.87)
     for idx, (rx, ry) in enumerate(cfg.get("room_light_centers_m", []), start=1):
-        bpy.ops.object.light_add(type="AREA", location=(rx, ry, 2.68))
+        bpy.ops.object.light_add(type="AREA", location=(rx, ry, 2.42))
         area = bpy.context.active_object
-        area.name, area.data.size, area.data.energy, area.data.color = f"RoomLight_{idx}", 1.8, 220.0, (1.0, 0.94, 0.86)
+        area.name, area.data.size, area.data.energy, area.data.color = f"RoomLight_{idx}", 1.6, 175.0, (1.0, 0.92, 0.82)
 
     valid_engines = {e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
     if cfg["mode"] == "draft":
@@ -171,7 +206,7 @@ def run_render(cam_cfg_path: Path, out_image: Path) -> None:
     else:
         scene.render.engine, scene.cycles.samples, scene.cycles.use_denoising = "CYCLES", 48, True
         scene.cycles.use_adaptive_sampling, scene.cycles.adaptive_threshold = True, 0.025
-        scene.cycles.max_bounces, scene.cycles.transparent_max_bounces = 4, 4
+        scene.cycles.max_bounces, scene.cycles.transparent_max_bounces = 5, 5
         prefs = bpy.context.preferences.addons.get("cycles")
         if prefs is not None and hasattr(prefs.preferences, "compute_device_type"):
             dev_enum = {e.identifier for e in prefs.preferences.bl_rna.properties["compute_device_type"].enum_items}
