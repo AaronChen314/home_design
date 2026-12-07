@@ -179,10 +179,28 @@ def test_exporters_dxf_bom_skp(tmp_path: Path) -> None:
         rows = list(csv.reader(fh))
     assert len(rows) == 5
 
+    # Pure-Python quad fallback mode (blender-free machines)
+    fb_res = export_skp_bridge(scene, tmp_path / "exp_fallback", prefer_blender=False)
+    fb_dae = Path(fb_res["dae_path"]).read_text(encoding="utf-8")
+    assert "<vcount>4 4 4 4 4 4</vcount>" in fb_dae
+    assert fb_res["full_3d_exported"] is False
+
+    # Full 3D Blender COLLADA + GLB + multi-page Ruby script (reusing Blender when available)
     skp_res = export_skp_bridge(scene, exp_dir)
     dae_text = Path(skp_res["dae_path"]).read_text(encoding="utf-8")
     assert "<vcount>4 4 4 4 4 4</vcount>" in dae_text
     assert Path(skp_res["skp_ruby_bridge"]).exists()
+    rb_text = Path(skp_res["skp_ruby_bridge"]).read_text(encoding="utf-8")
+    assert 'model.pages.add("00_全屋鸟瞰")' in rb_text and 'model.pages.add("客厅")' in rb_text
+    if skp_res["full_3d_exported"]:
+        import xml.etree.ElementTree as ET
+
+        ET.fromstring(dae_text)
+        assert Path(str(skp_res["glb_path"])).stat().st_size > 1000
+        assert "<library_effects>" in dae_text and "<library_materials>" in dae_text
+        assert 'name="Item_sofa_01"' in dae_text and 'name="Item_bookwall_01"' in dae_text
+        assert 'name="Floors"' in dae_text and 'name="Structure"' in dae_text and 'name="Ceilings"' in dae_text
+        assert "01_吊顶系统_Ceilings" in rb_text
 
 
 def test_circle_extraction_and_furniture_hints_dedup_labels(tmp_path: Path) -> None:
@@ -299,3 +317,44 @@ def test_elevation_map_and_cli(tmp_path: Path, capsys) -> None:
     out_txt = capsys.readouterr().out.strip()
     assert len(out_txt.splitlines()) < 25
     assert json.loads(out_txt)["window_group_count"] == 3
+
+
+def test_sketchup_detect_and_auto_launch(tmp_path: Path, monkeypatch) -> None:
+    import hd.exporters.to_skp as skp_mod
+
+    state_path = _create_export_state(tmp_path)
+    scene = solve_scene(load_scene(state_path))
+    exp_dir = tmp_path / "skp_launch"
+
+    spawned_cmds: list[list[str]] = []
+    orig_find = skp_mod.find_sketchup_binary
+    monkeypatch.setattr(skp_mod.subprocess, "Popen", lambda cmd, **kw: spawned_cmds.append(list(cmd)))
+
+    # 1) No SketchUp installed -> open_skp=True succeeds gracefully without launching
+    monkeypatch.setattr(skp_mod, "find_sketchup_binary", lambda: None)
+    res_none = export_skp_bridge(scene, exp_dir, prefer_blender=False, open_skp=True)
+    assert res_none["sketchup_bin"] is None
+    assert res_none["sketchup_launched"] is False
+    assert spawned_cmds == []
+    rb_text = Path(str(res_none["skp_ruby_bridge"])).read_text(encoding="utf-8")
+    assert "UI.start_timer" in rb_text and "hd_run_import" in rb_text
+
+    # 2) HD_SKETCHUP_BIN env detection + macOS .app bundle -RubyStartup vs open_skp launch modes
+    monkeypatch.setattr(skp_mod, "find_sketchup_binary", orig_find)
+    fake_app_bin = tmp_path / "SketchUp 2025" / "SketchUp.app" / "Contents" / "MacOS" / "SketchUp"
+    fake_app_bin.parent.mkdir(parents=True, exist_ok=True)
+    fake_app_bin.write_text("", encoding="utf-8")
+    monkeypatch.setenv("HD_SKETCHUP_BIN", str(fake_app_bin))
+    monkeypatch.setattr(skp_mod.sys, "platform", "darwin")
+
+    res_rb = export_skp_bridge(scene, exp_dir, prefer_blender=False, open_skp=True)
+    assert res_rb["sketchup_bin"] == str(fake_app_bin.resolve())
+    assert res_rb["sketchup_launched"] is True
+    assert res_rb["sketchup_launch_mode"] == "ruby_startup"
+    assert "-RubyStartup" in spawned_cmds[-1] and spawned_cmds[-1][0] == "open"
+
+    # Touch target .skp with newer mtime -> switches to direct open_skp mode
+    Path(str(res_rb["target_skp_path"])).write_bytes(b"SKP_MOCK")
+    res_direct = export_skp_bridge(scene, exp_dir, prefer_blender=False, open_skp=True)
+    assert res_direct["sketchup_launch_mode"] == "open_skp"
+    assert spawned_cmds[-1][-1].endswith("_model.skp") and "-RubyStartup" not in spawned_cmds[-1]

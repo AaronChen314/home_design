@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import shutil
-import subprocess
 from pathlib import Path
 
 import ezdxf
 
-from hd.dwg.converter import find_oda_converter
+from hd.exporters.dwg_sheets import convert_dxf_to_dwg, export_5sheet_construction_dxf
 from hd.spatial.geom import door_swing_polygon, item_polygon, wall_polygon, wall_unit_vectors
 from hd.spatial.solver import ResolvedScene
 
@@ -25,7 +23,7 @@ STANDARD_LAYERS = {
 
 
 def export_layered_dxf(scene: ResolvedScene, out_dir: Path) -> dict[str, object]:
-    """Export standard layered DXF (and convert to DWG if converter is available)."""
+    """Export standard single-sheet + 5-sheet construction DXF (and DWG if converter exists)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     doc = ezdxf.new("R2018")
     doc.units = ezdxf.units.MM
@@ -97,41 +95,14 @@ def export_layered_dxf(scene: ResolvedScene, out_dir: Path) -> dict[str, object]
 
     dxf_path = out_dir / f"{scene.variant.variant_id}_plan.dxf"
     doc.saveas(str(dxf_path))
-
-    dwg_path: Path | None = None
-    dxf2dwg = shutil.which("dxf2dwg")
-    oda_bin = find_oda_converter()
-    if dxf2dwg:
-        candidate = out_dir / f"{scene.variant.variant_id}_plan.dwg"
-        proc = subprocess.run(
-            [dxf2dwg, "-y", "-o", str(candidate), str(dxf_path)],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        )
-        log_dir = out_dir / ".hd_logs"
-        log_dir.mkdir(parents=True, exist_ok=True)
-        (log_dir / "dxf2dwg.log").write_text(
-            f"rc={proc.returncode}\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}\n",
-            encoding="utf-8",
-        )
-        if proc.returncode == 0 and candidate.exists():
-            dwg_path = candidate
-    elif oda_bin:
-        candidate = out_dir / f"{scene.variant.variant_id}_plan.dwg"
-        proc = subprocess.run(
-            [oda_bin, str(out_dir), str(out_dir), "ACAD2018", "DWG", "0", "1", dxf_path.name],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        )
-        if proc.returncode == 0 and candidate.exists():
-            dwg_path = candidate
+    dwg_path = convert_dxf_to_dwg(dxf_path, out_dir, log_name="dxf2dwg.log")
+    five_res = export_5sheet_construction_dxf(scene, out_dir)
 
     return {
         "dxf_path": str(dxf_path),
         "dwg_path": str(dwg_path) if dwg_path else None,
         "layers": sorted(STANDARD_LAYERS.keys()),
+        "five_sheet_dxf_path": five_res["five_sheet_dxf_path"],
+        "five_sheet_dwg_path": five_res["five_sheet_dwg_path"],
+        "sheet_titles": five_res["sheet_titles"],
     }

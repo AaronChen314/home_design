@@ -6,12 +6,15 @@ dist/
 build/
 .pytest_cache/
 .ruff_cache/
+.coverage
 .DS_Store
 .hd_logs/
 .snapshots/
 _converted/
+_ph_raw/
 *.blend
 *.blend1
+*.skp
 
 # Real user housing workspaces
 projects/
