@@ -11,19 +11,31 @@ DOOR_GAP_M = 0.002
 
 
 def build_fireplace_3d(part, w: float, d: float, h: float) -> None:
-    """Build beveled Cold-Emerald stone fireplace mantel + ceiling-flush overmantel with bas-relief artwork."""
+    """Build beveled Cold-Emerald stone mantel, 200mm recessed dark firebox, glowing ember bed & dancing fire flames."""
     mh = min(h, 1.08) if h >= 2.0 else h
+    fb_w, fb_z0, fb_z1, mb_top = w * 0.50, 0.14, mh - 0.19, mh - 0.055
+    pw, y_front = (w - fb_w) / 2.0, d / 2.0 - 0.04
+    rec_d = min(0.22, max(0.14, d * 0.54))
+    y_back, y_mid = y_front - rec_d, y_front - rec_d / 2.0
     bevel_mesh_object(part("Plinth", 0.0, 0.02, 0.036, w + 0.06, d + 0.06, 0.072, "jade_marble"), width_m=0.0025)
-    bevel_mesh_object(part("MantelBody", 0.0, -0.02, mh / 2.0, w, d - 0.04, mh - 0.07, "jade_marble"), width_m=0.0022)
+    bevel_mesh_object(part("MantelHearth", 0.0, -0.02, (0.072 + fb_z0) / 2.0, fb_w, d - 0.04, fb_z0 - 0.072, "jade_marble"), width_m=0.0022)
+    bevel_mesh_object(part("MantelLintel", 0.0, -0.02, (fb_z1 + mb_top) / 2.0, fb_w, d - 0.04, mb_top - fb_z1, "jade_marble"), width_m=0.0022)
     for sgn, tag in ((-1.0, "L"), (1.0, "R")):
+        bevel_mesh_object(part(f"MantelPier{tag}", sgn * (w / 2.0 - pw / 2.0), -0.02, (0.072 + mb_top) / 2.0, pw, d - 0.04, mb_top - 0.072, "jade_marble"), width_m=0.0022)
         bevel_mesh_object(part(f"Pilaster{tag}", sgn * (w / 2.0 - 0.11), d / 2.0 - 0.02, mh / 2.0, 0.22, 0.064, mh - 0.09, "jade_marble"), width_m=0.0022)
         bevel_mesh_object(part(f"InnerPil{tag}", sgn * (w / 2.0 - 0.24), d / 2.0 - 0.028, (mh - 0.12) / 2.0 + 0.04, 0.048, 0.036, mh - 0.14, "jade_marble"), width_m=0.0018)
+        part(f"FireSide{tag}", sgn * (fb_w / 2.0 - 0.010), y_mid, (fb_z0 + fb_z1) / 2.0, 0.020, rec_d, fb_z1 - fb_z0, "dark_metal")
     bevel_mesh_object(part("MantelFrieze", 0.0, 0.014, mh - 0.072, w + 0.04, d + 0.04, 0.036, "jade_marble"), width_m=0.0022)
     bevel_mesh_object(part("MantelShelf", 0.0, 0.028, mh - 0.026, w + 0.09, d + 0.08, 0.052, "jade_marble"), width_m=0.0025)
-    part("Firebox", 0.0, d / 2.0 - 0.055, 0.44, w * 0.54, 0.045, 0.66, "dark_metal")
-    part("FireGlow", 0.0, d / 2.0 - 0.022, 0.17, w * 0.38, 0.028, 0.065, "led_warm")
-    for lx_l, ang in ((-0.11, 0.16), (0.09, -0.20)):
-        part(f"Log_{int(lx_l*100)}", lx_l, d / 2.0 - 0.012, 0.22, 0.28, 0.052, 0.052, "walnut", ang)
+    part("FireBack", 0.0, (-d / 2.0 + y_back) / 2.0, (fb_z0 + fb_z1) / 2.0, fb_w + 0.03, max(0.03, y_back + d / 2.0), fb_z1 - fb_z0 + 0.02, "dark_metal")
+    part("FireTop", 0.0, y_mid, fb_z1 - 0.009, fb_w - 0.02, rec_d, 0.018, "dark_metal")
+    part("FireHearth", 0.0, y_mid, fb_z0 + 0.008, fb_w - 0.02, rec_d, 0.016, "dark_metal")
+    bevel_mesh_object(part("VaporDeck", 0.0, y_mid + 0.008, fb_z0 + 0.027, fb_w * 0.86, rec_d * 0.58, 0.024, "dark_metal"), width_m=0.0018)
+    part("VaporBezel", 0.0, y_mid + 0.008, fb_z0 + 0.040, fb_w * 0.78, 0.022, 0.003, "brass")
+    part("FireEmberBed", 0.0, y_mid + 0.008, fb_z0 + 0.041, fb_w * 0.74, 0.009, 0.005, "fire_ember")
+    for f_tag, fx, fy, fh, fw, fa in (("FireFlame_A", 0.0, y_mid + 0.014, 0.19, fb_w * 0.72, 0.01), ("FireFlame_B", 0.010, y_mid + 0.002, 0.15, fb_w * 0.64, -0.02)):
+        fl = part(f_tag, fx, fy, fb_z0 + 0.042 + fh / 2.0, fw, 0.004, fh, "fire_flame", fa)
+        if fl is not None and hasattr(fl, "visible_shadow"): fl.visible_shadow = False
 
     if h >= 2.0:
         oh = h - mh
@@ -88,14 +100,11 @@ def build_water_bar_tall(part, cyl, sub, bevel_door, build_undermount_counter, p
         bevel_mesh_object(part(f"BarCheekJade{tag}", nx + sgn * (nw / 2.0 - 0.008), 0.0, (z0 + z1) / 2.0, 0.016, d - 0.02, z1 - z0, "jade_marble"), width_m=0.0018)
 
     sink_cx = nx - nw * 0.24
-    def _bar_part(t, lx, ly, lz, sx, sy, sz, mk, da=0.0):
-        return part(t, nx + lx, ly, lz, sx, sy, sz, mk, da)
-    def _bar_cyl(t, lx, ly, lz, r, dep, mk):
-        return cyl(t, nx + lx, ly, lz, r, dep, mk)
+    def _bar_part(t, lx, ly, lz, sx, sy, sz, mk, da=0.0): return part(t, nx + lx, ly, lz, sx, sy, sz, mk, da)
+    def _bar_cyl(t, lx, ly, lz, r, dep, mk): return cyl(t, nx + lx, ly, lz, r, dep, mk)
     build_undermount_counter(_bar_part, _bar_cyl, "Bar", nw, d, z0, 0.036, -nw * 0.24, 0.03, 0.34, min(0.28, d * 0.48), "jade_marble")
     part("BarLowBox", nx, -0.010, toe + (z0 - 0.24 - toe) / 2.0, nw, carc_sy, max(0.1, z0 - 0.24 - toe), "walnut")
-    if d >= 0.30:
-        part("BarSeamBack", nx, d / 2.0 - 0.026, z0 - 0.138, nw, 0.012, 0.20, "walnut")
+    if d >= 0.30: part("BarSeamBack", nx, d / 2.0 - 0.026, z0 - 0.138, nw, 0.012, 0.20, "walnut")
     bevel_mesh_object(part("BarShelf", nx, -d / 2.0 + 0.14, z0 + 0.42, nw - 0.04, 0.24, 0.022, "jade_marble"), width_m=0.0020)
     populate_vignettes(part, cyl, sub, "BarPrp", nx + 0.18, -d / 2.0 + 0.14, z0 + 0.432, nw * 0.52, 0.28, 1)
     if not sub("BarTap", "om_faucet_basin", sink_cx, -0.14, z0, 0.13, 0.16, 0.21, 0.0, "brass"):
@@ -124,10 +133,8 @@ def build_wall_cabinet_3d(part, cyl, sub, bevel_door, populate_vignettes, cnt: i
         up_h = max(0.06, ih - cub_h - 0.012)
         bevel_mesh_object(part("TopCap", 0.0, 0.0, h - 0.011, w, d, 0.022, "walnut"), width_m=0.0020)
         part("Back", 0.0, -d / 2.0 + 0.01, ih / 2.0, w - 0.04, 0.018, ih, "walnut")
-        for sgn in (-1.0, 1.0):
-            part(f"Side_{int(sgn)}", sgn * (w / 2.0 - 0.012), -0.010, ih / 2.0, 0.024, carc_sy, ih, "walnut")
-        bevel_mesh_object(part("BotDeck", 0.0, 0.0, 0.012, w - 0.02, d, 0.024, "walnut"), width_m=0.0020)
-        bevel_mesh_object(part("MidDeck", 0.0, 0.0, cub_h, w - 0.02, d, 0.024, "walnut"), width_m=0.0020)
+        for sgn in (-1.0, 1.0): part(f"Side_{int(sgn)}", sgn * (w / 2.0 - 0.012), -0.010, ih / 2.0, 0.024, carc_sy, ih, "walnut")
+        for dtag, dz_o in (("BotDeck", 0.012), ("MidDeck", cub_h)): bevel_mesh_object(part(dtag, 0.0, 0.0, dz_o, w - 0.02, d, 0.024, "walnut"), width_m=0.0020)
         part("StudyUpBox", 0.0, -0.010, cub_h + 0.012 + up_h / 2.0, max(0.05, w - 0.004), carc_sy, up_h, "walnut")
         part("StudyLED", 0.0, d * 0.18, -0.003, w - 0.08, 0.012, 0.006, "led_warm")
         for k in range(cnt):
@@ -232,20 +239,19 @@ def build_tatami_suite_3d(part, cyl, sub, bevel_door, populate_vignettes, cnt: i
             sub(f"PilFront{tag}", "om_pillow_plush", px_p, py_p + 0.19, h + 0.158, mw * 0.32, 0.26, 0.14, 0.06 * sgn, "rug_pile" if sgn > 0 else "sofa", keep_xy=False)
 
 
-def build_vanity_mirror_cab_3d(part, cyl, sub, build_undermount_counter, w: float, d: float, h: float) -> None:
+def build_vanity_mirror_cab_3d(part, cyl, sub, build_undermount_counter, w: float, d: float, h: float, *, is_fused: bool = False) -> None:
     """Build half-round fluted walnut vanity + recessed undermount basin + 3D brass faucet + backlit mirror cabinet."""
-    ch = max(0.22, h - 0.08)
-    part("VanToe", 0.0, -0.03, 0.05, w * 0.94, d * 0.88, 0.10, "dark_metal")
-    part("VanityLow", 0.0, -0.01, 0.10 + (ch - 0.28) / 2.0, w * 0.98, d * 0.94, max(0.12, ch - 0.28), "walnut")
-    part("VanApron", 0.0, d * 0.44, ch - 0.09, w * 0.98, 0.036, 0.18, "walnut")
-    xs, idx_v = -w * 0.47, 0
-    while xs <= w * 0.47:
+    ch, body_w = max(0.22, h - 0.08), (w if is_fused else w * 0.98)
+    part("VanToe", 0.0, -0.03, 0.05, w if is_fused else w * 0.94, d * 0.88, 0.10, "dark_metal")
+    part("VanityLow", 0.0, -0.01, 0.10 + (ch - 0.28) / 2.0, body_w, d * 0.94, max(0.12, ch - 0.28), "walnut")
+    part("VanApron", 0.0, d * 0.44, ch - 0.09, body_w, 0.036, 0.18, "walnut")
+    xs, x_lim, idx_v = (-w / 2.0 + 0.016 if is_fused else -w * 0.47), (w / 2.0 - 0.014 if is_fused else w * 0.47), 0
+    while xs <= x_lim:
         cyl(f"VanFlute_{idx_v}", xs, d * 0.47, 0.10 + (ch - 0.10) / 2.0, 0.011, ch - 0.11, "walnut")
         xs, idx_v = xs + 0.028, idx_v + 1
 
     sw_b, sd_b = min(0.50, w * 0.50), min(0.32, d * 0.52)
-    build_undermount_counter(part, cyl, "Van", w, d, h, 0.08, 0.0, 0.03, sw_b, sd_b, "jade_marble")
-    bevel_mesh_object(part("BasinSplash", 0.0, -d / 2.0 + 0.012, h + 0.06, w, 0.018, 0.12, "jade_marble"), width_m=0.0020)
+    build_undermount_counter(part, cyl, "Van", w, d, h, 0.08, 0.0, 0.03, sw_b, sd_b, "jade_marble", skip_slab=is_fused)
     if not sub("VanFaucet", "om_faucet_basin", 0.0, -sd_b / 2.0 - 0.03, h, 0.15, 0.17, 0.21, 0.0, "brass"):
         cyl("VFaucetStem", 0.0, -d * 0.28, h + 0.09, 0.012, 0.18, "brass")
 
@@ -253,11 +259,9 @@ def build_vanity_mirror_cab_3d(part, cyl, sub, build_undermount_counter, w: floa
     mz0, my_c, cub_h = h + 0.24, -d / 2.0 + 0.155 / 2.0, 0.17
     y_mir_front = -d / 2.0 + md
     part("MirCabBack", 0.0, -d / 2.0 + 0.010, mz0 + (mh - 0.022) / 2.0, mw - 0.04, 0.018, mh - 0.022, "walnut")
-    for sgn in (-1.0, 1.0):
-        part(f"MirCheek_{int(sgn)}", sgn * (mw / 2.0 - 0.011), my_c, mz0 + (mh - 0.022) / 2.0, 0.022, md, mh - 0.022, "walnut")
-    bevel_mesh_object(part("MirBot", 0.0, my_c, mz0 + 0.011, mw - 0.02, md, 0.022, "walnut"), width_m=0.0018)
-    bevel_mesh_object(part("MirMid", 0.0, my_c, mz0 + cub_h, mw - 0.02, md, 0.022, "walnut"), width_m=0.0018)
-    bevel_mesh_object(part("MirTop", 0.0, my_c, mz0 + mh - 0.011, mw, md, 0.022, "walnut"), width_m=0.0018)
+    for sgn in (-1.0, 1.0): part(f"MirCheek_{int(sgn)}", sgn * (mw / 2.0 - 0.011), my_c, mz0 + (mh - 0.022) / 2.0, 0.022, md, mh - 0.022, "walnut")
+    for mtag, mz_o, mw_o in (("MirBot", 0.011, mw - 0.02), ("MirMid", cub_h, mw - 0.02), ("MirTop", mh - 0.011, mw)):
+        bevel_mesh_object(part(mtag, 0.0, my_c, mz0 + mz_o, mw_o, md, 0.022, "walnut"), width_m=0.0018)
     part("MirTaskLED", 0.0, my_c + 0.02, mz0 - 0.003, mw - 0.08, 0.012, 0.006, "led_warm")
     part("MirCubDiv", 0.0, my_c, mz0 + cub_h / 2.0, 0.020, md - 0.02, cub_h - 0.02, "walnut")
     sub("MirVase", "om_vase_b", -mw * 0.24, my_c + 0.01, mz0 + 0.022, 0.08, 0.08, 0.12)
@@ -274,7 +278,5 @@ def build_vanity_mirror_cab_3d(part, cyl, sub, build_undermount_counter, w: floa
         lx_m = -mw / 2.0 + DOOR_GAP_M + mdw / 2.0 + km * (mdw + DOOR_GAP_M)
         bevel_mesh_object(part(f"MirDoorBack_{km}", lx_m, y_mir_front - 0.009, zc_m, mdw, 0.016, dh_m, "door"), width_m=0.0018, segments=2)
         bevel_mesh_object(part(f"MirGlass_{km}", lx_m, y_mir_front + 0.002, zc_m, mdw - 0.002, 0.006, dh_m - 0.002, "mirror"), width_m=0.0015, segments=2)
-    for sgn, tag in ((-1.0, "L"), (1.0, "R")):
-        part(f"MirLED_{tag}", sgn * (mw / 2.0 - 0.024), y_mir_front + 0.007, zc_m, 0.010, 0.005, dh_m - 0.03, "led_warm")
-    for sgn, tag in ((-1.0, "Bot"), (1.0, "Top")):
-        part(f"MirLED_{tag}", 0.0, y_mir_front + 0.007, zc_m + sgn * (dh_m / 2.0 - 0.020), mw - 0.04, 0.005, 0.010, "led_warm")
+    for sgn, tag in ((-1.0, "L"), (1.0, "R")): part(f"MirLED_{tag}", sgn * (mw / 2.0 - 0.024), y_mir_front + 0.007, zc_m, 0.010, 0.005, dh_m - 0.03, "led_warm")
+    for sgn, tag in ((-1.0, "Bot"), (1.0, "Top")): part(f"MirLED_{tag}", 0.0, y_mir_front + 0.007, zc_m + sgn * (dh_m / 2.0 - 0.020), mw - 0.04, 0.005, 0.010, "led_warm")

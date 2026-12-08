@@ -12,6 +12,7 @@ import bpy  # type: ignore[import-not-found]
 from bpy_asset_loader import place_asset_glb, place_sub_asset, reset_asset_cache  # type: ignore[import-not-found]
 from bpy_bays import build_stacked_bays_cabinet_3d  # type: ignore[import-not-found]
 from bpy_bespoke import build_fireplace_3d, build_tatami_suite_3d, build_vanity_mirror_cab_3d  # type: ignore[import-not-found]
+import bpy_bevel  # type: ignore[import-not-found]
 from bpy_bevel import bevel_mesh_object  # type: ignore[import-not-found]
 from bpy_millwork import (  # type: ignore[import-not-found]
     _bevel_door,
@@ -253,7 +254,7 @@ def build_item_3d(item: dict[str, object], mats: dict[str, object]) -> None:
             part("Tank", 0.0, -d / 2.0 + 0.10, min(h, 0.78) / 2.0, min(w * 0.9, 0.42), 0.18, min(h, 0.78), "ceramic")
             part("Bowl", 0.0, 0.06, 0.20, min(w * 0.88, 0.38), max(0.25, d - 0.22), 0.40, "ceramic")
     elif cat == "sanitary":
-        build_vanity_mirror_cab_3d(part, cyl, sub, build_undermount_counter, w, d, h)
+        build_vanity_mirror_cab_3d(part, cyl, sub, build_undermount_counter, w, d, h, is_fused=(iid in getattr(bpy_bevel, "FUSED_COUNTER_IDS", ())))
     elif cat == "appliance":
         build_appliance_3d(part, name_s, w, d, h)
     elif shape == "circle":

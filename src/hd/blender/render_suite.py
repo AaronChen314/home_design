@@ -11,7 +11,7 @@ from shapely.geometry import Point, Polygon
 from shapely.ops import polylabel, unary_union
 
 from hd.assets.normalizer import find_blender_binary
-from hd.blender.auto_render import compute_camera_pose
+from hd.blender.auto_render import VALID_CAMERA_STYLES, compute_camera_pose, compute_room_camera_poses
 from hd.blender.build_floor import build_floor_via_blender
 from hd.blender.hardscape_prep import build_hardscape_data
 from hd.blender.palettes import resolve_palette_spec
@@ -169,38 +169,42 @@ def _collect_downlights_and_bath_features(scene: ResolvedScene, cab_lights: list
     return dls, bath_centers, added_wash
 
 
-def _collect_sconce_lights_m(scene: ResolvedScene) -> list[list[float]]:
-    pts: list[list[float]] = []
+def _collect_sconce_and_fireplace_lights_m(scene: ResolvedScene) -> tuple[list[list[float]], list[list[float]]]:
+    sconces, hearths = [], []
     for it in scene.items:
         if it.computed_transform is None or it.category != "bed" or str(it.symbol or "") == "tatami": continue
         tf, w, d = it.computed_transform, float(it.size_mm[0]) / 1000.0, float(it.size_mm[1]) / 1000.0
         px, py, pz, rz = tf.x_mm / 1000.0, tf.y_mm / 1000.0, tf.z_mm / 1000.0, math.radians(float(tf.rot_deg))
         c, s, ly, lz = math.cos(rz), math.sin(rz), -d / 2.0 + 0.105, (1.54 if "master" in it.id else 1.48)
-        for sgn in (-1.0, 1.0): pts.append([round(px + sgn * (w / 2.0 + 0.32) * c - ly * s, 4), round(py + sgn * (w / 2.0 + 0.32) * s + ly * c, 4), round(pz + lz, 4)])
-    return pts
+        for sgn in (-1.0, 1.0): sconces.append([round(px + sgn * (w / 2.0 + 0.32) * c - ly * s, 4), round(py + sgn * (w / 2.0 + 0.32) * s + ly * c, 4), round(pz + lz, 4)])
+    return sconces, hearths
 
 
 def _write_suite_gallery_html(gallery_path: Path, job: dict[str, object]) -> None:
-    cards = [
-        f'<article class="card"><a href="{html.escape(Path(str(img_s)).name)}" target="_blank"><img src="{html.escape(Path(str(img_s)).name)}" alt="{html.escape(str(v["label"]))}" loading="lazy"/></a>'
-        f'<div class="meta"><span class="badge {html.escape(str(st))}">{html.escape(str(st).upper())}</span><strong>{html.escape(str(v["label"]))}</strong><small>{html.escape(str(v["focal_mm"]))}mm</small></div></article>'
-        for v in job.get("views", []) for st, img_s in v["outputs"].items()  # type: ignore[attr-defined]
-    ]
+    cards = []
+    for v in job.get("views", []):  # type: ignore[attr-defined]
+        abadge = f'<span class="badge angle">{html.escape(str(ab))}</span>' if (ab := v.get("angle_badge")) else ""
+        az_s = f" · {v['azimuth_deg']}°" if v.get("azimuth_deg") is not None and v.get("view") != "birdseye" else ""
+        for st, img_s in v["outputs"].items():
+            fn = html.escape(Path(str(img_s)).name)
+            cards.append(f'<article class="card"><a href="{fn}" target="_blank"><img src="{fn}" alt="{html.escape(str(v["label"]))}" loading="lazy"/></a><div class="meta"><span class="badge {html.escape(str(st))}">{html.escape(str(st).upper())}</span>{abadge}<strong>{html.escape(str(v["label"]))}</strong><small>{html.escape(str(v["focal_mm"]))}mm{html.escape(az_s)}</small></div></article>')
     title = html.escape(f"Render Suite — {job['variant_id']} ({job['palette_name']})")
     doc = (
         f"<!DOCTYPE html><html lang='zh-CN'><head><meta charset='utf-8'/><title>{title}</title>"
         "<style>body{margin:0;padding:28px;background:#141312;color:#ece7df;font:14px/1.5 -apple-system,sans-serif}header{margin-bottom:22px;border-bottom:1px solid #2d2a26;padding-bottom:14px}h1{margin:0 0 6px;font-size:20px}"
         ".sub{color:#a89f93;font-size:13px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:18px}.card{background:#1e1c1a;border:1px solid #2f2c28;border-radius:10px;overflow:hidden}"
-        ".card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#272421}.meta{display:flex;align-items:center;gap:8px;padding:10px 14px}.meta small{margin-left:auto;color:#9a9186}"
-        ".badge{padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;background:#3a352f}.badge.pbr{background:#6b5335;color:#fff4e2}.badge.clay{background:#3d4347;color:#e6ecef}.badge.cutaway{background:#3f4d43;color:#e8f2ea}</style></head>"
-        f"<body><header><h1>{title}</h1><div class='sub'>Stage: {html.escape(str(job['stage']))} | Samples: {job['samples']} | Views: {len(job.get('views', []))} | Exterior Portals: {len(job.get('window_portals', []))}</div></header><section class='grid'>{''.join(cards)}</section></body></html>\n"  # type: ignore[arg-type]
+        ".card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#272421}.meta{display:flex;align-items:center;gap:8px;padding:10px 14px;flex-wrap:wrap}.meta small{margin-left:auto;color:#9a9186}"
+        ".badge{padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;background:#3a352f}.badge.pbr{background:#6b5335;color:#fff4e2}.badge.clay{background:#3d4347;color:#e6ecef}.badge.cutaway{background:#3f4d43;color:#e8f2ea}.badge.angle{background:#2d3d35;color:#d6efe2}</style></head>"
+        f"<body><header><h1>{title}</h1><div class='sub'>Stage: {html.escape(str(job['stage']))} | Samples: {job['samples']} | Camera: {html.escape(str(job.get('camera_style', 'auto')))} ({job.get('angles_per_room', 1)}x/room) | Views: {len(job.get('views', []))} | Exterior Portals: {len(job.get('window_portals', []))}</div></header><section class='grid'>{''.join(cards)}</section></body></html>\n"  # type: ignore[arg-type]
     )
     gallery_path.write_text(doc, encoding="utf-8")
 
 
-def run_render_suite(state_path: Path, out_dir: Path, *, stage: str = "pbr", rooms: list[str] | None = None, samples: int = 32, write_gallery: bool = True, script_only: bool = False) -> dict[str, object]:
+def run_render_suite(state_path: Path, out_dir: Path, *, stage: str = "pbr", rooms: list[str] | None = None, samples: int = 32, camera_style: str = "auto", angles_per_room: int = 1, write_gallery: bool = True, script_only: bool = False) -> dict[str, object]:
     """Generate `render_suite_job.json`, build `scene.blend` if needed, render views, and emit `suite_gallery.html`."""
     if stage not in VALID_STAGES: raise ValueError(f"Invalid render-suite stage '{stage}'; expected one of {sorted(VALID_STAGES)}")
+    if camera_style not in VALID_CAMERA_STYLES: raise ValueError(f"Invalid camera_style '{camera_style}'; expected one of {list(VALID_CAMERA_STYLES)}")
+    if not (1 <= angles_per_room <= 3): raise ValueError(f"angles_per_room must be in 1..3, got {angles_per_room}")
     if samples < 1: raise ValueError(f"samples must be >= 1, got {samples}")
     if not state_path.is_file(): raise FileNotFoundError(f"Variant state file not found: {state_path}")
 
@@ -221,21 +225,32 @@ def run_render_suite(state_path: Path, out_dir: Path, *, stage: str = "pbr", roo
     else:
         stages = ["clay", "pbr"] if stage == "both" else [stage]
         for idx, vid in enumerate(["birdseye", *target_rooms]):
-            pose = compute_camera_pose(scene, vid)
-            label = "Birdseye Overview" if vid == "birdseye" else f"{room_map[vid].name} ({vid})"
-            outputs = {st: str((out_dir / f"{st}_{idx:02d}_{vid}.png").resolve()) for st in stages}
-            expected_images.extend(outputs.values())
-            views.append({**pose, "index": idx, "label": label, "is_windowless_wet": (vid != "birdseye" and "卫" in room_map[vid].name), "outputs": outputs})
+            if vid == "birdseye" or angles_per_room == 1:
+                pose = compute_camera_pose(scene, vid, angle=camera_style)
+                base_lbl = "Birdseye Overview" if vid == "birdseye" else f"{room_map[vid].name} ({vid})"
+                lbl = base_lbl if (vid == "birdseye" or camera_style == "auto") else f"{base_lbl} · {camera_style}"
+                badge = "OVERVIEW" if vid == "birdseye" else (camera_style.upper() if camera_style != "auto" else "")
+                outputs = {st: str((out_dir / f"{st}_{idx:02d}_{vid}.png").resolve()) for st in stages}
+                expected_images.extend(outputs.values())
+                views.append({**pose, "index": len(views), "label": lbl, "angle_badge": badge, "is_windowless_wet": (vid != "birdseye" and "卫" in room_map[vid].name), "outputs": outputs})
+            else:
+                for k, pose in enumerate(compute_room_camera_poses(scene, vid, count=angles_per_room, style=camera_style), start=1):
+                    pst = str(pose.get("camera_style", camera_style))
+                    outputs = {st: str((out_dir / f"{st}_{idx:02d}_{vid}_v{k}.png").resolve()) for st in stages}
+                    expected_images.extend(outputs.values())
+                    views.append({**pose, "index": len(views), "angle_index": k, "label": f"{room_map[vid].name} ({vid}) · V{k}", "angle_badge": f"V{k} · {pst.upper()}", "is_windowless_wet": ("卫" in room_map[vid].name), "outputs": outputs})
 
     portals, blend_path = compute_window_portals(scene, offset_mm=PORTAL_EXTERIOR_OFFSET_MM), out_dir / "scene.blend"
     cab_lights = _collect_cabinet_wash_lights_m(scene)
     downlights, bath_centers, bath_washer_count = _collect_downlights_and_bath_features(scene, cab_lights)
+    sconce_lights, fireplace_lights = _collect_sconce_and_fireplace_lights_m(scene)
     job: dict[str, object] = {
         "variant_id": scene.variant.variant_id, "state_path": str(state_path.resolve()), "blend_path": str(blend_path.resolve()), "stage": stage, "samples": int(samples),
-        "palette_name": str(palette_spec["name"]), "color_temp_k": int(scene.variant.style.color_temp_k), "hdri_path": _discover_hdri_path(state_path),
-        "ies_downlight_path": _discover_ies_path(state_path, "downlight_cob_38deg.ies"), "ies_cabinet_path": _discover_ies_path(state_path, "cabinet_washer_fan.ies"),
-        "ies_sconce_path": _discover_ies_path(state_path, "sconce_updown_wash.ies"), "window_portals": portals, "downlights_m": downlights,
-        "cabinet_lights_m": cab_lights, "bath_centers_m": bath_centers, "bath_washer_count": bath_washer_count, "sconce_lights_m": _collect_sconce_lights_m(scene), "views": views,
+        "camera_style": camera_style, "angles_per_room": int(angles_per_room), "palette_name": str(palette_spec["name"]), "color_temp_k": int(scene.variant.style.color_temp_k),
+        "hdri_path": _discover_hdri_path(state_path), "ies_downlight_path": _discover_ies_path(state_path, "downlight_cob_38deg.ies"),
+        "ies_cabinet_path": _discover_ies_path(state_path, "cabinet_washer_fan.ies"), "ies_sconce_path": _discover_ies_path(state_path, "sconce_updown_wash.ies"),
+        "window_portals": portals, "downlights_m": downlights, "cabinet_lights_m": cab_lights, "bath_centers_m": bath_centers,
+        "bath_washer_count": bath_washer_count, "sconce_lights_m": sconce_lights, "fireplace_lights_m": fireplace_lights, "views": views,
     }
     job_path = out_dir / "render_suite_job.json"
     job_path.write_text(json.dumps(job, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -243,7 +258,7 @@ def run_render_suite(state_path: Path, out_dir: Path, *, stage: str = "pbr", roo
     if gallery_path is not None: _write_suite_gallery_html(gallery_path, job)
 
     blender_bin = find_blender_binary()
-    summary: dict[str, object] = {"ok": True, "blender_executed": False, "stage": stage, "palette_name": palette_spec["name"], "view_count": len(views), "portal_count": len(portals), "job_json": str(job_path), "gallery_html": str(gallery_path) if gallery_path else None, "output_images": expected_images}
+    summary: dict[str, object] = {"ok": True, "blender_executed": False, "stage": stage, "camera_style": camera_style, "angles_per_room": angles_per_room, "palette_name": palette_spec["name"], "view_count": len(views), "portal_count": len(portals), "fireplace_light_count": len(fireplace_lights), "job_json": str(job_path), "gallery_html": str(gallery_path) if gallery_path else None, "output_images": expected_images}
     if script_only or blender_bin is None:
         build_floor_via_blender(state_path, blend_path, script_only=True)
         return {**summary, "command": f"blender -b {blend_path} -P {BPY_SUITE_RENDER_PATH} -- {job_path}"}

@@ -6,7 +6,7 @@ import ast
 import json
 from pathlib import Path
 
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 
 from hd.assets.bpy_norm_template import render_norm_bpy_script
 from hd.blender.auto_render import _build_tall_occluders, _frustum_occlusion_area, compute_camera_pose, render_blend_view
@@ -630,6 +630,32 @@ def test_curtain_pockets_monolithic_counter_wallback_cam_and_gobo(tmp_path: Path
                 "lod200": {"door_count": 2, "toe_kick_mm": 90.0},
             },
             {
+                "id": "lcab_a",
+                "name": "西厨灶具地柜",
+                "category": "cabinet",
+                "symbol": "cooktop_cabinet",
+                "room_id": "r_living",
+                "size_mm": [1000.0, 600.0, 850.0],
+                "placement": {"mode": "absolute", "position_mm": [500.0, 900.0, 0.0], "rot_deg": 270.0},
+            },
+            {
+                "id": "lcab_b",
+                "name": "西厨转角地柜",
+                "category": "cabinet",
+                "room_id": "r_living",
+                "size_mm": [1000.0, 600.0, 850.0],
+                "placement": {"mode": "absolute", "position_mm": [1300.0, 500.0, 0.0], "rot_deg": 0.0},
+            },
+            {
+                "id": "fp_01",
+                "name": "石材真火壁炉",
+                "category": "other",
+                "symbol": "fireplace",
+                "room_id": "r_living",
+                "size_mm": [1400.0, 380.0, 1080.0],
+                "placement": {"mode": "against_wall", "wall_id": "w_w", "align": "end", "offset_mm": 600.0},
+            },
+            {
                 "id": "desk_st",
                 "name": "书桌",
                 "category": "desk",
@@ -689,6 +715,10 @@ def test_curtain_pockets_monolithic_counter_wallback_cam_and_gobo(tmp_path: Path
     assert float(pose_bath["focal_mm"]) >= 29.0
     assert float(pose_bath["shift_y"]) == -0.08
     assert not Polygon(bath_poly).contains(Point(float(pose_bath["eye_m"][0]) * 1000.0, float(pose_bath["eye_m"][1]) * 1000.0))
+    van_it = next(it for it in scene.items if it.id == "van_01")
+    shw_it = next(it for it in scene.items if it.id == "shw_01")
+    bath_los = LineString([(float(pose_bath["eye_m"][0]) * 1000.0, float(pose_bath["eye_m"][1]) * 1000.0), (van_it.computed_transform.x_mm, van_it.computed_transform.y_mm)])  # type: ignore[union-attr]
+    assert not bath_los.intersects(item_polygon(shw_it).buffer(-35.0)), "Bathroom camera must not shoot through shower mullions to vanity"
 
     pose_study = compute_camera_pose(scene, "r_study")
     assert float(pose_study["clip_start"]) > 0.5
@@ -699,6 +729,8 @@ def test_curtain_pockets_monolithic_counter_wallback_cam_and_gobo(tmp_path: Path
     assert s_res["ok"] is True
     job = json.loads(Path(str(s_res["job_json"])).read_text(encoding="utf-8"))
     assert int(job["bath_washer_count"]) >= 2
+    assert len(job["fireplace_lights_m"]) == 0
+    assert len(hs["fused_counters"]) == 1 and set(hs["fused_counters"][0]["item_ids"]) == {"lcab_a", "lcab_b"}  # type: ignore[index]
 
     blender_bin = find_blender_binary()
     if blender_bin is None:
@@ -717,6 +749,9 @@ bpy_runner.run_build(Path({str(resolved_json)!r}), Path({str(probe_blend)!r}))
 
 van = bpy.data.objects.get("VanCntMono_van_01")
 kit = bpy.data.objects.get("KitCntMono_kit_sink")
+fused_cnts = [o.name for o in bpy.data.objects if o.name.startswith("CounterMono_")]
+flames = [o for o in bpy.data.objects if o.name.startswith("FireFlame_")]
+ember = bpy.data.objects.get("FireEmberBed_fp_01")
 legacy_four = [o.name for o in bpy.data.objects if o.name.startswith(("VanCntFront_", "VanCntBack_", "VanCntLeft_", "VanCntRight_", "KitCntFront_", "KitCntBack_", "KitCntLeft_", "KitCntRight_"))]
 
 van_manifold = False
@@ -748,9 +783,14 @@ gobo_shadow_only = bool(gobos) and all(
 print("ROUND2_PROBE=" + json.dumps({{
     "has_coffer_pocket": "Ceiling_r_living_PocketTop" in bpy.data.objects and "Ceiling_r_living_PocketLip" in bpy.data.objects,
     "has_flat_pocket": "Ceiling_r_study_PocketTop" in bpy.data.objects and "Ceiling_r_study_PocketLip" in bpy.data.objects,
+    "has_foundation_plinth": "FoundationPlinth" in bpy.data.objects,
     "pocket_cap_mat": bpy.data.objects["Ceiling_r_living_PocketTop"].data.materials[0].name if "Ceiling_r_living_PocketTop" in bpy.data.objects else "",
     "has_van_mono": van is not None,
     "has_kit_mono": kit is not None,
+    "fused_cnt_count": len(fused_cnts),
+    "flame_count": len(flames),
+    "flame_no_shadow": bool(flames) and all((not o.visible_shadow) and any("FireFlameMat" in m.name for m in o.data.materials if m) for o in flames),
+    "has_ember": ember is not None,
     "legacy_four": legacy_four,
     "van_manifold": van_manifold,
     "van_top_seam_faces": van_top_seam_faces,
@@ -770,8 +810,11 @@ print("ROUND2_PROBE=" + json.dumps({{
     info = json.loads(line.split("=", 1)[1])
     assert info["has_coffer_pocket"] is True
     assert info["has_flat_pocket"] is True
+    assert info["has_foundation_plinth"] is True
     assert info["pocket_cap_mat"] == "WallCapMat"
     assert info["has_van_mono"] is True and info["has_kit_mono"] is True
+    assert info["fused_cnt_count"] == 1
+    assert info["flame_count"] == 2 and info["flame_no_shadow"] is True and info["has_ember"] is True
     assert info["legacy_four"] == []
     assert info["van_manifold"] is True
     assert info["van_top_seam_faces"] == 0

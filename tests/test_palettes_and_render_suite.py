@@ -319,3 +319,45 @@ def test_render_suite_portals_views_gallery_and_headless_build(tmp_path: Path) -
         assert proc.returncode == 0, f"bpy_suite_render failed:\n{proc.stdout}\n{proc.stderr}"
         assert Path(job["views"][0]["outputs"]["clay"]).is_file()
         assert Path(job["views"][0]["outputs"]["pbr"]).is_file()
+
+
+def test_multi_angle_camera_styles_and_suite_angles_per_room(tmp_path: Path) -> None:
+    from hd.blender.auto_render import compute_camera_pose, compute_room_camera_poses
+    from hd.spatial.solver import load_scene, solve_scene
+
+    state_path = _make_sample_project(tmp_path)
+    scene = solve_scene(load_scene(state_path))
+
+    p_diag = compute_camera_pose(scene, "r_living", angle="diagonal")
+    p_rev = compute_camera_pose(scene, "r_living", angle="reverse")
+    p_int = compute_camera_pose(scene, "r_living", angle="intimate")
+    assert p_diag["camera_style"] == "diagonal" and 28.0 <= float(p_diag["focal_mm"]) <= 32.0
+    assert p_rev["camera_style"] == "reverse"
+    assert p_int["camera_style"] == "intimate" and 35.0 <= float(p_int["focal_mm"]) <= 42.0
+    assert float(p_int["clip_start"]) == pytest.approx(0.12)
+
+    two_poses = compute_room_camera_poses(scene, "r_living", count=2, style="diagonal")
+    assert len(two_poses) == 2
+    assert [p["camera_style"] for p in two_poses] == ["diagonal", "reverse"]
+    az_diff = abs((float(two_poses[0]["azimuth_deg"]) - float(two_poses[1]["azimuth_deg"]) + 180.0) % 360.0 - 180.0)
+    assert az_diff >= 55.0
+
+    multi_dir = tmp_path / "suite_multi_2x"
+    m_res = run_render_suite(
+        state_path,
+        multi_dir,
+        stage="pbr",
+        samples=16,
+        camera_style="diagonal",
+        angles_per_room=2,
+        write_gallery=True,
+        script_only=True,
+    )
+    assert m_res["ok"] is True
+    assert m_res["camera_style"] == "diagonal"
+    assert m_res["angles_per_room"] == 2
+    assert m_res["view_count"] == 5  # birdseye + 2*(r_living, r_bed)
+    gal_txt = Path(str(m_res["gallery_html"])).read_text(encoding="utf-8")
+    assert "V1 · DIAGONAL" in gal_txt
+    assert "V2 · REVERSE" in gal_txt
+    assert "pbr_01_r_living_v2.png" in gal_txt

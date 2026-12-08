@@ -107,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
         _emit(build_floor_via_blender(args.state_path, args.out_blend, script_only=args.script_only))
         return 0
     if args.cmd == "blender-render":
-        _emit(render_blend_view(args.blend_path, args.resolved, args.view, args.mode, args.out_image, script_only=args.script_only))
+        _emit(render_blend_view(args.blend_path, args.resolved, args.view, args.mode, args.out_image, script_only=args.script_only, angle=args.angle))
         return 0
     if args.cmd == "export":
         scene, out_dir = solve_scene(load_scene(args.state_path)), args.out_dir or (args.state_path.parent / "exports")
@@ -142,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "render-suite":
         out_dir = args.out_dir or (args.state_path.parent / f"renders_{args.stage}")
         rooms = [r.strip() for r in args.rooms.split(",") if r.strip()] if args.rooms else None
-        _emit(run_render_suite(args.state_path, out_dir, stage=args.stage, rooms=rooms, samples=args.samples, script_only=args.script_only))
+        _emit(run_render_suite(args.state_path, out_dir, stage=args.stage, rooms=rooms, samples=args.samples, camera_style=args.camera_style, angles_per_room=args.angles_per_room, script_only=args.script_only))
         return 0
     if args.cmd == "asset-library":
         if args.action == "list":

@@ -68,6 +68,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_br.add_argument("blend_path", type=Path)
     p_br.add_argument("--resolved", type=Path, required=True)
     p_br.add_argument("--view", default="birdseye")
+    p_br.add_argument("--angle", choices=["auto", "diagonal", "axial", "reverse", "intimate"], default="auto")
     p_br.add_argument("--mode", choices=["draft", "final"], default="draft")
     p_br.add_argument("-o", "--out-image", type=Path, required=True)
     p_br.add_argument("--script-only", action="store_true")
@@ -101,6 +102,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_rs.add_argument("--stage", choices=["clay", "cutaway", "pbr", "both"], default="pbr")
     p_rs.add_argument("--rooms", default=None, help="Optional comma-separated room_ids")
     p_rs.add_argument("--samples", type=int, default=32)
+    p_rs.add_argument("--camera-style", choices=["auto", "diagonal", "axial", "reverse", "intimate"], default="auto")
+    p_rs.add_argument("--angles-per-room", type=int, default=1, help="Number of distinct camera angles per room (1..3)")
     p_rs.add_argument("--script-only", action="store_true")
 
     p_lib = sub.add_parser("asset-library", help="Manage cross-project verified 3D asset whitelist library")

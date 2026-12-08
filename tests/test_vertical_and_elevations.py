@@ -265,6 +265,43 @@ def test_vertical_3d_validation_rules(tmp_path: Path) -> None:
     assert set(ov_iss.items) == {"wallcab_win_block", "wallcab_overlap_b"}
 
 
+def test_wall_cabinet_blocks_door_and_overhangs_wall(tmp_path: Path) -> None:
+    items = [
+        {
+            "id": "wallcab_door_blk",
+            "name": "挡门吊柜",
+            "category": "cabinet",
+            "room_id": "r_kit",
+            "size_mm": [900.0, 350.0, 800.0],
+            # door_part on w_mid (x=4500, y=200..4000) spans y=[500..1350], z=[0..2100]
+            "placement": {"mode": "absolute", "position_mm": [4735.0, 920.0, 1450.0], "rot_deg": 270.0},
+        },
+        {
+            "id": "wallcab_overhang",
+            "name": "悬空探出吊柜",
+            "category": "cabinet",
+            "room_id": "r_kit",
+            "size_mm": [1100.0, 350.0, 800.0],
+            # Back segment sits in free room air away from any solid backing wall
+            "placement": {"mode": "absolute", "position_mm": [6200.0, 2200.0, 1550.0], "rot_deg": 0.0},
+        },
+    ]
+    report = run_solve_check(_make_two_room_project(tmp_path, items))
+    codes = {iss.code: iss for iss in report.issues}
+
+    assert "WALL_CABINET_BLOCKS_DOOR" in codes
+    door_iss = codes["WALL_CABINET_BLOCKS_DOOR"]
+    assert door_iss.severity == "error"
+    assert set(door_iss.items) == {"wallcab_door_blk", "door_part"}
+    assert door_iss.actual_mm < -60.0
+
+    assert "WALL_CABINET_OVERHANGS_WALL" in codes
+    ovh_iss = codes["WALL_CABINET_OVERHANGS_WALL"]
+    assert ovh_iss.severity == "error"
+    assert "wallcab_overhang" in ovh_iss.items
+    assert ovh_iss.actual_mm < -60.0
+
+
 def test_millwork_elevation_svg_and_room_slice_patcher(tmp_path: Path) -> None:
     items = [
         {

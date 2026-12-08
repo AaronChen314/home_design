@@ -138,6 +138,8 @@ def _build_rooms_and_walls(data: dict[str, object], mats: dict[str, object]) -> 
         max_h_m = max([2.8, *((float(s.get("z_min_mm", 0.0)) + float(s["height_mm"])) / 1000.0 for s in shells)])  # type: ignore[attr-defined]
         top_m = float(data.get("base_shell", {}).get("ceiling_height_mm", max_h_m * 1000.0)) / 1000.0  # type: ignore[attr-defined]
         _extrude_shells(shells, "WallShell", mats["wall"], cap_mat=mats["wall_cap"], cap_z_min=top_m - 0.012)  # type: ignore[arg-type]
+    if len(ob := data.get("base_shell", {}).get("outer_boundary", [])) >= 3:  # type: ignore[attr-defined]
+        _extrude_shells([{"outer": ob, "z_min_mm": -650.0, "height_mm": 648.0}], "FoundationPlinth", mats.get("stone_sill", mats["wall"]))
 
     g_shells = data.get("window_glass_shells")
     if g_shells is not None:

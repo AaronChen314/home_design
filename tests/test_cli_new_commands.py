@@ -140,12 +140,22 @@ def test_new_cli_subcommands_end_to_end(tmp_path: Path, capsys: pytest.CaptureFi
     assert me["elevation_wall_count"] == 1
     assert (elev_dir / "all_millwork_elevations.svg").is_file()
 
-    # 5. hd render-suite --script-only
+    # 5. hd render-suite --script-only (single-angle & multi-angle --camera-style / --angles-per-room)
     rs_dir = tmp_path / "suite_out"
     rs = _run_cli_json(capsys, ["render-suite", str(state_path), "-o", str(rs_dir), "--stage", "both", "--script-only"])
     assert rs["ok"] is True
     assert rs["portal_count"] == 1
     assert (rs_dir / "suite_gallery.html").is_file()
+
+    rs_multi_dir = tmp_path / "suite_multi_cli"
+    rs_m = _run_cli_json(
+        capsys,
+        ["render-suite", str(state_path), "-o", str(rs_multi_dir), "--stage", "pbr", "--camera-style", "diagonal", "--angles-per-room", "2", "--script-only"],
+    )
+    assert rs_m["ok"] is True
+    assert rs_m["camera_style"] == "diagonal"
+    assert rs_m["angles_per_room"] == 2
+    assert rs_m["view_count"] == 3  # birdseye + 2x r_kit
 
     # 6. hd asset-library list/register/use
     fake_asset = tmp_path / "assets" / "om_test_lamp"

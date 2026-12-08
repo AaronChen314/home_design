@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 
+import bpy_bevel  # type: ignore[import-not-found]
 from bpy_bespoke import build_dual_oven_stack, build_tatami_suite_3d, build_wall_cabinet_3d, build_water_bar_tall  # type: ignore[import-not-found]
 from bpy_bevel import bevel_mesh_object  # type: ignore[import-not-found]
 
@@ -11,25 +12,25 @@ DOOR_GAP_M = 0.002
 
 
 def set_no_shadow(obj) -> None:
-    if obj is not None and hasattr(obj, "visible_shadow"):
-        obj.visible_shadow = False
+    if obj is not None and hasattr(obj, "visible_shadow"): obj.visible_shadow = False
 
 
-def build_undermount_counter(part, cyl, tag: str, w: float, d: float, z_top: float, top_t: float, cut_x: float, cut_y: float, cut_w: float, cut_d: float, mk_stone: str) -> None:
+def build_undermount_counter(part, cyl, tag: str, w: float, d: float, z_top: float, top_t: float, cut_x: float, cut_y: float, cut_w: float, cut_d: float, mk_stone: str, *, skip_slab: bool = False) -> None:
     """Build monolithic seamless beveled stone countertop with rectangular hole + 175mm recessed ceramic basin."""
     zc, x0, x1, y0, y1 = z_top - top_t / 2.0, -w / 2.0, w / 2.0, -d / 2.0, d / 2.0
     cx0, cx1 = max(x0 + 0.05, cut_x - cut_w / 2.0), min(x1 - 0.05, cut_x + cut_w / 2.0)
     cy0, cy1 = max(y0 + 0.06, cut_y - cut_d / 2.0), min(y1 - 0.05, cut_y + cut_d / 2.0)
-    cut_fn, ox = getattr(part, "cutout_slab", None), 0.0
-    if cut_fn is None and getattr(part, "__closure__", None):
-        fmap = dict(zip(part.__code__.co_freevars, (c.cell_contents for c in part.__closure__)))
-        cut_fn = getattr(fmap.get("part"), "cutout_slab", None)
-        ox = float(fmap.get("nx", 0.0)) if cut_fn is not None else 0.0
-    if callable(cut_fn):
-        cut_fn(f"{tag}CntMono", ox, 0.0, zc, w, d, top_t, cx0, cx1, cy0, cy1, mk_stone)
-    else:
-        for ctag, lx, ly, sx, sy in (("CntBack", 0.0, (y0 + cy0) / 2.0, w, max(0.04, cy0 - y0)), ("CntFront", 0.0, (cy1 + y1) / 2.0, w, max(0.04, y1 - cy1)), ("CntLeft", (x0 + cx0) / 2.0, (cy0 + cy1) / 2.0, max(0.04, cx0 - x0), cy1 - cy0), ("CntRight", (cx1 + x1) / 2.0, (cy0 + cy1) / 2.0, max(0.04, x1 - cx1), cy1 - cy0)):
-            bevel_mesh_object(part(f"{tag}{ctag}", lx, ly, zc, sx, sy, top_t, mk_stone), width_m=0.0022, segments=2)
+    if not skip_slab:
+        cut_fn, ox = getattr(part, "cutout_slab", None), 0.0
+        if cut_fn is None and getattr(part, "__closure__", None):
+            fmap = dict(zip(part.__code__.co_freevars, (c.cell_contents for c in part.__closure__)))
+            cut_fn = getattr(fmap.get("part"), "cutout_slab", None)
+            ox = float(fmap.get("nx", 0.0)) if cut_fn is not None else 0.0
+        if callable(cut_fn):
+            cut_fn(f"{tag}CntMono", ox, 0.0, zc, w, d, top_t, cx0, cx1, cy0, cy1, mk_stone)
+        else:
+            for ctag, lx, ly, sx, sy in (("CntBack", 0.0, (y0 + cy0) / 2.0, w, max(0.04, cy0 - y0)), ("CntFront", 0.0, (cy1 + y1) / 2.0, w, max(0.04, y1 - cy1)), ("CntLeft", (x0 + cx0) / 2.0, (cy0 + cy1) / 2.0, max(0.04, cx0 - x0), cy1 - cy0), ("CntRight", (cx1 + x1) / 2.0, (cy0 + cy1) / 2.0, max(0.04, x1 - cx1), cy1 - cy0)):
+                bevel_mesh_object(part(f"{tag}{ctag}", lx, ly, zc, sx, sy, top_t, mk_stone), width_m=0.0022, segments=2)
     sink_dep, bcx, bcy = 0.175, (cx0 + cx1) / 2.0, (cy0 + cy1) / 2.0
     bz_bot, bw_i, bd_i = z_top - top_t - sink_dep, (cx1 - cx0) + 0.040, (cy1 - cy0) + 0.040
     part(f"{tag}BasBot", bcx, bcy, bz_bot + 0.010, bw_i, bd_i, 0.020, "ceramic")
@@ -122,8 +123,8 @@ def build_shower_3d(part, cyl, sub, aid: str, sym: str, w: float, d: float, h: f
             set_no_shadow(part("GlassMain", 0.0, d / 2 - 0.03, h / 2, w - 0.03, 0.010, h - 0.03, "glass"))
             part("DoorHandle", 0.0, d / 2 - 0.03, 1.05, 0.018, 0.028, 0.44, "brass")
 
-    hx, hy, rot_s = (w / 2.0 - 0.14, 0.0, math.pi / 2.0) if "head_r" in aid else ((-w / 2.0 + 0.14, 0.0, -math.pi / 2.0) if "head_l" in aid else (0.0, -d / 2.0 + 0.14, 0.0))
-    if not sub("ShwSet", "om_shower_set", hx, hy, 1.00, 0.30, 0.42, 1.12, rot_s, "brass"):
+    hx, hy, rot_s = ((-0.18 * w if "head_l" in aid else (0.18 * w if "head_r" in aid else 0.0)), -d / 2.0 + 0.204, 0.0) if w >= 1.5 else ((w / 2.0 - 0.204, 0.0, math.pi / 2.0) if "head_r" in aid else ((-w / 2.0 + 0.204, 0.0, -math.pi / 2.0) if "head_l" in aid else (0.0, -d / 2.0 + 0.204, 0.0)))
+    if not sub("ShwSet", "om_shower_set", hx, hy, 0.95, 0.28, 0.40, 1.15, rot_s, None):
         part("Mixer", hx, hy, 1.05, 0.24, 0.06, 0.05, "brass")
         cyl("RainHead", hx, hy, 2.08, 0.14, 0.016, "brass")
 
@@ -223,34 +224,34 @@ def build_cabinet_3d(part, cyl, sub, item: dict[str, object], name_s: str, sym: 
                 _slatted_door(part, cyl, f"SlatDoor_{k}", lxd, d / 2.0 - 0.010, toe + (base_dh - 0.014) / 2.0, dw, base_dh - 0.014 - DOOR_GAP_M, "walnut" if (is_hero and cnt >= 4 and (k == 0 or k == cnt - 1)) else "door")
         return
 
-    top_t = 0.036 if h <= 1.15 else 0.0
+    top_t, is_fused = (0.036 if h <= 1.15 else 0.0), (str(item.get("id", "")) in getattr(bpy_bevel, "FUSED_COUNTER_IDS", ()))
     bh, is_sink = max(0.08, h - top_t - toe), (sym == "sink_cabinet" or "水槽" in name_s or "洗护" in name_s)
+    if is_fused and "bath" in str(item.get("room_id", "")) and h <= 1.0 and not is_sink:
+        ch_v, ys_f, kf = max(0.22, h - 0.08), -d / 2.0 + 0.016, 0
+        part("VanExtToe", 0.015, 0.002, 0.05, max(0.05, w - 0.03), d + 0.004, 0.10, "dark_metal")
+        part("VanExtLow", 0.008, 0.002, 0.10 + (ch_v - 0.10) / 2.0, max(0.05, w - 0.016), d + 0.004, ch_v - 0.10, "walnut")
+        while ys_f <= d / 2.0 - 0.012: cyl(f"VanExtFlute_{kf}", -w / 2.0 + 0.0165, ys_f, 0.10 + (ch_v - 0.10) / 2.0, 0.011, ch_v - 0.11, "walnut"); ys_f, kf = ys_f + 0.028, kf + 1
+        return
     part("Toe", 0.0, -0.02, toe / 2.0, w, max(0.05, d - 0.04), toe, "dark_metal")
     part("CarcassLow" if is_sink else "Carcass", 0.0, -0.010, toe + ((bh - 0.22) if is_sink else bh) / 2.0, w, carc_sy, max(0.08, bh - 0.22) if is_sink else bh, "walnut")
-    if is_sink and d >= 0.30:
-        part("SinkSeamBack", 0.0, d / 2.0 - 0.026, toe + bh - min(0.11, bh / 2.0), w, 0.012, min(0.22, bh), "walnut")
-
+    if is_sink and d >= 0.30: part("SinkSeamBack", 0.0, d / 2.0 - 0.026, toe + bh - min(0.11, bh / 2.0), w, 0.012, min(0.22, bh), "walnut")
     if "电器高柜" in name_s and h >= 2.0:
         _bevel_door(part, "DoorLow", 0.0, d / 2.0 - 0.010, toe + (0.56 - toe) / 2.0, w - DOOR_GAP_M * 2, 0.56 - toe - DOOR_GAP_M, 0, 1)
         z_top_ov = build_dual_oven_stack(part, cyl, sub, "KitApp", 0.0, d / 2.0 - 0.008, w - 0.004, d, z_bot=0.56)
         _bevel_door(part, "DoorUp", 0.0, d / 2.0 - 0.010, (z_top_ov + DOOR_GAP_M + h) / 2.0, w - DOOR_GAP_M * 2, h - z_top_ov - DOOR_GAP_M * 2, 0, 1)
-    else:
-        for k in range(cnt):
-            if d >= 0.20:
-                _bevel_door(part, f"Door_{k}", -w / 2.0 + DOOR_GAP_M + dw / 2.0 + k * (dw + DOOR_GAP_M), d / 2.0 - 0.010, toe + bh / 2.0, dw, bh - DOOR_GAP_M, k, cnt, channel_pull=(str(item.get("category")) == "wardrobe"))
+    elif d >= 0.20:
+        for k in range(cnt): _bevel_door(part, f"Door_{k}", -w / 2.0 + DOOR_GAP_M + dw / 2.0 + k * (dw + DOOR_GAP_M), d / 2.0 - 0.010, toe + bh / 2.0, dw, bh - DOOR_GAP_M, k, cnt, channel_pull=(str(item.get("category")) == "wardrobe"))
 
     is_wet_cab = is_sink or sym == "cooktop_cabinet" or any(k in str(item.get("room_id", "")) for k in ("kit", "laundry", "pet", "bath"))
     if is_sink and top_t > 0.0:
         sw_b, sd_b = min(0.60, w * 0.50), min(0.36, d * 0.58)
-        build_undermount_counter(part, cyl, "Kit", w + 0.008, d + 0.012, h, top_t, 0.0, 0.02, sw_b, sd_b, "jade_marble")
-        bevel_mesh_object(part("Backsplash", 0.0, -d / 2.0 + 0.012, h + 0.075, w, 0.018, 0.15, "jade_marble"), width_m=0.0020)
-        if not sub("KitFaucet", "om_faucet_kitchen", 0.0, -sd_b / 2.0 - 0.045, h, 0.16, 0.24, 0.39, 0.0, "brass"):
+        build_undermount_counter(part, cyl, "Kit", w + 0.008, d + 0.012, h, top_t, 0.0, 0.035, sw_b, sd_b, "jade_marble", skip_slab=is_fused)
+        if not sub("KitFaucet", "om_faucet_kitchen", 0.0, 0.053 - sd_b / 2.0, h - 0.002, 0.10, 0.23, 0.41, 0.0, None):
             cyl("FaucetStem", 0.0, -sd_b / 2.0 - 0.03, h + 0.13, 0.014, 0.26, "brass")
     elif top_t > 0.0:
-        bevel_mesh_object(part("CounterTop", 0.0, 0.006, h - top_t / 2.0, w + 0.008, d + 0.012, top_t, "jade_marble" if is_wet_cab else "walnut"), width_m=0.0022, segments=2)
+        if not is_fused: bevel_mesh_object(part("CounterTop", 0.0, 0.006, h - top_t / 2.0, w + 0.008, d + 0.012, top_t, "jade_marble" if is_wet_cab else "walnut"), width_m=0.0022, segments=2)
         if sym == "cooktop_cabinet" or "灶" in name_s:
             hw, hd = min(0.72, w * 0.58), min(0.44, d * 0.70)
-            bevel_mesh_object(part("Backsplash", 0.0, -d / 2.0 + 0.012, h + 0.365, w, 0.018, 0.73, "jade_marble"), width_m=0.0020)
             if not sub("GasHob", "om_cooktop_gas", 0.0, 0.02, h - 0.002, hw, hd, 0.046, 0.0, None, keep_xy=False):
                 part("Cooktop", 0.0, 0.0, h + 0.005, hw, hd, 0.016, "dark_metal")
 

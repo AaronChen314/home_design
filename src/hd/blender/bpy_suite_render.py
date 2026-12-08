@@ -1,11 +1,8 @@
 """Pure Blender (`bpy`/`mathutils`) headless Clay & Cycles AgX + Gobo + IES PBR render-suite executor (stdlib + Blender only)."""
 from __future__ import annotations
 
-import json
-import math
-import sys
+import json, math, sys
 from pathlib import Path
-
 import bpy  # type: ignore[import-not-found]
 from mathutils import Vector  # type: ignore[import-not-found]
 
@@ -37,8 +34,7 @@ def _configure_compositor_glare(scene, *, enabled: bool) -> None:
         gl.inputs["Threshold"].default_value, gl.inputs["Strength"].default_value, gl.inputs["Size"].default_value = 1.9, 0.24, 0.28
         if "Tint" in gl.inputs: gl.inputs["Tint"].default_value = (1.0, 0.96, 0.90, 1.0)
         tree.links.new(gin.outputs["Image"], gl.inputs["Image"]); tree.links.new(gl.outputs["Image"], gout.inputs["Image"])
-        eff = scene.compositor_effects.new("SuiteFogGlow")
-        eff.node_group, eff.enable_for_render = tree, True
+        eff = scene.compositor_effects.new("SuiteFogGlow"); eff.node_group, eff.enable_for_render = tree, True
     elif hasattr(scene, "node_tree"):
         scene.use_nodes = enabled
         if enabled and scene.node_tree is not None:
@@ -77,20 +73,16 @@ def _configure_cycles_gpu_and_agx(scene, samples: int) -> None:
     vt.exposure, scene.render.image_settings.file_format = 0.52, "PNG"
 
 def _reset_light_collection(scene):
-    col = bpy.data.collections.get("_SuiteLights")
-    if col is not None:
+    if (col := bpy.data.collections.get("_SuiteLights")) is not None:
         for obj in list(col.objects):
             data = obj.data; bpy.data.objects.remove(obj, do_unlink=True)
             if isinstance(data, bpy.types.Light): bpy.data.lights.remove(data, do_unlink=True)
             elif isinstance(data, bpy.types.Mesh): bpy.data.meshes.remove(data, do_unlink=True)
-    else:
-        col = bpy.data.collections.new("_SuiteLights"); scene.collection.children.link(col)
-    return col
+        return col
+    col = bpy.data.collections.new("_SuiteLights"); scene.collection.children.link(col); return col
 
 def _add_light(col, name: str, ltype: str, loc: tuple[float, float, float]):
-    ldata = bpy.data.lights.new(name, type=ltype)
-    lobj = bpy.data.objects.new(name, ldata); lobj.location = loc; col.objects.link(lobj)
-    return lobj, ldata
+    ldata = bpy.data.lights.new(name, type=ltype); lobj = bpy.data.objects.new(name, ldata); lobj.location = loc; col.objects.link(lobj); return lobj, ldata
 
 def _wire_ies_point_light(ldata, ies_filepath: str, strength: float, kelvin_k: float, soft_size: float) -> None:
     ldata.energy, ldata.shadow_soft_size, ldata.use_nodes = 1.0, soft_size, True
@@ -98,6 +90,13 @@ def _wire_ies_point_light(ldata, ies_filepath: str, strength: float, kelvin_k: f
     out, em, ies, bb = nt.nodes.new("ShaderNodeOutputLight"), nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeTexIES"), nt.nodes.new("ShaderNodeBlackbody")
     ies.mode, ies.filepath, ies.inputs["Strength"].default_value, bb.inputs["Temperature"].default_value = "EXTERNAL", ies_filepath, strength, kelvin_k
     for s, d in ((bb.outputs["Color"], em.inputs["Color"]), (ies.outputs["Factor"], em.inputs["Strength"]), (em.outputs["Emission"], out.inputs["Surface"])): nt.links.new(s, d)
+
+def _wire_blackbody_point_light(ldata, energy: float, kelvin_k: float, soft_size: float) -> None:
+    ldata.energy, ldata.shadow_soft_size, ldata.color, ldata.use_nodes = energy, soft_size, (1.0, 0.56, 0.24), True
+    nt = ldata.node_tree; nt.nodes.clear()
+    out, em, bb = nt.nodes.new("ShaderNodeOutputLight"), nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeBlackbody")
+    bb.inputs["Temperature"].default_value, em.inputs["Strength"].default_value = kelvin_k, 1.0
+    nt.links.new(bb.outputs["Color"], em.inputs["Color"]); nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
 
 def _spawn_window_portals(col, portals: list[dict[str, object]]) -> None:
     for idx, wp in enumerate(portals):
@@ -151,11 +150,9 @@ def _build_clay_material():
     return mat
 
 def _setup_world(scene, *, hdri_path: str | None, strength: float, warm_rgba: tuple[float, float, float, float]):
-    world = scene.world or bpy.data.worlds.new("SuiteWorld")
-    scene.world, world.use_nodes = world, True
+    world = scene.world or bpy.data.worlds.new("SuiteWorld"); scene.world, world.use_nodes = world, True
     nt = world.node_tree; nt.nodes.clear()
-    out, bg = nt.nodes.new("ShaderNodeOutputWorld"), nt.nodes.new("ShaderNodeBackground")
-    bg.inputs["Strength"].default_value = strength
+    out, bg = nt.nodes.new("ShaderNodeOutputWorld"), nt.nodes.new("ShaderNodeBackground"); bg.inputs["Strength"].default_value = strength
     if hdri_path and Path(hdri_path).is_file():
         tc, env = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeTexEnvironment")
         env.image = bpy.data.images.load(hdri_path, check_existing=True)
@@ -187,8 +184,7 @@ def _configure_workbench_cutaway(scene) -> list[tuple[object, tuple[float, ...],
 
 def _render_views_for_stage(scene, cam_obj, cam_data, views: list[dict[str, object]], stage_key: str, bg_node, bird_bg: float, room_bg: float, res_ovr: list[int] | None = None) -> None:
     for vcfg in views:
-        out_map = vcfg.get("outputs")
-        if not isinstance(out_map, dict) or stage_key not in out_map: continue
+        if not isinstance(out_map := vcfg.get("outputs"), dict) or stage_key not in out_map: continue
         is_bird = str(vcfg.get("view")) == "birdseye"
         hide_ceil = bool(vcfg.get("hide_room_ceilings", is_bird))
         for obj in bpy.data.objects:
@@ -200,8 +196,7 @@ def _render_views_for_stage(scene, cam_obj, cam_data, views: list[dict[str, obje
         cam_data.clip_start, cam_data.clip_end = float(vcfg.get("clip_start", 0.12)), float(vcfg.get("clip_end", 200.0))  # type: ignore[arg-type]
         eye, tgt = Vector([float(x) for x in vcfg["eye_m"]]), Vector([float(x) for x in vcfg["target_m"]])  # type: ignore[union-attr]
         cam_obj.location, cam_obj.rotation_euler, scene.camera = eye, (tgt - eye).to_track_quat("-Z", "Y").to_euler(), cam_obj
-        def_res = (2560, 1440) if is_bird else (1920, 1080)
-        scene.render.resolution_x, scene.render.resolution_y = (int(res_ovr[0]), int(res_ovr[1])) if (isinstance(res_ovr, list) and len(res_ovr) == 2) else def_res
+        scene.render.resolution_x, scene.render.resolution_y = (int(res_ovr[0]), int(res_ovr[1])) if (isinstance(res_ovr, list) and len(res_ovr) == 2) else ((2560, 1440) if is_bird else (1920, 1080))
         out_fp = Path(str(out_map[stage_key])); out_fp.parent.mkdir(parents=True, exist_ok=True)
         scene.render.filepath = str(out_fp); bpy.ops.render.render(write_still=True)
 
@@ -210,8 +205,7 @@ def run_suite_render(job_path: Path) -> None:
     job = json.loads(job_path.read_text(encoding="utf-8"))
     scene, samples, stage = bpy.context.scene, int(job.get("samples", 32)), str(job.get("stage", "pbr"))
     views, portals = list(job.get("views", [])), list(job.get("window_portals", []))
-    cam_data = bpy.data.cameras.new("SuiteCam"); cam_obj = bpy.data.objects.new("SuiteCam", cam_data)
-    scene.collection.objects.link(cam_obj)
+    cam_data = bpy.data.cameras.new("SuiteCam"); cam_obj = bpy.data.objects.new("SuiteCam", cam_data); scene.collection.objects.link(cam_obj)
     room_centers = views[0].get("room_light_centers_m", []) if views else []
 
     if stage == "cutaway":
@@ -222,8 +216,7 @@ def run_suite_render(job_path: Path) -> None:
 
     _configure_cycles_gpu_and_agx(scene, samples)
     if stage in {"clay", "both"}:
-        _configure_compositor_glare(scene, enabled=False)
-        col = _reset_light_collection(scene)
+        _configure_compositor_glare(scene, enabled=False); col = _reset_light_collection(scene)
         _configure_cycles_gpu_and_agx(scene, max(16, min(samples, 28)))
         bg = _setup_world(scene, hdri_path=None, strength=1.15, warm_rgba=(0.95, 0.94, 0.91, 1.0))
         sun_o, sun_d = _add_light(col, "ClaySun", "SUN", (0.0, 0.0, 9.0))

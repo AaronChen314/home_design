@@ -50,12 +50,11 @@ def _save_jpg(arr_rgb: np.ndarray, out_path: Path, quality: int = 85) -> None:
     h, w, _ = arr_rgb.shape
     rgba = np.ones((h, w, 4), dtype=np.float32)
     rgba[:, :, :3] = np.clip(arr_rgb, 0.0, 1.0)
-    scn = bpy.context.scene
-    scn.render.image_settings.file_format = "JPEG"
-    scn.render.image_settings.quality = int(quality)
-    img = bpy.data.images.new("_pbr_synth_out", width=w, height=h, alpha=False)
+    img = bpy.data.images.new("_pbr_synth_out", width=w, height=h, alpha=False, float_buffer=False)
+    img.colorspace_settings.name = "Non-Color"
     img.pixels.foreach_set(rgba.ravel())
-    img.save_render(filepath=str(out_path))
+    img.file_format = "JPEG"
+    img.save(filepath=str(out_path), quality=int(quality))
     bpy.data.images.remove(img)
 
 
@@ -509,20 +508,57 @@ def _synth_library(tex_dir: Path, quality: int, only_stems: set[str] | None = No
         _emit("linen_voile", col_v, nor_v, rgh_v)
         del col_v, nor_v, rgh_v, h_voile
 
-    # 12. 2K Roman Travertine (2048x2048)
+    # 12. 3K Clean Luminous Italian Navona Cream Vein-Cut Large-Format Rectified Stone Slab Tile (3072x3072)
     if _want("roman_travertine"):
         rng = np.random.default_rng(1212)
-        n = 2048
-        tr_src = tex_dir / "roman_travertine.jpg"
-        if tr_src.is_file():
-            col_tr = _load_rgb(tr_src, n, n)
-            gr_tr = _fbm(rng, n, n, 1.2, 6.0, 1.5, 20.0, 520.0)
-            lum_tr = 0.2126 * col_tr[:, :, 0] + 0.7152 * col_tr[:, :, 1] + 0.0722 * col_tr[:, :, 2]
-            pits = _smoothstep(float(lum_tr.mean()) - 0.02, float(lum_tr.mean()) - 0.12, lum_tr)
-            h_tr = np.clip(0.88 - 0.30 * pits + 0.05 * lum_tr + 0.014 * gr_tr, 0.0, 1.0)
-            nor_tr = _height_to_normal(h_tr, strength=3.6)
-            rgh_tr = np.clip(0.22 + 0.42 * pits + 0.03 * np.abs(gr_tr), 0.18, 0.70)
-            _emit("roman_travertine", col_tr, nor_tr, rgh_tr)
+        n = 3072
+        u = np.arange(n, dtype=np.float32)[None, :] / n
+        v = np.arange(n, dtype=np.float32)[:, None] / n
+        # 2x4 rectified large-format architectural slab grid (800x400mm at 1.60m world repeat) in clean running bond
+        cols_x, rows_y = 2, 4
+        gv = v * rows_y
+        ry = np.floor(gv).astype(np.int32) % rows_y
+        gu = (u + (ry % 2) * 0.25) * cols_x
+        cx_i = np.floor(gu).astype(np.int32) % cols_x
+        fu, fv = gu - np.floor(gu), gv - np.floor(gv)
+        # Hairline 1.6mm rectified joint (du covers 800mm, dv covers 400mm)
+        du_m = np.minimum(fu, 1.0 - fu) * 2.0
+        dv_m = np.minimum(fv, 1.0 - fv)
+        j_mask = _smoothstep(0.0022, 0.0055, du_m) * _smoothstep(0.0022, 0.0055, dv_m)
+        slab_shift_u = rng.uniform(0.0, 1.0, (rows_y, cols_x)).astype(np.float32)[ry, cx_i]
+        slab_shift_v = rng.uniform(0.0, 1.0, (rows_y, cols_x)).astype(np.float32)[ry, cx_i]
+        slab_val = rng.uniform(-0.011, 0.011, (rows_y, cols_x)).astype(np.float32)[ry, cx_i]
+
+        wy_t = _fbm(rng, n, n, 0.8, 1.6, 2.25, 1.0, 7.0) * (n * 0.016)
+        wx_t = _fbm(rng, n, n, 1.2, 0.8, 2.20, 1.0, 6.0) * (n * 0.010)
+        strata_base = (
+            0.54 * _fbm(rng, n, n, 0.55, 7.5, 2.05, 1.0, 26.0)
+            + 0.28 * _fbm(rng, n, n, 0.80, 18.0, 1.95, 4.0, 72.0)
+            + 0.18 * np.sin(((v + slab_shift_v) * 5.0 + 0.10 * np.sin((u + slab_shift_u) * 2.0 * np.pi)) * 2.0 * np.pi)
+        )
+        # De-correlate veins across individual cut stone slabs via per-slab UV offset
+        off_x = (slab_shift_u * n).astype(np.float32) + wx_t
+        off_y = (slab_shift_v * n).astype(np.float32) + wy_t
+        strata = _warp(strata_base, off_x, off_y)
+        silk = _smoothstep(-1.30, 1.30, strata)
+        fine_vein = _smoothstep(0.18, 0.02, np.abs(_warp(_fbm(rng, n, n, 0.7, 14.0, 2.0, 3.0, 48.0), off_x, off_y) - 0.35))
+        micro_cal = _fbm(rng, n, n, 1.2, 2.4, 1.45, 45.0, 680.0)
+
+        slab_rgb = _lerp_rgb((0.882, 0.848, 0.796), (0.948, 0.927, 0.892), silk)
+        slab_rgb = np.clip(
+            slab_rgb
+            + slab_val[:, :, None]
+            + fine_vein[:, :, None] * np.array([0.022, 0.020, 0.016], dtype=np.float32)
+            + micro_cal[:, :, None] * np.array([0.006, 0.0055, 0.005], dtype=np.float32),
+            0.0,
+            1.0,
+        )
+        grout_rgb = np.array([0.822, 0.788, 0.738], dtype=np.float32)[None, None, :] + micro_cal[:, :, None] * 0.008
+        col_tr = np.clip(slab_rgb * j_mask[:, :, None] + grout_rgb * (1.0 - j_mask[:, :, None]), 0.0, 1.0)
+        h_tr = j_mask * (0.62 + 0.16 * silk + 0.05 * fine_vein + 0.03 * micro_cal) + (1.0 - j_mask) * 0.12
+        nor_tr = _height_to_normal(np.clip(h_tr, 0.0, 1.0), strength=1.85)
+        rgh_tr = j_mask * np.clip(0.24 - 0.05 * silk + 0.016 * np.abs(micro_cal), 0.17, 0.29) + (1.0 - j_mask) * 0.62
+        _emit("roman_travertine", col_tr, nor_tr, rgh_tr)
 
     return {"generated_base": gen_base, "generated_normals": gen_nor, "generated_roughness": gen_rgh}
 

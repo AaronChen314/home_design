@@ -1,6 +1,6 @@
-"""Deterministic headless Blender high-poly soft-furnishing, art-book, greenery & luminaire builder.
+"""Deterministic headless Blender high-poly soft-furnishing, art-book, greenery, luminaire & fixture builder.
 
-Generates and registers 9 sculpted / cloth-simulated Old-Money soft & decor assets into `assets_library/`
+Generates and registers 11 sculpted / cloth-simulated Old-Money soft, decor & sanitary assets into `assets_library/`
 with both `<id>_norm.blend` (Zstd compressed) and `<id>_norm.glb`, plus 512px & 2x2 quad previews:
   1. om_bedding_set_plush      (bed,      1550x1950x320mm) — True 32+36-frame Cloth physics duvet & cognac throw
   2. om_pillow_creased         (decor,    460x320x240mm)   — True 34-frame Cloth pressure + gravity floor settling
@@ -11,10 +11,12 @@ with both `<id>_norm.blend` (Zstd compressed) and `<id>_norm.glb`, plus 512px & 
   7. om_decor_bottles          (decor,    160x95x145mm)
   8. om_books_set_a            (decor,    280x190x225mm)   — Multi-material upright/leaning monographs + travertine/brass bookend
   9. om_books_set_b            (decor,    235x190x85mm)    — Multi-material coffee-table monograph stack + brass/travertine objet
+ 10. om_faucet_kitchen         (sanitary, 100x230x410mm)   — Brushed-brass pull-down spring gooseneck kitchen faucet (+Y forward)
+ 11. om_shower_set             (sanitary, 280x400x1150mm)  — Brushed-brass thermostatic rain-shower set (-Y wall, +Y horizontal Ø250 disc)
 
 Usage:
   .venv/bin/python scripts/build_soft_assets.py
-  .venv/bin/python scripts/build_soft_assets.py --only om_books_set_a,om_books_set_b
+  .venv/bin/python scripts/build_soft_assets.py --only om_faucet_kitchen,om_shower_set
 """
 
 from __future__ import annotations
@@ -110,6 +112,24 @@ ASSET_SPECS: list[dict[str, object]] = [
         "max_faces": 30000,
         "tags": ["verified", "old_money", "decor", "books", "coffee_table_books", "travertine", "brass"],
         "notes": "Stacked trio of large-format multi-material coffee-table art monographs (olive cloth, cognac leather, champagne linen with gilded brass foil inlays) crowned by brass sculptural ring & travertine weight",
+    },
+    {
+        "asset_id": "om_faucet_kitchen",
+        "category": "sanitary",
+        "size_mm": (100.0, 230.0, 410.0),
+        "preserve_xy_aspect": True,
+        "max_faces": 34000,
+        "tags": ["verified", "old_money", "sanitary", "faucet", "kitchen", "brass", "gooseneck"],
+        "notes": "Brushed-brass architectural pull-down spring gooseneck kitchen mixer faucet (+Y forward spout reach, stepped Ø54mm deck escutcheon, +X single-lever mixer handle & magnetic docking arm)",
+    },
+    {
+        "asset_id": "om_shower_set",
+        "category": "sanitary",
+        "size_mm": (280.0, 400.0, 1150.0),
+        "preserve_xy_aspect": True,
+        "max_faces": 42000,
+        "tags": ["verified", "old_money", "sanitary", "shower", "rain_shower", "thermostatic", "brass"],
+        "notes": "Unified brushed-brass architectural thermostatic rain-shower column: flush -Y wall rosettes, knurled horizontal mixer bar, Ø20mm riser, horizontal Ø250mm 72-nozzle rain disc (+Y) & hand-shower wand with catenary hose",
     },
 ]
 
@@ -2024,6 +2044,346 @@ def _run_blender_worker(raw_out_dir: Path, only_ids: set[str] | None = None) -> 
             obj.data.materials.append(extra_m)
         _finalize_and_save(raw_out_dir / "om_books_set_b.blend", rep_m=0.22, angle_deg=44.0)
 
+    # ------------------------------------------------------------------------
+    # 10. om_faucet_kitchen (100x230x410mm)
+    #     Brushed-Brass Architectural Pull-Down Spring Gooseneck Kitchen Faucet (+Y forward spout!)
+    # ------------------------------------------------------------------------
+    def build_om_faucet_kitchen() -> None:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        m_brass = _make_mat("Faucet_Brushed_Brass", "#C59E5E", rough=0.20, metallic=0.92)
+        m_hose = _make_mat("Faucet_Dark_Charcoal_Hose", "#221E1C", rough=0.44, metallic=0.18)
+
+        bm = bmesh.new()
+        y_col, y_sp = -0.088, 0.092
+
+        # 1. Stepped Ø54mm deck escutcheon + vertical column + swivel collar at (0, -0.088, 0..0.176m)
+        b_col = bmesh.new()
+        _lathe_profile_bm(
+            b_col,
+            [
+                (0.001, 0.000), (0.027, 0.000), (0.027, 0.007), (0.0245, 0.011),
+                (0.022, 0.012), (0.022, 0.124), (0.0205, 0.127), (0.0215, 0.130),
+                (0.017, 0.146), (0.0155, 0.168), (0.0142, 0.176), (0.001, 0.176),
+            ],
+            segs=48,
+        )
+        _append_bm_part(bm, b_col, 0, Matrix.Translation((0.0, y_col, 0.0)))
+
+        # 2. +X Side single-lever mixer cartridge boss (x = 0.018..0.048) + vertical tactile pin lever
+        b_mx = bmesh.new()
+        _lathe_profile_bm(
+            b_mx,
+            [
+                (0.001, 0.000), (0.0145, 0.000), (0.0145, 0.022),
+                (0.0155, 0.024), (0.0155, 0.032), (0.0135, 0.035), (0.001, 0.036),
+            ],
+            segs=36,
+        )
+        _append_bm_part(
+            bm,
+            b_mx,
+            0,
+            Matrix.Translation((0.016, y_col, 0.068)) @ Euler((0.0, math.pi * 0.5, 0.0), "XYZ").to_matrix().to_4x4(),
+        )
+        b_lv = bmesh.new()
+        lv_pts = [Vector((0.043, y_col + 0.008 * (k / 10.0), 0.072 + 0.070 * (k / 10.0))) for k in range(11)]
+        _sweep_tube_bm(b_lv, lv_pts, [0.0052 - 0.0008 * (k / 10.0) for k in range(11)], sides=16, cap_ends=True)
+        _append_bm_part(bm, b_lv, 0)
+
+        # 3. Horizontal magnetic docking support arm from (0, -0.088, 0.156) forward (+Y) to cradle at (0, +0.092, 0.156)
+        b_arm = bmesh.new()
+        bmesh.ops.create_cube(b_arm, size=1.0)
+        for v in b_arm.verts:
+            v.co.x *= 0.011
+            v.co.y = v.co.y * 0.168 + 0.002
+            v.co.z = v.co.z * 0.0075 + 0.156
+        bmesh.ops.bevel(b_arm, geom=b_arm.edges[:], offset=0.0014, segments=2, profile=0.5, affect="EDGES")
+        _append_bm_part(bm, b_arm, 0)
+
+        b_crd = bmesh.new()
+        _lathe_profile_bm(
+            b_crd,
+            [(0.0145, 0.150), (0.0185, 0.151), (0.0185, 0.161), (0.0145, 0.162)],
+            segs=36,
+        )
+        _append_bm_part(bm, b_crd, 0, Matrix.Translation((0.0, y_sp, 0.0)))
+
+        # 4. High-arch gooseneck centerline (+Y forward!) for inner dark flexible hose + 34-turn brass spring coil
+        z_arch, r_arch = 0.306, 0.090
+        y_mid = 0.5 * (y_col + y_sp)  # +0.002m
+        hose_pts: list[Vector] = []
+        for k in range(12):
+            hose_pts.append(Vector((0.0, y_col, 0.170 + (z_arch - 0.170) * (k / 12.0))))
+        for k in range(41):
+            th = math.pi * (k / 40.0)
+            hose_pts.append(Vector((0.0, y_mid - r_arch * math.cos(th), z_arch + r_arch * math.sin(th))))
+        for k in range(1, 13):
+            hose_pts.append(Vector((0.0, y_sp, z_arch - (z_arch - 0.176) * (k / 12.0))))
+        b_hose = bmesh.new()
+        _sweep_tube_bm(b_hose, hose_pts, 0.0070, sides=16, cap_ends=True)
+        _append_bm_part(bm, b_hose, 1)
+
+        # Twist-free 34-turn helical brushed-brass spring around gooseneck (z=0.180 rear -> apex 0.410 -> z=0.232 front)
+        sp_curve: list[Vector] = []
+        for k in range(180):
+            f = k / 179.0
+            if f < 0.24:
+                t = f / 0.24
+                sp_curve.append(Vector((0.0, y_col, 0.180 + (z_arch - 0.180) * t)))
+            elif f <= 0.84:
+                th = math.pi * ((f - 0.24) / 0.60)
+                sp_curve.append(Vector((0.0, y_mid - r_arch * math.cos(th), z_arch + r_arch * math.sin(th))))
+            else:
+                t = (f - 0.84) / 0.16
+                sp_curve.append(Vector((0.0, y_sp, z_arch - (z_arch - 0.232) * t)))
+
+        helix_pts: list[Vector] = []
+        n_sp = len(sp_curve)
+        n_turns, r_coil = 34.0, 0.0118
+        n_sub = 540
+        for m_i in range(n_sub + 1):
+            u = m_i / float(n_sub)
+            idx_f = u * (n_sp - 1)
+            i0 = min(n_sp - 2, int(idx_f))
+            frac = idx_f - i0
+            c_pt = sp_curve[i0].lerp(sp_curve[i0 + 1], frac)
+            tan = (sp_curve[min(n_sp - 1, i0 + 1)] - sp_curve[max(0, i0 - 1)]).normalized()
+            b_vec = Vector((1.0, 0.0, 0.0))
+            n_vec = tan.cross(b_vec).normalized()
+            phi = 2.0 * math.pi * n_turns * u
+            helix_pts.append(c_pt + (b_vec * math.cos(phi) + n_vec * math.sin(phi)) * r_coil)
+
+        b_spr = bmesh.new()
+        _sweep_tube_bm(b_spr, helix_pts, 0.0020, sides=8, cap_ends=True)
+        _append_bm_part(bm, b_spr, 0)
+
+        # Spring retainer ferrules at rear (z=0.176) and front (z=0.228)
+        for y_f, z0_f, z1_f in ((y_col, 0.168, 0.181), (y_sp, 0.224, 0.234)):
+            bf = bmesh.new()
+            _lathe_profile_bm(
+                bf,
+                [(0.007, z0_f), (0.0142, z0_f), (0.0142, z1_f), (0.007, z1_f)],
+                segs=36,
+            )
+            _append_bm_part(bm, bf, 0, Matrix.Translation((0.0, y_f, 0.0)))
+
+        # 5. Pull-down flared brass spray head at (0, +0.092, 0.074..0.225m) aiming straight down (-Z) into basin
+        b_sp = bmesh.new()
+        _lathe_profile_bm(
+            b_sp,
+            [
+                (0.0195, 0.075), (0.0230, 0.077), (0.0218, 0.096),
+                (0.0162, 0.132), (0.0146, 0.164), (0.0118, 0.225), (0.007, 0.225),
+            ],
+            segs=48,
+        )
+        _append_bm_part(bm, b_sp, 0, Matrix.Translation((0.0, y_sp, 0.0)))
+
+        b_aer = bmesh.new()
+        _lathe_profile_bm(
+            b_aer,
+            [(0.001, 0.0735), (0.0192, 0.0735), (0.0196, 0.076), (0.001, 0.076)],
+            segs=36,
+        )
+        _append_bm_part(bm, b_aer, 1, Matrix.Translation((0.0, y_sp, 0.0)))
+
+        obj = _new_obj("KitchenFaucetPullDown", bm, m_brass)
+        obj.data.materials.append(m_hose)
+        _finalize_and_save(raw_out_dir / "om_faucet_kitchen.blend", rep_m=0.18, angle_deg=44.0)
+
+    # ------------------------------------------------------------------------
+    # 11. om_shower_set (280x400x1150mm)
+    #     Unified Brushed-Brass Architectural Thermostatic Rain-Shower Column:
+    #     -Y = Flush wall escutcheons (y = -0.200m), +Y = Horizontal Ø250mm rain-shower disc (y_max = +0.200m)
+    # ------------------------------------------------------------------------
+    def build_om_shower_set() -> None:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        m_brass = _make_mat("Shower_Brushed_Brass", "#C59E5E", rough=0.20, metallic=0.92)
+        m_dark = _make_mat("Shower_Dark_Charcoal_Nozzle", "#221E1C", rough=0.42, metallic=0.22)
+
+        bm = bmesh.new()
+        y_wall, y_riser, y_head = -0.200, -0.154, 0.075
+        z_mix = 0.115
+        rot_to_y = Euler((-math.pi * 0.5, 0.0, 0.0), "XYZ").to_matrix().to_4x4()
+        rot_to_x = Euler((0.0, math.pi * 0.5, 0.0), "XYZ").to_matrix().to_4x4()
+
+        # 1. Twin flush wall escutcheon rosettes at (x = +-0.075, y = -0.200..-0.165, z = 0.115)
+        for sgn_x in (-1.0, 1.0):
+            br = bmesh.new()
+            _lathe_profile_bm(
+                br,
+                [
+                    (0.001, 0.000), (0.031, 0.000), (0.031, 0.007), (0.028, 0.010),
+                    (0.014, 0.011), (0.014, 0.038), (0.001, 0.038),
+                ],
+                segs=42,
+            )
+            _append_bm_part(bm, br, 0, Matrix.Translation((sgn_x * 0.075, y_wall, z_mix)) @ rot_to_y)
+
+        # 2. Horizontal chamfered thermostatic mixer bar (x = -0.140..+0.140, y = -0.154, z = 0.115)
+        b_bar = bmesh.new()
+        _lathe_profile_bm(
+            b_bar,
+            [
+                (0.001, -0.140), (0.0195, -0.140), (0.0212, -0.138), (0.0212, -0.112),
+                (0.0185, -0.111), (0.0185, -0.107), (0.0212, -0.106), (0.0212, 0.106),
+                (0.0185, 0.107), (0.0185, 0.111), (0.0212, 0.112), (0.0212, 0.138),
+                (0.0195, 0.140), (0.001, 0.140),
+            ],
+            segs=48,
+            flute_cnt=32,
+            flute_amp=0.0005,
+            flute_z_range=(-0.137, -0.113),
+        )
+        _append_bm_part(bm, b_bar, 0, Matrix.Translation((0.0, y_riser, z_mix)) @ rot_to_x)
+
+        # Dark charcoal temperature/flow index rings + tactile 38C override button
+        for x_ring in (-0.109, 0.109):
+            bi = bmesh.new()
+            _lathe_profile_bm(bi, [(0.0180, -0.002), (0.0194, -0.002), (0.0194, 0.002), (0.0180, 0.002)], segs=36)
+            _append_bm_part(bm, bi, 1, Matrix.Translation((x_ring, y_riser, z_mix)) @ rot_to_x)
+
+        # Top riser union collar & bottom hand-shower hose outlet nipple on mixer bar
+        b_top_u = bmesh.new()
+        _lathe_profile_bm(b_top_u, [(0.001, 0.130), (0.0155, 0.130), (0.0155, 0.150), (0.0115, 0.154)], segs=32)
+        _append_bm_part(bm, b_top_u, 0, Matrix.Translation((0.0, y_riser, 0.0)))
+
+        b_nip = bmesh.new()
+        _lathe_profile_bm(b_nip, [(0.008, 0.078), (0.0115, 0.080), (0.0115, 0.098), (0.001, 0.098)], segs=28)
+        _append_bm_part(bm, b_nip, 0, Matrix.Translation((0.052, y_riser, 0.0)))
+
+        # 3. Upper wall mounting rosette & standoff bracket at z = 0.865 (y = -0.200 .. -0.154)
+        b_ub = bmesh.new()
+        _lathe_profile_bm(
+            b_ub,
+            [
+                (0.001, 0.000), (0.022, 0.000), (0.022, 0.006), (0.019, 0.008),
+                (0.0095, 0.009), (0.0095, 0.046), (0.001, 0.046),
+            ],
+            segs=36,
+        )
+        _append_bm_part(bm, b_ub, 0, Matrix.Translation((0.0, y_wall, 0.865)) @ rot_to_y)
+        b_uc = bmesh.new()
+        _lathe_profile_bm(b_uc, [(0.010, 0.850), (0.015, 0.852), (0.015, 0.878), (0.010, 0.880)], segs=32)
+        _append_bm_part(bm, b_uc, 0, Matrix.Translation((0.0, y_riser, 0.0)))
+
+        # 4. Continuous Ø20mm vertical riser column + 180-deg top gooseneck arm curving forward (+Y) to (0, +0.075, 0.988)
+        z_bend = 1.025
+        r_bend = 0.5 * (y_head - y_riser)  # 0.1145m -> apex z = 1.025 + 0.1145 + 0.0105 = 1.150m!
+        y_bc = 0.5 * (y_riser + y_head)    # -0.0395m
+        riser_pts: list[Vector] = []
+        for k in range(22):
+            riser_pts.append(Vector((0.0, y_riser, 0.144 + (z_bend - 0.144) * (k / 22.0))))
+        for k in range(41):
+            th = math.pi * (k / 40.0)
+            riser_pts.append(Vector((0.0, y_bc - r_bend * math.cos(th), z_bend + r_bend * math.sin(th))))
+        for k in range(1, 7):
+            riser_pts.append(Vector((0.0, y_head, z_bend - (z_bend - 0.986) * (k / 6.0))))
+        b_ris = bmesh.new()
+        _sweep_tube_bm(b_ris, riser_pts, 0.0105, sides=24, cap_ends=True)
+        _append_bm_part(bm, b_ris, 0)
+
+        # 5. HORIZONTAL Ø250mm (r = 0.125m) ultra-slim beveled overhead rain-shower disc at (0, +0.075, 0.974m)!
+        b_head = bmesh.new()
+        _lathe_profile_bm(
+            b_head,
+            [
+                (0.001, 0.996), (0.016, 0.996), (0.016, 0.984), (0.022, 0.981),
+                (0.122, 0.980), (0.125, 0.978), (0.125, 0.971), (0.122, 0.9695),
+                (0.001, 0.9695),
+            ],
+            segs=64,
+        )
+        _append_bm_part(bm, b_head, 0, Matrix.Translation((0.0, y_head, 0.0)))
+
+        # Dark charcoal underside spray plate + 72 downward micro silicone rain nozzles
+        b_plate = bmesh.new()
+        _lathe_profile_bm(
+            b_plate,
+            [(0.001, 0.9682), (0.116, 0.9682), (0.117, 0.970), (0.001, 0.970)],
+            segs=56,
+        )
+        _append_bm_part(bm, b_plate, 1, Matrix.Translation((0.0, y_head, 0.0)))
+
+        for r_ring, n_noz in ((0.026, 8), (0.054, 16), (0.082, 22), (0.106, 26)):
+            for kn in range(n_noz):
+                ang_n = 2.0 * math.pi * kn / n_noz
+                nx_p = r_ring * math.cos(ang_n)
+                ny_p = y_head + r_ring * math.sin(ang_n)
+                bn = bmesh.new()
+                bmesh.ops.create_cone(bn, cap_ends=True, cap_tris=False, segments=8, radius1=0.0016, radius2=0.0022, depth=0.0045)
+                _append_bm_part(bm, bn, 1, Matrix.Translation((nx_p, ny_p, 0.9665)))
+
+        # 6. Adjustable riser slider clamp (z=0.545) + cylindrical brass hand-shower wand + smooth catenary hose
+        b_sl = bmesh.new()
+        _lathe_profile_bm(b_sl, [(0.010, 0.526), (0.0165, 0.528), (0.0165, 0.562), (0.010, 0.564)], segs=32)
+        _append_bm_part(bm, b_sl, 0, Matrix.Translation((0.0, y_riser, 0.0)))
+
+        b_br = bmesh.new()
+        _sweep_tube_bm(
+            b_br,
+            [Vector((0.012, y_riser, 0.545)), Vector((0.042, y_riser + 0.004, 0.545)), Vector((0.072, y_riser + 0.008, 0.545))],
+            0.0085,
+            sides=16,
+            cap_ends=True,
+        )
+        _append_bm_part(bm, b_br, 0)
+
+        # Cylindrical hand-shower wand at x = +0.072m tilted 14 deg forward (+Y)
+        wand_xf = (
+            Matrix.Translation((0.072, y_riser + 0.010, 0.545))
+            @ Euler((-math.radians(14.0), 0.0, 0.0), "XYZ").to_matrix().to_4x4()
+        )
+        b_wnd = bmesh.new()
+        _lathe_profile_bm(
+            b_wnd,
+            [
+                (0.001, -0.072), (0.0105, -0.072), (0.0115, -0.050),
+                (0.0132, -0.048), (0.0132, 0.088), (0.0155, 0.098),
+                (0.0155, 0.148), (0.0140, 0.150), (0.001, 0.150),
+            ],
+            segs=36,
+        )
+        _append_bm_part(bm, b_wnd, 0, wand_xf)
+
+        # Dark spray face on front (+Y) of upper hand-shower wand
+        b_wf = bmesh.new()
+        bmesh.ops.create_cone(b_wf, cap_ends=True, cap_tris=False, segments=24, radius1=0.018, radius2=0.018, depth=0.004)
+        for v in b_wf.verts:
+            v.co.z *= 1.35
+        _append_bm_part(bm, b_wf, 1, wand_xf @ Matrix.Translation((0.0, 0.0145, 0.122)) @ rot_to_y)
+
+        # Continuous catenary flexible hose from mixer bottom (0.052, -0.154, 0.080) -> U-loop z=0.007 -> wand base!
+        wand_bot = wand_xf @ Vector((0.0, 0.0, -0.070))
+        wand_dir = (wand_xf.to_3x3() @ Vector((0.0, 0.0, -1.0))).normalized()
+        p0 = Vector((0.052, y_riser, 0.082))
+        p1 = Vector((0.054, y_riser + 0.006, 0.007))
+        p2 = Vector((0.068, y_riser + 0.026, 0.007))
+        p3 = wand_bot + wand_dir * 0.11
+        p4 = wand_bot
+
+        def _cubic_bez(a: Vector, b: Vector, c: Vector, d: Vector, t: float) -> Vector:
+            u = 1.0 - t
+            return a * (u ** 3) + b * (3.0 * (u ** 2) * t) + c * (3.0 * u * (t ** 2)) + d * (t ** 3)
+
+        cat_pts: list[Vector] = []
+        for k in range(25):
+            t = k / 24.0
+            cat_pts.append(_cubic_bez(p0, Vector((0.052, y_riser + 0.002, 0.024)), p1, p1.lerp(p2, 0.5), t))
+        for k in range(1, 29):
+            t = k / 28.0
+            cat_pts.append(_cubic_bez(p1.lerp(p2, 0.5), p2, p3, p4, t))
+        # Clamp minimum centerline z to 0.0070 so bottom of r=0.0070 hose sits right on z=0.000m
+        for pt in cat_pts:
+            pt.z = max(0.0070, pt.z)
+        b_cat = bmesh.new()
+        _sweep_tube_bm(b_cat, cat_pts, 0.0068, sides=16, cap_ends=True)
+        _append_bm_part(bm, b_cat, 0)
+
+        obj = _new_obj("ThermostaticRainShowerSet", bm, m_brass)
+        obj.data.materials.append(m_dark)
+        _finalize_and_save(raw_out_dir / "om_shower_set.blend", rep_m=0.25, angle_deg=44.0)
+
     if _want("om_pillow_creased"):
         build_om_pillow_creased()
     if _want("om_bay_cushion_piped"):
@@ -2042,6 +2402,10 @@ def _run_blender_worker(raw_out_dir: Path, only_ids: set[str] | None = None) -> 
         build_om_books_set_a()
     if _want("om_books_set_b"):
         build_om_books_set_b()
+    if _want("om_faucet_kitchen"):
+        build_om_faucet_kitchen()
+    if _want("om_shower_set"):
+        build_om_shower_set()
 
 
 # ============================================================================
