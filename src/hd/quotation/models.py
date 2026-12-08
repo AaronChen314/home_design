@@ -129,11 +129,12 @@ class PricedCabinetScheduleRow(BaseModel):
 
 
 class ProjectQuotation(BaseModel):
-    """Complete Shanghai hardscape + main-material + custom millwork project quotation."""
+    """Complete residential hardscape + main-material + custom millwork project quotation."""
 
     city: str = "上海"
     currency: str = "CNY"
     variant_id: str
+    profile_name: str = "default"
     active_tier: QuoteTier = "premium"
     palette_name: str
     net_floor_area_m2: float
@@ -149,6 +150,7 @@ class ProjectQuotation(BaseModel):
     tax_amount: float
     grand_total: float
     unit_cost_per_m2: float
+    scope_notes: dict[str, list[str]] = Field(default_factory=dict)
     tier_direct_totals: dict[QuoteTier, dict[str, float]] = Field(default_factory=dict)
     room_totals: list[dict[str, object]] = Field(default_factory=list)
     cabinets: list[PricedCabinetScheduleRow] = Field(default_factory=list)

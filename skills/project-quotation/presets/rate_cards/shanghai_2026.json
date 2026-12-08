@@ -1,0 +1,1891 @@
+{
+  "meta": {
+    "rate_card_id": "shanghai_2026_universal",
+    "region": "上海",
+    "currency": "CNY",
+    "price_basis": "net_landed_channel",
+    "tier_labels": {
+      "standard": "品质刚改档",
+      "premium": "改善轻奢档",
+      "luxury": "高定奢宅档"
+    }
+  },
+  "rates": {
+    "hs_wall_demo": {
+      "pillar": "hardscape",
+      "category": "拆砌工程",
+      "title": "墙体拆除及建渣袋装清运",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 65.0,
+          "aux": 15.0,
+          "main": 0.0
+        },
+        "premium": {
+          "labor": 75.0,
+          "aux": 18.0,
+          "main": 0.0
+        },
+        "luxury": {
+          "labor": 85.0,
+          "aux": 20.0,
+          "main": 0.0
+        }
+      },
+      "spec_notes": {
+        "standard": "人工机械破拆+编织袋装运至物业指定堆放点",
+        "premium": "静力切割弹线拆除+防尘遮蔽+袋装外运",
+        "luxury": "无尘水钻静力切割+承重交界防裂处理+专车清运"
+      }
+    },
+    "hs_wall_new": {
+      "pillar": "hardscape",
+      "category": "拆砌工程",
+      "title": "新建轻质砖隔墙含拉结筋双面挂网抹灰",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 120.0,
+          "aux": 88.0,
+          "main": 0.0
+        },
+        "premium": {
+          "labor": 135.0,
+          "aux": 105.0,
+          "main": 0.0
+        },
+        "luxury": {
+          "labor": 155.0,
+          "aux": 125.0,
+          "main": 0.0
+        }
+      },
+      "spec_notes": {
+        "standard": "蒸压加气轻质砖+植筋胶拉结筋+镀锌钢丝网抹灰",
+        "premium": "高强加气砖+双排植筋+混凝土止水反坎+双面全挂网",
+        "luxury": "隔音加气砌块+顶部斜砌发泡填充+双层耐碱玻纤网精找平"
+      }
+    },
+    "hs_mep_plumb_elec": {
+      "pillar": "hardscape",
+      "category": "水电暖通基装",
+      "title": "全屋水电隐蔽工程改造[熊猫电线+伟星抗菌管]",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 165.0,
+          "aux": 125.0,
+          "main": 0.0
+        },
+        "premium": {
+          "labor": 205.0,
+          "aux": 155.0,
+          "main": 0.0
+        },
+        "luxury": {
+          "labor": 260.0,
+          "aux": 200.0,
+          "main": 0.0
+        }
+      },
+      "spec_notes": {
+        "standard": "上海熊猫BV阻燃线+伟星PPR冷热水管+中财阻燃线管",
+        "premium": "熊猫低烟无卤线+伟星双层抗菌PPR大循环+施耐德配电箱",
+        "luxury": "熊猫低烟无卤线+伟星不锈钢覆塑管全屋活水回水+静音排水管"
+      }
+    },
+    "hs_floor_leveling": {
+      "pillar": "hardscape",
+      "category": "泥瓦防水工程",
+      "title": "干区地面水泥砂浆/自流平精找平",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 26.0,
+          "aux": 28.0,
+          "main": 0.0
+        },
+        "premium": {
+          "labor": 32.0,
+          "aux": 36.0,
+          "main": 0.0
+        },
+        "luxury": {
+          "labor": 40.0,
+          "aux": 48.0,
+          "main": 0.0
+        }
+      },
+      "spec_notes": {
+        "standard": "海螺32.5R水泥黄砂干硬性砂浆2m靠尺误差≤3mm",
+        "premium": "界面剂拉毛+石膏基底层+德高自流平精找平误差≤2mm",
+        "luxury": "亚地斯/马贝进口界面剂+高强纤维自流平激光冲筋误差≤1.5mm"
+      }
+    },
+    "hs_waterproof": {
+      "pillar": "hardscape",
+      "category": "泥瓦防水工程",
+      "title": "厨卫双组份柔性防水及48h闭水试验",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 30.0,
+          "aux": 38.0,
+          "main": 0.0
+        },
+        "premium": {
+          "labor": 35.0,
+          "aux": 50.0,
+          "main": 0.0
+        },
+        "luxury": {
+          "labor": 42.0,
+          "aux": 68.0,
+          "main": 0.0
+        }
+      },
+      "spec_notes": {
+        "standard": "东方雨虹墙刚地柔双组份涂刷+管根堵漏王+48h闭水",
+        "premium": "德高K11柔韧型防水三遍十字交叉涂刷+止水门槛石坝",
+        "luxury": "马贝/西卡进口柔性防水体系+阴角涤纶布加强+72h闭水验收"
+      }
+    },
+    "hs_wall_ceil_putty": {
+      "pillar": "hardscape",
+      "category": "墙顶基层工程",
+      "title": "墙顶面冲筋找平批嵌耐水腻子挂网打磨",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 32.0,
+          "aux": 20.0,
+          "main": 0.0
+        },
+        "premium": {
+          "labor": 38.0,
+          "aux": 24.0,
+          "main": 0.0
+        },
+        "luxury": {
+          "labor": 48.0,
+          "aux": 32.0,
+          "main": 0.0
+        }
+      },
+      "spec_notes": {
+        "standard": "美巢墙锢+阴阳角条顺直+美巢易呱平耐水腻子两遍打磨",
+        "premium": "圣戈班石膏冲筋找平+全屋玻纤网防裂+美巢耐水腻子强光打磨",
+        "luxury": "激光垂准全冲筋误差≤1.5mm+圣戈班底层+美巢800JJ三遍无尘精磨"
+      }
+    },
+    "hs_ceil_paint": {
+      "pillar": "hardscape",
+      "category": "墙顶饰面工程",
+      "title": "顶面环保净味防霉乳胶漆一底两面",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 18.0,
+          "aux": 6.0,
+          "main": 18.0
+        },
+        "premium": {
+          "labor": 22.0,
+          "aux": 8.0,
+          "main": 28.0
+        },
+        "luxury": {
+          "labor": 28.0,
+          "aux": 10.0,
+          "main": 45.0
+        }
+      },
+      "spec_notes": {
+        "standard": "立邦净味五合一防霉顶面漆一底两面滚涂",
+        "premium": "多乐士森呼吸淳零/佐敦Lady防霉哑光顶漆一底两面",
+        "luxury": "本杰明摩尔/芬琳皇冠约克超哑光零VOC防霉顶漆无气喷涂"
+      }
+    },
+    "hs_wall_finish": {
+      "pillar": "hardscape",
+      "category": "墙顶饰面工程",
+      "title": "干区墙面饰面[乳胶漆/莱姆石艺术漆/进口微水泥]",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 20.0,
+          "aux": 6.0,
+          "main": 22.0
+        },
+        "premium": {
+          "labor": 55.0,
+          "aux": 22.0,
+          "main": 128.0
+        },
+        "luxury": {
+          "labor": 95.0,
+          "aux": 35.0,
+          "main": 250.0
+        }
+      },
+      "spec_notes": {
+        "standard": "多乐士金装净味乳胶漆精确调色一底两面",
+        "premium": "瓦科/卡百利老钱风暖米灰莱姆石肌理艺术漆多道批刮罩面",
+        "luxury": "西慕/Topciment西班牙原装进口双组份微水泥四道批刮防污罩面"
+      }
+    },
+    "hs_ceil_gypsum_coffer": {
+      "pillar": "hardscape",
+      "category": "吊顶木作工程",
+      "title": "双眼皮叠级圣戈班轻钢龙骨双层石膏板造型吊顶",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 95.0,
+          "aux": 68.0,
+          "main": 0.0
+        },
+        "premium": {
+          "labor": 115.0,
+          "aux": 85.0,
+          "main": 0.0
+        },
+        "luxury": {
+          "labor": 145.0,
+          "aux": 110.0,
+          "main": 0.0
+        }
+      },
+      "spec_notes": {
+        "standard": "国标轻钢龙骨+单层圣戈班石膏板+转角L型整板防裂",
+        "premium": "圣戈班杰科全套重型龙骨+欧松板打底+双层石膏板错缝V型槽",
+        "luxury": "圣戈班加厚减振龙骨+阻燃欧松板满铺+双层高密石膏板圆弧藻井工艺"
+      }
+    },
+    "hs_ceil_wet_flat": {
+      "pillar": "hardscape",
+      "category": "吊顶木作工程",
+      "title": "厨卫防潮石膏板/蜂窝铝板平顶吊顶",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 78.0,
+          "aux": 62.0,
+          "main": 0.0
+        },
+        "premium": {
+          "labor": 92.0,
+          "aux": 76.0,
+          "main": 0.0
+        },
+        "luxury": {
+          "labor": 115.0,
+          "aux": 105.0,
+          "main": 0.0
+        }
+      },
+      "spec_notes": {
+        "standard": "轻钢龙骨+耐水防潮石膏板/300×600哑光铝扣板",
+        "premium": "圣戈班耐水防潮石膏板防水腻子抗裂体系+检修口隐形收边",
+        "luxury": "友邦/奥普大板氟碳喷涂蜂窝铝板无框极窄收口平顶"
+      }
+    },
+    "hs_ceil_cove_trough": {
+      "pillar": "hardscape",
+      "category": "吊顶木作工程",
+      "title": "暗藏回光灯槽及遮光挡檐木作基层",
+      "unit": "m",
+      "tiers": {
+        "standard": {
+          "labor": 50.0,
+          "aux": 35.0,
+          "main": 0.0
+        },
+        "premium": {
+          "labor": 65.0,
+          "aux": 45.0,
+          "main": 0.0
+        },
+        "luxury": {
+          "labor": 85.0,
+          "aux": 60.0,
+          "main": 0.0
+        }
+      },
+      "spec_notes": {
+        "standard": "阻燃多层板+石膏板反光槽含防漏光挡沿",
+        "premium": "欧松板定型弧形漫反射回光槽+内壁批腻刷白柔光处理",
+        "luxury": "CNC定制圆弧漫反射回光灯槽+铝合金极窄收口条无眩光工艺"
+      }
+    },
+    "hs_curtain_box": {
+      "pillar": "hardscape",
+      "category": "吊顶木作工程",
+      "title": "隐形双轨加宽窗帘盒制作",
+      "unit": "m",
+      "tiers": {
+        "standard": {
+          "labor": 45.0,
+          "aux": 32.0,
+          "main": 0.0
+        },
+        "premium": {
+          "labor": 55.0,
+          "aux": 40.0,
+          "main": 0.0
+        },
+        "luxury": {
+          "labor": 70.0,
+          "aux": 52.0,
+          "main": 0.0
+        }
+      },
+      "spec_notes": {
+        "standard": "200mm宽18mm阻燃板打底+石膏板封面窗帘盒",
+        "premium": "220~250mm加宽欧松板承重底板+圣戈班石膏板齐顶隐形收口",
+        "luxury": "260mm预埋电动静音轨加厚欧松板基层+极窄金属收边条"
+      }
+    },
+    "hs_tile_lay_floor": {
+      "pillar": "hardscape",
+      "category": "泥瓦铺贴人工辅料",
+      "title": "湿区大板地砖薄贴人工辅料及环氧彩砂美缝",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 72.0,
+          "aux": 36.0,
+          "main": 0.0
+        },
+        "premium": {
+          "labor": 110.0,
+          "aux": 55.0,
+          "main": 0.0
+        },
+        "luxury": {
+          "labor": 145.0,
+          "aux": 75.0,
+          "main": 0.0
+        }
+      },
+      "spec_notes": {
+        "standard": "德高C1瓷砖胶铺贴+找平器调平+卓高真瓷胶美缝",
+        "premium": "德高TTBII/C2大板柔性瓷砖胶双面刮浆薄贴+同色环氧彩砂平缝",
+        "luxury": "马贝C2TE进口柔性胶激光调平薄贴+马贝环氧彩砂无缝一体擦洗"
+      }
+    },
+    "hs_tile_lay_wall": {
+      "pillar": "hardscape",
+      "category": "泥瓦铺贴人工辅料",
+      "title": "湿区大板墙砖薄贴人工辅料含45°海棠角碰角",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 82.0,
+          "aux": 38.0,
+          "main": 0.0
+        },
+        "premium": {
+          "labor": 122.0,
+          "aux": 58.0,
+          "main": 0.0
+        },
+        "luxury": {
+          "labor": 160.0,
+          "aux": 78.0,
+          "main": 0.0
+        }
+      },
+      "spec_notes": {
+        "standard": "德高C1瓷砖胶+背胶薄贴+阳角金属收边/倒角",
+        "premium": "德高C2S1大板胶双面揉压薄贴+阳角45°海棠角精磨+同色环氧彩砂",
+        "luxury": "马贝S1高弹胶薄贴+水刀45°海棠角微倒边+聚脲耐黄变纯哑光彩砂"
+      }
+    },
+    "hs_pipe_wrap": {
+      "pillar": "hardscape",
+      "category": "泥瓦防水工程",
+      "title": "排污立管阻尼隔音棉包裹及防潮砌筑封包",
+      "unit": "根",
+      "tiers": {
+        "standard": {
+          "labor": 140.0,
+          "aux": 110.0,
+          "main": 0.0
+        },
+        "premium": {
+          "labor": 175.0,
+          "aux": 145.0,
+          "main": 0.0
+        },
+        "luxury": {
+          "labor": 220.0,
+          "aux": 180.0,
+          "main": 0.0
+        }
+      },
+      "spec_notes": {
+        "standard": "橡塑隔音棉缠绕+红砖/轻质砖砌筑抹灰封管",
+        "premium": "丁基阻尼片+高密波峰吸音棉双层包裹+轻质砖挂网防潮砌封",
+        "luxury": "大白鲨止振阻尼毡+双层高密隔音毡扎带紧固+轻质砖检修暗门封包"
+      }
+    },
+    "hs_protection_clean": {
+      "pillar": "hardscape",
+      "category": "现场保护与保洁",
+      "title": "全屋成品保护膜铺贴、垃圾外运及精细开荒保洁",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 18.0,
+          "aux": 10.0,
+          "main": 0.0
+        },
+        "premium": {
+          "labor": 24.0,
+          "aux": 14.0,
+          "main": 0.0
+        },
+        "luxury": {
+          "labor": 32.0,
+          "aux": 18.0,
+          "main": 0.0
+        }
+      },
+      "spec_notes": {
+        "standard": "珍珠棉地面保护+门窗贴膜+完工基础开荒保洁",
+        "premium": "PVC加厚缓冲地膜+阳角护条全覆盖+双次精细玻璃石材开荒保洁",
+        "luxury": "阻燃硬质蜂窝护板全地面满铺+阶段清扫+高端全屋高温蒸汽精保洁"
+      }
+    },
+    "mm_wood_parquet": {
+      "pillar": "main_material",
+      "category": "地面主材",
+      "title": "干区实木复合/蜂蜜橡木编织拼花地板[含8%损耗及防潮垫铺装]",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 25.0,
+          "aux": 10.0,
+          "main": 268.0
+        },
+        "premium": {
+          "labor": 35.0,
+          "aux": 15.0,
+          "main": 470.0
+        },
+        "luxury": {
+          "labor": 50.0,
+          "aux": 20.0,
+          "main": 810.0
+        }
+      },
+      "spec_notes": {
+        "standard": "大自然/圣象ENF级三层实木复合橡木地板直铺+防潮静音垫",
+        "premium": "书香门地/必美15mm蜂蜜橡木人字拼/编织拼实木复合地板悬浮精铺",
+        "luxury": "得高Quick-Step/Berti欧洲进口表板4mm法国橡木凡尔赛宫廷拼满胶铺装"
+      }
+    },
+    "mm_skirting": {
+      "pillar": "main_material",
+      "category": "地面主材",
+      "title": "实木烤漆/极窄收口踢脚线含安装",
+      "unit": "m",
+      "tiers": {
+        "standard": {
+          "labor": 12,
+          "aux": 4,
+          "main": 42
+        },
+        "premium": {
+          "labor": 18,
+          "aux": 6,
+          "main": 124
+        },
+        "luxury": {
+          "labor": 25,
+          "aux": 8,
+          "main": 220
+        }
+      },
+      "spec_notes": {
+        "standard": "60mm高实木多层同色烤漆明装踢脚线无钉胶粘",
+        "premium": "50mm高FAS级实木混油/烟熏木皮同色暗卡扣极窄踢脚线",
+        "luxury": "40mm嵌入式平墙铝合金/黄铜拉丝极窄内嵌收口踢脚线"
+      }
+    },
+    "mm_wet_slab_tile": {
+      "pillar": "main_material",
+      "category": "墙地砖主材",
+      "title": "湿区750×1500通体柔光防滑大板砖[含10%损耗]",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 0.0,
+          "aux": 0.0,
+          "main": 168.0
+        },
+        "premium": {
+          "labor": 0.0,
+          "aux": 0.0,
+          "main": 298.0
+        },
+        "luxury": {
+          "labor": 0.0,
+          "aux": 0.0,
+          "main": 520.0
+        }
+      },
+      "spec_notes": {
+        "standard": "马可波罗/东鹏750×1500通体柔光仿洞石防滑大板砖",
+        "premium": "简一/诺贝尔750×1500密缝连纹罗马洞石微模具质感柔光砖",
+        "luxury": "意大利马拉齐/Florim进口900×1800天然肌理通体洞石岩板大砖"
+      }
+    },
+    "mm_threshold_stone": {
+      "pillar": "main_material",
+      "category": "石材主材",
+      "title": "天然洞石/奢石过门石切磨安装",
+      "unit": "樘",
+      "tiers": {
+        "standard": {
+          "labor": 35.0,
+          "aux": 15.0,
+          "main": 130.0
+        },
+        "premium": {
+          "labor": 45.0,
+          "aux": 20.0,
+          "main": 195.0
+        },
+        "luxury": {
+          "labor": 60.0,
+          "aux": 25.0,
+          "main": 335.0
+        }
+      },
+      "spec_notes": {
+        "standard": "20mm厚中国黑/灰木纹天然大理石湿贴防潮过门石",
+        "premium": "20mm厚意大利罗马洞石/古堡灰天然大理石六面防护精磨过门石",
+        "luxury": "20mm厚天然冷翡翠/宝格丽奢石整切水刀拼花晶面抛光过门石"
+      }
+    },
+    "mm_window_sill_stone": {
+      "pillar": "main_material",
+      "category": "石材主材",
+      "title": "天然石材窗台板/飘窗台面磨双边安装",
+      "unit": "m",
+      "tiers": {
+        "standard": {
+          "labor": 45.0,
+          "aux": 20.0,
+          "main": 215.0
+        },
+        "premium": {
+          "labor": 55.0,
+          "aux": 25.0,
+          "main": 300.0
+        },
+        "luxury": {
+          "labor": 75.0,
+          "aux": 30.0,
+          "main": 495.0
+        }
+      },
+      "spec_notes": {
+        "standard": "超白人造岗石/爵士白大理石含耳朵位磨双边安装",
+        "premium": "意大利罗马洞石/温德姆灰天然大理石六面刷防护磨法式边",
+        "luxury": "巴西天然冷翡翠/鱼肚白奢石整板切磨法式圆弧边含镜面晶化护理"
+      }
+    },
+    "mm_interior_door": {
+      "pillar": "main_material",
+      "category": "门窗主材",
+      "title": "44mm加厚精雕静音木门含门套及拉丝黄铜磁吸执手锁",
+      "unit": "樘",
+      "tiers": {
+        "standard": {
+          "labor": 180.0,
+          "aux": 40.0,
+          "main": 1760.0
+        },
+        "premium": {
+          "labor": 220.0,
+          "aux": 60.0,
+          "main": 3000.0
+        },
+        "luxury": {
+          "labor": 300.0,
+          "aux": 80.0,
+          "main": 4820.0
+        }
+      },
+      "spec_notes": {
+        "standard": "TATA/梦天44mm桥动力学实木复合门+T型密封条+静音磁吸锁",
+        "premium": "霍尔茨/木里风48mm加厚胡桃木皮/混油造型门+三维暗铰链+黄铜磁吸锁",
+        "luxury": "木里木外同源高定50mm通顶极窄套原木复合静音门+意大利AGB磁吸锁+黄铜执手"
+      }
+    },
+    "mm_sliding_glass_door": {
+      "pillar": "main_material",
+      "category": "门窗主材",
+      "title": "极窄钛镁合金超白钢化玻璃移门含轨道阻尼",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 80.0,
+          "aux": 20.0,
+          "main": 680.0
+        },
+        "premium": {
+          "labor": 100.0,
+          "aux": 30.0,
+          "main": 1050.0
+        },
+        "luxury": {
+          "labor": 140.0,
+          "aux": 40.0,
+          "main": 1620.0
+        }
+      },
+      "spec_notes": {
+        "standard": "16mm极窄黑砂铝镁合金框+8mm钢化白玻+下滑轨缓冲",
+        "premium": "德立/玫瑰岛2.0壁厚香槟金极窄吊趟无下轨+8mm超白长虹夹丝钢化玻璃",
+        "luxury": "奥珀/Raumplus德系嵌入式天地轴双向阻尼移门+10mm双层夹胶超白艺术玻璃"
+      }
+    },
+    "mm_shower_enclosure": {
+      "pillar": "main_material",
+      "category": "卫浴洁具主材",
+      "title": "三联动极窄防爆钢化玻璃淋浴隔断含挡水基石",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 90,
+          "aux": 30,
+          "main": 680
+        },
+        "premium": {
+          "labor": 120,
+          "aux": 40,
+          "main": 1580
+        },
+        "luxury": {
+          "labor": 160,
+          "aux": 50,
+          "main": 2480
+        }
+      },
+      "spec_notes": {
+        "standard": "朗斯/德立8mm汽车级钢化玻璃+304不锈钢黑钛边框+人造石基石",
+        "premium": "德立轻定制304拉丝黄铜极窄三联动/L型隔断+超白玻双面易洁纳米镀膜",
+        "luxury": "玫瑰岛/许氏高定纯铜电镀拉丝金10mm超白夹胶防爆淋浴屏+同色洞石预埋下沉槽"
+      }
+    },
+    "mm_fireplace_stone": {
+      "pillar": "main_material",
+      "category": "奢石背景专项",
+      "title": "客厅天然大理石/奢石壁炉造型含钢架干挂及雾化壁炉芯",
+      "unit": "套",
+      "tiers": {
+        "standard": {
+          "labor": 1200.0,
+          "aux": 600.0,
+          "main": 5000.0
+        },
+        "premium": {
+          "labor": 2400.0,
+          "aux": 1000.0,
+          "main": 13400.0
+        },
+        "luxury": {
+          "labor": 3800.0,
+          "aux": 1500.0,
+          "main": 23500.0
+        }
+      },
+      "spec_notes": {
+        "standard": "岩板仿奢石壁炉外框+阻燃基层+1.0m嵌入式电子雾化壁炉芯",
+        "premium": "镀锌方管龙骨干挂天然冷翡翠大理石法式线脚壁炉+1.2m智能3D水雾真火感壁炉芯",
+        "luxury": "整荒料对纹精雕巴西天然冷翡翠奢石立体壁炉套+进口Afire远程智控水雾壁炉芯"
+      }
+    },
+    "mm_fluted_wall_panel": {
+      "pillar": "main_material",
+      "category": "护墙背景专项",
+      "title": "烟熏胡桃木半圆弧真木格栅护墙板含欧松板基层",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 95.0,
+          "aux": 45.0,
+          "main": 260.0
+        },
+        "premium": {
+          "labor": 135.0,
+          "aux": 65.0,
+          "main": 580.0
+        },
+        "luxury": {
+          "labor": 190.0,
+          "aux": 90.0,
+          "main": 1100.0
+        }
+      },
+      "spec_notes": {
+        "standard": "9mm欧松板找平打底+科技木皮格栅生态护墙板挂装",
+        "premium": "12mm鲁丽ENF欧松板调平+北美黑胡桃60丝厚天然真木皮CNC半圆弧格栅木饰面",
+        "luxury": "进口爱格欧松板隔音基层+FAS级烟熏尤加利/黑胡桃原木铣槽格栅开放漆手工擦色"
+      }
+    },
+    "mm_toilet_unit": {
+      "pillar": "main_material",
+      "category": "卫浴洁具主材",
+      "title": "现代一体陶瓷/智能冲水坐便器含法兰角阀安装",
+      "unit": "套",
+      "tiers": {
+        "standard": {
+          "labor": 120.0,
+          "aux": 30.0,
+          "main": 2530.0
+        },
+        "premium": {
+          "labor": 150.0,
+          "aux": 40.0,
+          "main": 4490.0
+        },
+        "luxury": {
+          "labor": 200.0,
+          "aux": 50.0,
+          "main": 8550.0
+        }
+      },
+      "spec_notes": {
+        "standard": "箭牌/恒洁虹吸超漩静音一体智能坐便器含泡沫盾离座冲水",
+        "premium": "科勒星朗/TOTO一体式即热除菌智能马桶含脚感翻圈及无水压限制增压",
+        "luxury": "杜拉维特SensoWash/TOTO诺锐斯特高端自动开合除臭紫外杀菌一体智能坐便器"
+      }
+    },
+    "mm_basin_faucet_set": {
+      "pillar": "main_material",
+      "category": "卫浴洁具主材",
+      "title": "嵌入式高釉陶瓷台下盆+三孔拉丝黄铜龙头及下水器",
+      "unit": "套",
+      "tiers": {
+        "standard": {
+          "labor": 100.0,
+          "aux": 20.0,
+          "main": 860.0
+        },
+        "premium": {
+          "labor": 130.0,
+          "aux": 30.0,
+          "main": 1720.0
+        },
+        "luxury": {
+          "labor": 180.0,
+          "aux": 40.0,
+          "main": 3380.0
+        }
+      },
+      "spec_notes": {
+        "standard": "科勒/TOTO智洁方形陶瓷台下盆+全铜单把冷热面盆龙头",
+        "premium": "科勒微晶亮釉台下盆+复古法式三孔分体拉丝黄铜冷热龙头及弹跳下水",
+        "luxury": "唯宝Villeroy&Boch进口台下盆+汉斯格雅雅生Axor拉丝黄铜三孔面盆龙头套装"
+      }
+    },
+    "mm_shower_rain_set": {
+      "pillar": "main_material",
+      "category": "卫浴洁具主材",
+      "title": "恒温雨淋花洒柱及手持喷枪花洒套装",
+      "unit": "套",
+      "tiers": {
+        "standard": {
+          "labor": 120.0,
+          "aux": 30.0,
+          "main": 1330.0
+        },
+        "premium": {
+          "labor": 150.0,
+          "aux": 40.0,
+          "main": 2690.0
+        },
+        "luxury": {
+          "labor": 200.0,
+          "aux": 50.0,
+          "main": 5550.0
+        }
+      },
+      "spec_notes": {
+        "standard": "九牧/恒洁全铜恒温大顶喷明装淋浴花洒含增压手持喷枪",
+        "premium": "汉斯格雅Crometta/高仪38℃精准恒温空气注入大顶喷雨淋花洒+拉丝金喷枪",
+        "luxury": "汉斯格雅Raindance境雨暗装预埋阀芯拉丝黄铜恒温大顶喷雨淋系统+妇洗喷枪"
+      }
+    },
+    "mm_kitchen_sink_faucet": {
+      "pillar": "main_material",
+      "category": "厨卫主材",
+      "title": "厨房手工大单槽台下盆+高抛抽拉黄铜龙头含下水组",
+      "unit": "套",
+      "tiers": {
+        "standard": {
+          "labor": 120.0,
+          "aux": 30.0,
+          "main": 1230.0
+        },
+        "premium": {
+          "labor": 150.0,
+          "aux": 40.0,
+          "main": 2390.0
+        },
+        "luxury": {
+          "labor": 200.0,
+          "aux": 50.0,
+          "main": 4350.0
+        }
+      },
+      "spec_notes": {
+        "standard": "欧琳304不锈钢加厚防凝露手工大单槽+抽拉冷热龙头",
+        "premium": "摩恩/铂浪高纳米蜂窝抗刮阶梯大单槽+高抛弹簧抽拉拉丝黄铜净水二合一龙头",
+        "luxury": "德国铂浪高Blanco花岗岩静音大单槽+汉斯格雅抽拉感应厨房龙头+防臭后置下水"
+      }
+    },
+    "mm_downlight_cob": {
+      "pillar": "main_material",
+      "category": "建筑照明与电气",
+      "title": "深杯防眩高显指(Ra≥95)COB射灯/筒灯含开孔安装",
+      "unit": "盏",
+      "tiers": {
+        "standard": {
+          "labor": 20.0,
+          "aux": 5.0,
+          "main": 63.0
+        },
+        "premium": {
+          "labor": 25.0,
+          "aux": 5.0,
+          "main": 98.0
+        },
+        "luxury": {
+          "labor": 35.0,
+          "aux": 8.0,
+          "main": 195.0
+        }
+      },
+      "spec_notes": {
+        "standard": "雷士/欧普7W黑杯防眩Ra≥92全光谱COB射灯3000K/3500K",
+        "premium": "西顿巴赫/企一7W~10W无边框预埋深防眩UGR<13高显指Ra≥97射灯",
+        "luxury": "VF/ERCO同级建筑光学微棱镜蜂窝防眩Ra≥98博物馆级调光COB射灯含DALI驱动"
+      }
+    },
+    "mm_cove_led_strip": {
+      "pillar": "main_material",
+      "category": "建筑照明与电气",
+      "title": "24V高显指无光斑COB漫反射灯带含硅胶套管及恒压电源",
+      "unit": "m",
+      "tiers": {
+        "standard": {
+          "labor": 15.0,
+          "aux": 5.0,
+          "main": 38.0
+        },
+        "premium": {
+          "labor": 18.0,
+          "aux": 7.0,
+          "main": 60.0
+        },
+        "luxury": {
+          "labor": 25.0,
+          "aux": 10.0,
+          "main": 105.0
+        }
+      },
+      "spec_notes": {
+        "standard": "欧普24V低压高密2835柔性灯带+内置恒压变压器",
+        "premium": "西顿/飞利浦24V无光斑480珠/m高显指Ra≥95硅胶COB灯带+明纬超薄静音电源",
+        "luxury": "欧司朗24V双色温智能调光COB柔性灯带+阳极氧化散热铝槽+明纬DALI调光电源"
+      }
+    },
+    "mm_ac_linear_diffuser": {
+      "pillar": "main_material",
+      "category": "建筑照明与电气",
+      "title": "中央空调定制加长极窄三叶片铝合金线性风口",
+      "unit": "m",
+      "tiers": {
+        "standard": {
+          "labor": 35.0,
+          "aux": 10.0,
+          "main": 155.0
+        },
+        "premium": {
+          "labor": 45.0,
+          "aux": 15.0,
+          "main": 220.0
+        },
+        "luxury": {
+          "labor": 60.0,
+          "aux": 20.0,
+          "main": 340.0
+        }
+      },
+      "spec_notes": {
+        "standard": "ABS防结露加长双百叶出风/回风口定制喷涂",
+        "premium": "加厚铝合金氟碳烤漆极窄边框黑内胆三叶片防结露线性风口",
+        "luxury": "石膏基无缝预埋隐形防结露纳米涂层超长一体线性风口含检修暗扣"
+      }
+    },
+    "mm_switch_socket_pkg": {
+      "pillar": "main_material",
+      "category": "建筑照明与电气",
+      "title": "拉丝黄铜/肤感极窄86型开关插座面板含底盒接线",
+      "unit": "点位",
+      "tiers": {
+        "standard": {
+          "labor": 12.0,
+          "aux": 8.0,
+          "main": 28.0
+        },
+        "premium": {
+          "labor": 15.0,
+          "aux": 10.0,
+          "main": 53.0
+        },
+        "luxury": {
+          "labor": 20.0,
+          "aux": 12.0,
+          "main": 96.0
+        }
+      },
+      "spec_notes": {
+        "standard": "施耐德绎尚/西门子远景无边框哑光肤感86型面板",
+        "premium": "罗格朗逸景/施耐德珍铂超薄拉丝黄铜/暖灰金属质感面板",
+        "luxury": "永诺JUNG/罗格朗Art系列纯黄铜实心拨杆复古面板及五孔USB快充插座"
+      }
+    },
+    "mw_base_wardrobe": {
+      "pillar": "millwork",
+      "category": "定制柜投影基价",
+      "title": "通顶掩门衣柜/储物高柜[ENF级18mm柜体+门板+基础五金]",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 90.0,
+          "aux": 0.0,
+          "main": 990.0
+        },
+        "premium": {
+          "labor": 130.0,
+          "aux": 0.0,
+          "main": 1550.0
+        },
+        "luxury": {
+          "labor": 200.0,
+          "aux": 0.0,
+          "main": 2480.0
+        }
+      },
+      "spec_notes": {
+        "standard": "兔宝宝ENF级18mm生态多层板柜体+PET肤感平开门+18mm厚背板",
+        "premium": "万华禾香ENF板/鲁丽欧松板柜体+22mm加厚混油/烟熏木皮门板+PUR激光封边",
+        "luxury": "奥地利爱格F4星柜体+70丝北美胡桃真木皮/意大利ICA开放漆门板+全隐形连接件"
+      }
+    },
+    "mw_base_bookcase_curio": {
+      "pillar": "millwork",
+      "category": "定制柜投影基价",
+      "title": "多宝格展示书柜/餐边柜[双色混搭柜体+层板]",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 85.0,
+          "aux": 0.0,
+          "main": 895.0
+        },
+        "premium": {
+          "labor": 125.0,
+          "aux": 0.0,
+          "main": 1455.0
+        },
+        "luxury": {
+          "labor": 190.0,
+          "aux": 0.0,
+          "main": 2290.0
+        }
+      },
+      "spec_notes": {
+        "standard": "ENF级18mm双饰面多层板双色套格+25mm加厚承重层板",
+        "premium": "爱格/千年舟ENF多层板+胡桃木皮与哑光烤漆双色多宝格+36mm加厚抗弯层板",
+        "luxury": "FAS级黑胡桃天然木皮六面无缝包覆多宝格+蜂窝铝内芯防变形厚层板"
+      }
+    },
+    "mw_base_kitchen_lower": {
+      "pillar": "millwork",
+      "category": "定制柜投影基价",
+      "title": "中西厨多层防潮地柜投影基价[台面石材单列]",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 90.0,
+          "aux": 0.0,
+          "main": 960.0
+        },
+        "premium": {
+          "labor": 130.0,
+          "aux": 0.0,
+          "main": 1450.0
+        },
+        "luxury": {
+          "labor": 190.0,
+          "aux": 0.0,
+          "main": 2290.0
+        }
+      },
+      "spec_notes": {
+        "standard": "ENF级18mm防潮多层板柜体+水槽位整张铝箔防潮底板+双饰面门板",
+        "premium": "露水河/兔宝宝ENF海洋防潮多层板+22mm肤感烤漆免拉手J型槽门板+铝合金踢脚线",
+        "luxury": "进口克诺斯邦防潮板+意大利Fenix纳米热修复门板+全铝合金水槽防水舱柜体"
+      }
+    },
+    "mw_base_wall_upper": {
+      "pillar": "millwork",
+      "category": "定制柜投影基价",
+      "title": "中西厨吊柜/书房薄吊柜投影基价[进深300~380mm]",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 75.0,
+          "aux": 0.0,
+          "main": 745.0
+        },
+        "premium": {
+          "labor": 105.0,
+          "aux": 0.0,
+          "main": 1175.0
+        },
+        "luxury": {
+          "labor": 160.0,
+          "aux": 0.0,
+          "main": 1820.0
+        }
+      },
+      "spec_notes": {
+        "standard": "ENF级18mm多层板薄吊柜+隐形重型吊码固定+底板下挂免拉手",
+        "premium": "爱格/兔宝宝ENF柜体+混油烤漆/木皮同色底板一体化吊柜+海蒂诗重型防脱吊码",
+        "luxury": "进口爱格柜体+真木皮烤漆六面同色薄吊柜+意大利Camar承重隐形吊码"
+      }
+    },
+    "mw_base_tatami_platform": {
+      "pillar": "millwork",
+      "category": "定制柜投影基价",
+      "title": "榻榻米高箱储物地台床水平投影基价[含上翻透气盖板]",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 85.0,
+          "aux": 0.0,
+          "main": 895.0
+        },
+        "premium": {
+          "labor": 120.0,
+          "aux": 0.0,
+          "main": 1360.0
+        },
+        "luxury": {
+          "labor": 180.0,
+          "aux": 0.0,
+          "main": 2100.0
+        }
+      },
+      "spec_notes": {
+        "standard": "ENF级18mm实木多层板井字格承重箱体+透气孔上翻气压支撑盖板",
+        "premium": "兔宝宝ENF级25mm加厚承重龙骨箱体+底部防潮垫层+液压缓冲静音上翻门+外侧抽屉口",
+        "luxury": "进口芬兰松实木指接芯防潮箱体+黄铜透气暗扣+重型静音气撑及木皮收边踏步"
+      }
+    },
+    "mw_base_study_desk": {
+      "pillar": "millwork",
+      "category": "定制柜投影基价",
+      "title": "定制连体加厚书桌/梳妆台按延米基价",
+      "unit": "m",
+      "tiers": {
+        "standard": {
+          "labor": 80.0,
+          "aux": 0.0,
+          "main": 780.0
+        },
+        "premium": {
+          "labor": 110.0,
+          "aux": 0.0,
+          "main": 1170.0
+        },
+        "luxury": {
+          "labor": 160.0,
+          "aux": 0.0,
+          "main": 1820.0
+        }
+      },
+      "spec_notes": {
+        "standard": "36mm加厚ENF实木多层台面+隐藏式穿线盒+墙面重型三角暗支架",
+        "premium": "50mm加厚内部穿方钢防垂悬挑桌面+胡桃木皮倒圆角+抽屉格栅前脸",
+        "luxury": "60mm内嵌槽钢悬挑原木厚皮桌面+翻盖刷毛黄铜线盒+绒布首饰分格内衬"
+      }
+    },
+    "mw_base_vanity_cabinet": {
+      "pillar": "millwork",
+      "category": "定制柜投影基价",
+      "title": "卫浴防潮悬空浴室柜体按延米基价[台面单列]",
+      "unit": "m",
+      "tiers": {
+        "standard": {
+          "labor": 95.0,
+          "aux": 0.0,
+          "main": 885.0
+        },
+        "premium": {
+          "labor": 130.0,
+          "aux": 0.0,
+          "main": 1350.0
+        },
+        "luxury": {
+          "labor": 190.0,
+          "aux": 0.0,
+          "main": 2190.0
+        }
+      },
+      "spec_notes": {
+        "standard": "18mm海洋防潮多层板悬空柜体+U型避让下水抽屉+防潮封边",
+        "premium": "橡木实木多层海洋板+聚氨酯防水封闭底漆+混油/胡桃木皮防潮烤漆悬空柜",
+        "luxury": "进口缅甸柚木/红橡实木防潮柜体+游艇级双组份防水漆+重型穿墙悬挑钢架"
+      }
+    },
+    "mw_base_mirror_cabinet": {
+      "pillar": "millwork",
+      "category": "定制柜投影基价",
+      "title": "卫浴超薄防雾多门美妆智能镜柜立面投影基价",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 85.0,
+          "aux": 0.0,
+          "main": 795.0
+        },
+        "premium": {
+          "labor": 115.0,
+          "aux": 0.0,
+          "main": 1165.0
+        },
+        "luxury": {
+          "labor": 170.0,
+          "aux": 0.0,
+          "main": 1810.0
+        }
+      },
+      "spec_notes": {
+        "standard": "150mm超薄防潮铝木柜体+5mm无铜高清银镜门+基础除雾膜",
+        "premium": "阳极氧化铝超薄内胆+双面无铜高清防爆银镜+一键电热除雾+侧边柔光美妆灯",
+        "luxury": "极窄黄铜包边嵌入式智能镜柜+双面镜门+恒温除雾+柜内吹风机充电插座舱"
+      }
+    },
+    "mw_add_fluted_door": {
+      "pillar": "millwork",
+      "category": "定制工艺增项",
+      "title": "CNC半圆弧木格栅造型门板升级增项",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 0.0,
+          "aux": 0.0,
+          "main": 220.0
+        },
+        "premium": {
+          "labor": 0.0,
+          "aux": 0.0,
+          "main": 380.0
+        },
+        "luxury": {
+          "labor": 0.0,
+          "aux": 0.0,
+          "main": 680.0
+        }
+      },
+      "spec_notes": {
+        "standard": "高密基材CNC铣半圆槽覆PVC同色膜门板工艺差价",
+        "premium": "22mm欧松基材贴60丝天然胡桃木皮CNC精铣半圆格栅哑光清漆门板增项",
+        "luxury": "25mm北美黑胡桃实木拼板精铣立体半圆格栅+手工打磨木蜡油开放漆增项"
+      }
+    },
+    "mw_add_roman_pilaster": {
+      "pillar": "millwork",
+      "category": "定制工艺增项",
+      "title": "2.48m通顶外包半圆罗马立柱及圆弧护板增项",
+      "unit": "根",
+      "tiers": {
+        "standard": {
+          "labor": 20.0,
+          "aux": 0.0,
+          "main": 220.0
+        },
+        "premium": {
+          "labor": 30.0,
+          "aux": 0.0,
+          "main": 330.0
+        },
+        "luxury": {
+          "labor": 50.0,
+          "aux": 0.0,
+          "main": 580.0
+        }
+      },
+      "spec_notes": {
+        "standard": "定型多层弯曲板包覆科技木皮通顶半圆装饰立柱",
+        "premium": "实木铣槽罗马柱芯贴天然烟熏胡桃木皮2.48m通顶无缝拼接圆弧立柱",
+        "luxury": "FAS级北美黑胡桃整木车制通顶立体凹槽古典罗马立柱及上下黄铜柱础套圈"
+      }
+    },
+    "mw_add_pearl_back": {
+      "pillar": "millwork",
+      "category": "定制奢材增项",
+      "title": "天然珍珠贝母马赛克手工拼贴展示背板增项",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 40.0,
+          "aux": 0.0,
+          "main": 480.0
+        },
+        "premium": {
+          "labor": 60.0,
+          "aux": 0.0,
+          "main": 920.0
+        },
+        "luxury": {
+          "labor": 90.0,
+          "aux": 0.0,
+          "main": 1590.0
+        }
+      },
+      "spec_notes": {
+        "standard": "珠光质感贝壳纹艺术饰面板9mm定制背板升级",
+        "premium": "天然淡水珍珠贝母密拼马赛克9mm防潮基板手工镶嵌展示背板",
+        "luxury": "深海白蝶贝原贝极窄无缝手工拉丝拼花背板+表面高透纳米抗黄变封釉"
+      }
+    },
+    "mw_add_luxury_stone_top": {
+      "pillar": "millwork",
+      "category": "定制奢石增项",
+      "title": "橱柜/水吧/浴室柜岩板或天然石材台面及防溅背板[含盆孔加固]",
+      "unit": "m",
+      "tiers": {
+        "standard": {
+          "labor": 60,
+          "aux": 20,
+          "main": 680
+        },
+        "premium": {
+          "labor": 95,
+          "aux": 35,
+          "main": 1350
+        },
+        "luxury": {
+          "labor": 160,
+          "aux": 60,
+          "main": 3380
+        }
+      },
+      "spec_notes": {
+        "standard": "20mm石英石台面+一体挡水+台下盆开孔安装",
+        "premium": "岩板/天然大理石台面(含÷0.75出材率损耗)+背条加固+台下盆精磨安装",
+        "luxury": "30mm法式厚边天然奢石整板连纹台面与防溅背板+晶面封釉"
+      }
+    },
+    "mw_add_glass_brass_shelf": {
+      "pillar": "millwork",
+      "category": "定制五金灯光增项",
+      "title": "12mm超白钢化玻璃层板+双道拉丝黄铜护栏增项",
+      "unit": "m",
+      "tiers": {
+        "standard": {
+          "labor": 20.0,
+          "aux": 0.0,
+          "main": 240.0
+        },
+        "premium": {
+          "labor": 30.0,
+          "aux": 0.0,
+          "main": 390.0
+        },
+        "luxury": {
+          "labor": 45.0,
+          "aux": 0.0,
+          "main": 635.0
+        }
+      },
+      "spec_notes": {
+        "standard": "10mm钢化超白玻璃活动层板+铝合金香槟金前挡杆",
+        "premium": "12mm晶莹超白钢化磨斜边玻璃层板+定制实心H62拉丝黄铜双道防滑护栏",
+        "luxury": "12mm超白低铁双面增透钢化玻璃+手工纯铜拉丝抗氧化双层古典酒架护栏"
+      }
+    },
+    "mw_add_led_shelf_strip": {
+      "pillar": "millwork",
+      "category": "定制五金灯光增项",
+      "title": "柜内铣槽嵌入式3000K防眩LED灯带含铝槽24V变压器及感应开关",
+      "unit": "m",
+      "tiers": {
+        "standard": {
+          "labor": 15.0,
+          "aux": 0.0,
+          "main": 65.0
+        },
+        "premium": {
+          "labor": 20.0,
+          "aux": 0.0,
+          "main": 95.0
+        },
+        "luxury": {
+          "labor": 30.0,
+          "aux": 0.0,
+          "main": 155.0
+        }
+      },
+      "spec_notes": {
+        "standard": "板材底铣槽卡入黑钛铝型材+24V高显指3000K灯带+门磁感应",
+        "premium": "45°斜照防眩极窄铣槽铝型材+Ra≥95无光斑硅胶灯带+隐藏式变压器检修仓+手扫/门控",
+        "luxury": "捷德韦尔/海蒂诗原装极窄免铣超薄嵌入式智能软启动灯带系统含分路驱动"
+      }
+    },
+    "mw_add_blum_drawer": {
+      "pillar": "millwork",
+      "category": "定制五金灯光增项",
+      "title": "百隆/海蒂诗阻尼托底轨抽屉/拉篮五金组件增项",
+      "unit": "只",
+      "tiers": {
+        "standard": {
+          "labor": 20.0,
+          "aux": 0.0,
+          "main": 160.0
+        },
+        "premium": {
+          "labor": 25.0,
+          "aux": 0.0,
+          "main": 295.0
+        },
+        "luxury": {
+          "labor": 35.0,
+          "aux": 0.0,
+          "main": 545.0
+        }
+      },
+      "spec_notes": {
+        "standard": "东泰DTC/悍高三节全拉出静音阻尼托底隐藏轨木抽",
+        "premium": "奥地利百隆Blum Tandem托底阻尼隐藏滑轨+16mm实木多层拼框抽屉",
+        "luxury": "奥地利百隆Blum Legrabox乐薄金属骑马抽/海蒂诗InnoTech阻尼高帮抽组件"
+      }
+    },
+    "mw_add_hinge_pull_upgrade": {
+      "pillar": "millwork",
+      "category": "定制五金灯光增项",
+      "title": "进口阻尼缓冲铰链及极简拉丝黄铜拉手升级包[按门扇核计]",
+      "unit": "扇",
+      "tiers": {
+        "standard": {
+          "labor": 5.0,
+          "aux": 0.0,
+          "main": 35.0
+        },
+        "premium": {
+          "labor": 8.0,
+          "aux": 0.0,
+          "main": 68.0
+        },
+        "luxury": {
+          "labor": 12.0,
+          "aux": 0.0,
+          "main": 138.0
+        }
+      },
+      "spec_notes": {
+        "standard": "悍高/DTC二段力液压缓冲快装铰链2~3只+锌合金极简拉手",
+        "premium": "奥地利百隆Blum快装一体阻尼铰链(每扇3~4只)+实心H59拉丝黄铜定制拉手",
+        "luxury": "百隆黑曜石暗藏阻尼铰链/萨郦奇Salice天地轴铰链+进口手工锻造纯铜拉手"
+      }
+    },
+    "mw_add_upholstered_pad": {
+      "pillar": "millwork",
+      "category": "定制软包增项",
+      "title": "榻榻米头墙真皮竖分格软包靠背/飘窗羊羔绒软包坐垫定制",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 40.0,
+          "aux": 0.0,
+          "main": 380.0
+        },
+        "premium": {
+          "labor": 55.0,
+          "aux": 0.0,
+          "main": 625.0
+        },
+        "luxury": {
+          "labor": 80.0,
+          "aux": 0.0,
+          "main": 1080.0
+        }
+      },
+      "spec_notes": {
+        "standard": "9mm底板+35D高回弹海绵+超纤皮/棉麻防污面料硬包软垫",
+        "premium": "阻燃欧松底板+45D高密慢回弹海绵+纳帕超纤皮竖分格床头软包/重磅羊羔绒飘窗垫",
+        "luxury": "进口头层小牛皮手工车线竖格靠背软包+50D乳胶复合羽绒飘窗坐垫含隐形防滑底扣"
+      }
+    },
+    "hs_gut_demolition": {
+      "pillar": "hardscape",
+      "category": "拆旧清运工程",
+      "title": "旧房整屋原有装饰面、厨卫及地面拆除袋装外运",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 85.0,
+          "aux": 22.0,
+          "main": 0.0
+        },
+        "premium": {
+          "labor": 105.0,
+          "aux": 28.0,
+          "main": 0.0
+        },
+        "luxury": {
+          "labor": 130.0,
+          "aux": 38.0,
+          "main": 0.0
+        }
+      },
+      "spec_notes": {
+        "standard": "原有墙地砖/地板/旧吊顶机械破拆及物业堆放点短驳",
+        "premium": "全屋保护性静力拆旧+旧管线剥离+专车建渣清运",
+        "luxury": "无尘低噪拆旧+原结构面界面拉毛修复+合规外运"
+      }
+    },
+    "hs_wall_latex_base": {
+      "pillar": "hardscape",
+      "category": "墙顶饰面工程",
+      "title": "干区大面墙体环保净味防霉乳胶漆一底两面",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 20.0,
+          "aux": 6.0,
+          "main": 22.0
+        },
+        "premium": {
+          "labor": 24.0,
+          "aux": 8.0,
+          "main": 32.0
+        },
+        "luxury": {
+          "labor": 32.0,
+          "aux": 10.0,
+          "main": 50.0
+        }
+      },
+      "spec_notes": {
+        "standard": "立邦/多乐士净味五合一乳胶漆精确调色一底两面",
+        "premium": "多乐士淳零/佐敦Lady高遮盖哑光净味墙面漆",
+        "luxury": "本杰明摩尔/芬琳皇冠约克超哑光零VOC进口墙漆"
+      }
+    },
+    "hs_concealed_valve_install": {
+      "pillar": "hardscape",
+      "category": "水电暖通基装",
+      "title": "入墙暗装龙头/花洒预埋阀芯开槽定位及打压安装",
+      "unit": "套",
+      "tiers": {
+        "standard": {
+          "labor": 220.0,
+          "aux": 40.0,
+          "main": 0.0
+        },
+        "premium": {
+          "labor": 340.0,
+          "aux": 60.0,
+          "main": 0.0
+        },
+        "luxury": {
+          "labor": 460.0,
+          "aux": 80.0,
+          "main": 0.0
+        }
+      },
+      "spec_notes": {
+        "standard": "标准墙体开槽固定暗装预埋盒+水平校准打压",
+        "premium": "激光水平红外定位深浅校准+隔音防震砂浆封堵",
+        "luxury": "双路恒温多出水暗装水路精密预埋+72h保压测试"
+      }
+    },
+    "mm_exterior_window": {
+      "pillar": "main_material",
+      "category": "系统外窗专项",
+      "title": "断桥铝系统外窗更换含五金开启扇、金刚纱窗及密封吊装",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 180.0,
+          "aux": 60.0,
+          "main": 1180.0
+        },
+        "premium": {
+          "labor": 240.0,
+          "aux": 80.0,
+          "main": 1980.0
+        },
+        "luxury": {
+          "labor": 300.0,
+          "aux": 110.0,
+          "main": 2790.0
+        }
+      },
+      "spec_notes": {
+        "standard": "75系列国标断桥铝双层中空钢化玻璃+国产五金+防坠绳",
+        "premium": "80/85系列多腔体系统窗+三玻两腔/超白钢化+进口好博五金+高层吊装",
+        "luxury": "旭格/系统高定窄边断桥窗+10mm加厚热弯/Low-E夹胶玻璃+机械吊装"
+      }
+    },
+    "mm_archway_casing": {
+      "pillar": "main_material",
+      "category": "隐形木作套线",
+      "title": "无门垭口双面木套及入户门单面实木复合套线",
+      "unit": "m",
+      "tiers": {
+        "standard": {
+          "labor": 45.0,
+          "aux": 15.0,
+          "main": 220.0
+        },
+        "premium": {
+          "labor": 60.0,
+          "aux": 20.0,
+          "main": 340.0
+        },
+        "luxury": {
+          "labor": 90.0,
+          "aux": 30.0,
+          "main": 860.0
+        }
+      },
+      "spec_notes": {
+        "standard": "实木多层生态同色免漆双面收口垭口套线",
+        "premium": "实木复合混油烤漆/天然木皮定制立体线脚垭口套",
+        "luxury": "高定原木复合混油加厚240mm深超高无缝双面垭口套"
+      }
+    },
+    "mm_window_casing": {
+      "pillar": "main_material",
+      "category": "隐形木作套线",
+      "title": "客餐厅公区实木复合混油单面造型窗套[含弧形弯圆]",
+      "unit": "m",
+      "tiers": {
+        "standard": {
+          "labor": 45.0,
+          "aux": 15.0,
+          "main": 210.0
+        },
+        "premium": {
+          "labor": 60.0,
+          "aux": 20.0,
+          "main": 320.0
+        },
+        "luxury": {
+          "labor": 90.0,
+          "aux": 30.0,
+          "main": 780.0
+        }
+      },
+      "spec_notes": {
+        "standard": "实木多层防潮基材免漆窗套收口线",
+        "premium": "实木复合混油法式线脚窗套含局部弧形定型加价",
+        "luxury": "高定原木复合车制法式立体窗套含现场放样弯圆开模"
+      }
+    },
+    "mm_door_overheight": {
+      "pillar": "main_material",
+      "category": "门窗主材",
+      "title": "超高室内木门(>2200mm)加厚防变形工艺加价",
+      "unit": "樘",
+      "tiers": {
+        "standard": {
+          "labor": 0.0,
+          "aux": 0.0,
+          "main": 420.0
+        },
+        "premium": {
+          "labor": 0.0,
+          "aux": 0.0,
+          "main": 720.0
+        },
+        "luxury": {
+          "labor": 0.0,
+          "aux": 0.0,
+          "main": 1280.0
+        }
+      },
+      "spec_notes": {
+        "standard": "门扇内部加装碳钢防变形抗弯拉直器",
+        "premium": "2300~2450mm超高门扇内置方钢骨架+加第4颗重型合页",
+        "luxury": "通顶超高门蜂窝铝复合抗扭内芯+意大利进口天地轴升级"
+      }
+    },
+    "mm_gypsum_moulding": {
+      "pillar": "main_material",
+      "category": "顶面线条专项",
+      "title": "法式高密成品石膏顶角线/灯带线[含局部圆弧定型安装]",
+      "unit": "m",
+      "tiers": {
+        "standard": {
+          "labor": 18.0,
+          "aux": 6.0,
+          "main": 28.0
+        },
+        "premium": {
+          "labor": 24.0,
+          "aux": 8.0,
+          "main": 46.0
+        },
+        "luxury": {
+          "labor": 35.0,
+          "aux": 12.0,
+          "main": 88.0
+        }
+      },
+      "spec_notes": {
+        "standard": "机制高强石膏顶角平线粘接快干粉修补",
+        "premium": "银桥级高密玻纤增强法式多层顶角线/灯带线含圆弧分摊",
+        "luxury": "手工脱模雕花定制石膏线脚+专属圆弧硅胶模具开模安装"
+      }
+    },
+    "mm_floor_drain": {
+      "pillar": "main_material",
+      "category": "卫浴洁具主材",
+      "title": "全铜深水封/T型磁吸防臭隐形地漏",
+      "unit": "个",
+      "tiers": {
+        "standard": {
+          "labor": 20.0,
+          "aux": 5.0,
+          "main": 85.0
+        },
+        "premium": {
+          "labor": 25.0,
+          "aux": 8.0,
+          "main": 156.0
+        },
+        "luxury": {
+          "labor": 35.0,
+          "aux": 10.0,
+          "main": 285.0
+        }
+      },
+      "spec_notes": {
+        "standard": "潜水艇304不锈钢防臭地漏",
+        "premium": "金案/潜水艇全铜拉丝加厚防返臭地漏",
+        "luxury": "吉博力/全铜嵌砖隐形长条线性排水地漏"
+      }
+    },
+    "mm_hvac_water_smart_pkg": {
+      "pillar": "main_material",
+      "category": "暖通净水智能机电",
+      "title": "中央空调+地暖热源+全屋净水增压+全屋组网智能电动窗帘",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 95.0,
+          "aux": 35.0,
+          "main": 580.0
+        },
+        "premium": {
+          "labor": 120.0,
+          "aux": 45.0,
+          "main": 800.0
+        },
+        "luxury": {
+          "labor": 160.0,
+          "aux": 60.0,
+          "main": 1180.0
+        }
+      },
+      "spec_notes": {
+        "standard": "国产/合资一拖多风管机+壁挂炉+前置净水+基础智能开关",
+        "premium": "大金VRV中央空调+林内热源+倍世中央净水增压+锐捷组网+华为全屋智能窗帘",
+        "luxury": "大金全效温湿平衡空调+威能冷凝炉地暖+全屋软净水+KNX有线智能系统"
+      }
+    },
+    "mw_carcass_unfolded": {
+      "pillar": "millwork",
+      "category": "定制柜展开柜体",
+      "title": "实木多层免漆内胆柜体[按展开面积计价]",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 30.0,
+          "aux": 0.0,
+          "main": 230.0
+        },
+        "premium": {
+          "labor": 42.0,
+          "aux": 0.0,
+          "main": 330.0
+        },
+        "luxury": {
+          "labor": 65.0,
+          "aux": 0.0,
+          "main": 520.0
+        }
+      },
+      "spec_notes": {
+        "standard": "ENF级18mm生态实木多层免漆板柜体+同色PUR封边",
+        "premium": "18mm优等实木多层免漆柜体+18mm厚背板+三合一隐形连接",
+        "luxury": "进口爱格/克诺斯邦F4星板材+激光无缝封边内胆柜体"
+      }
+    },
+    "mw_door_projection": {
+      "pillar": "millwork",
+      "category": "定制柜投影门板",
+      "title": "实木复合混油/天然木皮造型柜门[按立面投影计价]",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 45.0,
+          "aux": 0.0,
+          "main": 780.0
+        },
+        "premium": {
+          "labor": 68.0,
+          "aux": 0.0,
+          "main": 1240.0
+        },
+        "luxury": {
+          "labor": 110.0,
+          "aux": 0.0,
+          "main": 2480.0
+        }
+      },
+      "spec_notes": {
+        "standard": "22mm高密基材PET/吸塑造型平开门板",
+        "premium": "22mm实木复合混油烤漆/60丝天然木皮抽槽造型柜门",
+        "luxury": "高定实木复合多道钢琴混油/FAS级天然木皮拼花柜门"
+      }
+    },
+    "mw_exposed_panel": {
+      "pillar": "millwork",
+      "category": "定制柜见光收口",
+      "title": "同色实木复合混油见光侧封板及顶底收口板",
+      "unit": "㎡",
+      "tiers": {
+        "standard": {
+          "labor": 35.0,
+          "aux": 0.0,
+          "main": 480.0
+        },
+        "premium": {
+          "labor": 50.0,
+          "aux": 0.0,
+          "main": 760.0
+        },
+        "luxury": {
+          "labor": 80.0,
+          "aux": 0.0,
+          "main": 1380.0
+        }
+      },
+      "spec_notes": {
+        "standard": "18mm同色饰面见光侧板及顶底收口条",
+        "premium": "18mm实木复合混油烤漆见光侧板/顶底板/开放格套板",
+        "luxury": "高定六面同色混油木皮整装见光护板及弧形收口板"
+      }
+    },
+    "mw_kitchen_lower_lin": {
+      "pillar": "millwork",
+      "category": "定制橱柜延米",
+      "title": "中厨实木多层防潮地柜+混油/烤漆柜门[按延米，台面单列]",
+      "unit": "m",
+      "tiers": {
+        "standard": {
+          "labor": 160.0,
+          "aux": 0.0,
+          "main": 2240.0
+        },
+        "premium": {
+          "labor": 220.0,
+          "aux": 0.0,
+          "main": 3980.0
+        },
+        "luxury": {
+          "labor": 320.0,
+          "aux": 0.0,
+          "main": 6880.0
+        }
+      },
+      "spec_notes": {
+        "standard": "ENF防潮多层地柜+水槽铝箔底板+双饰面门板",
+        "premium": "实木多层免漆防潮柜体+实木复合混油柜门+悍高碗碟/调味拉篮配齐",
+        "luxury": "高定全防潮水槽舱地柜+混油/Fenix门板+进口百隆全套抽拉系统"
+      }
+    },
+    "mw_kitchen_upper_lin": {
+      "pillar": "millwork",
+      "category": "定制橱柜延米",
+      "title": "中厨实木多层防潮吊柜+混油/玻璃柜门[按延米]",
+      "unit": "m",
+      "tiers": {
+        "standard": {
+          "labor": 130.0,
+          "aux": 0.0,
+          "main": 1750.0
+        },
+        "premium": {
+          "labor": 180.0,
+          "aux": 0.0,
+          "main": 3220.0
+        },
+        "luxury": {
+          "labor": 260.0,
+          "aux": 0.0,
+          "main": 5440.0
+        }
+      },
+      "spec_notes": {
+        "standard": "ENF防潮多层吊柜+重型隐藏吊码+免拉手下挂",
+        "premium": "实木多层免漆吊柜+实木复合混油/超白玻造型门板",
+        "luxury": "高定混油木皮同色底板吊柜+电动上翻/重型防脱吊码"
+      }
+    },
+    "mw_kitchen_tall_lin": {
+      "pillar": "millwork",
+      "category": "定制橱柜延米",
+      "title": "中厨嵌入式电器高柜/高深拉篮储物高柜[按延米]",
+      "unit": "m",
+      "tiers": {
+        "standard": {
+          "labor": 260.0,
+          "aux": 0.0,
+          "main": 4640.0
+        },
+        "premium": {
+          "labor": 360.0,
+          "aux": 0.0,
+          "main": 8840.0
+        },
+        "luxury": {
+          "labor": 520.0,
+          "aux": 0.0,
+          "main": 14680.0
+        }
+      },
+      "spec_notes": {
+        "standard": "2.4m通顶多层板电器高柜含散热风道",
+        "premium": "通顶实木多层柜体+实木复合混油门+悍高希勒高深拉篮组件",
+        "luxury": "高定嵌入式厨电高柜系统+进口凯斯宝玛连动高深拉篮"
+      }
+    }
+  }
+}

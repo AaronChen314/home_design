@@ -83,6 +83,7 @@ def assemble_project_quotation(
     rate_card: dict[str, RateEntry], hardscape_lines: list[RawTakeoffLine],
     cab_units: list[CabinetUnitTakeoff], millwork_lines: list[RawTakeoffLine], *,
     active_tier: QuoteTier = "premium", management_fee_pct: float = 6.0, tax_pct: float = 3.38,
+    city: str = "上海", profile_name: str = "default", scope_notes: dict[str, list[str]] | None = None,
 ) -> ProjectQuotation:
     """Aggregate takeoff quantities and 3-tier Shanghai rate card into a deterministic ProjectQuotation."""
     cab_map = {cu.item_id: cu for cu in cab_units}
@@ -178,13 +179,13 @@ def assemble_project_quotation(
         })
 
     return ProjectQuotation(
-        variant_id=variant_id, active_tier=active_tier, palette_name=palette_name,
+        city=city, profile_name=profile_name, variant_id=variant_id, active_tier=active_tier, palette_name=palette_name,
         net_floor_area_m2=round(float(net_floor_area_m2), 2), hardscape_half_pack_total=hs_total,
         main_material_total=mm_total, millwork_base_total=mw_base, millwork_addon_total=mw_addon,
         millwork_total=mw_total, direct_engineering_total=direct_total,
         management_fee_pct=management_fee_pct, management_fee=mgmt_fee, tax_pct=tax_pct, tax_amount=tax_amt,
-        grand_total=grand_total, unit_cost_per_m2=unit_m2, tier_direct_totals=tier_direct_totals,
-        room_totals=room_totals, cabinets=cabinets, lines=priced_lines,
+        grand_total=grand_total, unit_cost_per_m2=unit_m2, scope_notes=scope_notes or {},
+        tier_direct_totals=tier_direct_totals, room_totals=room_totals, cabinets=cabinets, lines=priced_lines,
     )
 
 
@@ -226,39 +227,55 @@ def export_quotation_files(quote: ProjectQuotation, out_dir: Path) -> dict[str, 
 
 
 def run_shanghai_quotation(
-    state_path: Path, out_dir: Path, *, tier: QuoteTier = "premium",
-    custom_rates_json: Path | None = None, management_fee_pct: float = 6.0, tax_pct: float = 3.38,
+    state_path: Path, out_dir: Path, *, tier: QuoteTier | None = "premium",
+    custom_rates_json: Path | None = None, profile_json: Path | None = None,
+    management_fee_pct: float | None = 6.0, tax_pct: float | None = 3.38,
 ) -> dict[str, object]:
-    """End-to-end Shanghai quotation runner: solve scene -> takeoff -> 3-tier price -> CSV/JSON/HTML."""
+    """End-to-end universal/Shanghai quotation runner: solve scene -> takeoff -> profile/rates -> CSV/JSON/HTML."""
     from shapely.geometry import Polygon
 
     from hd.quotation.millwork_takeoff import compute_millwork_takeoff
-    from hd.quotation.rate_card_sh import load_shanghai_rate_card
+    from hd.quotation.profile import load_quote_profile, load_universal_rate_card
+    from hd.quotation.profile_adjust import apply_discount_to_rate_card, apply_profile_to_takeoff
     from hd.quotation.takeoff import compute_hardscape_and_material_takeoff
     from hd.spatial.solver import load_scene, solve_scene
 
     scene = solve_scene(load_scene(state_path.resolve()))
-    rc_params = list(inspect.signature(load_shanghai_rate_card).parameters.values())
-    if custom_rates_json is None or not rc_params:
-        rate_card = load_shanghai_rate_card()
-    elif rc_params[0].kind == inspect.Parameter.KEYWORD_ONLY:
-        rate_card = load_shanghai_rate_card(**{rc_params[0].name: custom_rates_json})
-    else:
-        rate_card = load_shanghai_rate_card(custom_rates_json)
-
+    rate_card, card_meta = load_universal_rate_card(custom_rates_json)
     hs_lines = compute_hardscape_and_material_takeoff(scene)
-    mw_params = inspect.signature(compute_millwork_takeoff).parameters
-    cab_units, mw_lines = compute_millwork_takeoff(scene, out_dir=out_dir.resolve()) if "out_dir" in mw_params else compute_millwork_takeoff(scene)
+    cab_units, mw_lines = compute_millwork_takeoff(scene)
+
+    city, prof_name, scope_notes = str(card_meta.get("region") or "上海"), "default", {}
+    eff_tier: QuoteTier = tier or "premium"
+    eff_mgmt = 6.0 if management_fee_pct is None else management_fee_pct
+    eff_tax = 3.38 if tax_pct is None else tax_pct
+
+    if profile_json is not None:
+        prof = load_quote_profile(profile_json)
+        prof_name = prof.profile_name
+        city = str(card_meta.get("region") or prof.commercial_terms.region or "上海")
+        if tier is None and prof.commercial_terms.active_tier is not None:
+            eff_tier = prof.commercial_terms.active_tier
+        if management_fee_pct is None and prof.commercial_terms.management_fee_pct is not None:
+            eff_mgmt = prof.commercial_terms.management_fee_pct
+        if tax_pct is None and prof.commercial_terms.tax_pct is not None:
+            eff_tax = prof.commercial_terms.tax_pct
+        rate_card = apply_discount_to_rate_card(rate_card, prof.commercial_terms.discount_factor)
+        hs_lines, cab_units, mw_lines, scope_notes = apply_profile_to_takeoff(scene, hs_lines, cab_units, mw_lines, rate_card, prof)
+
+    if scene.base_shell.underlay_meta and scene.base_shell.underlay_meta.quality_grade == "estimated_scale":
+        scope_notes.setdefault("scale_warning", []).append("当前户型底图为无尺寸估算比例（estimated_scale），本预算仅作前期参考，开工前须现场复尺")
     rooms_meta = [(r.id, r.name, round(Polygon(r.polygon).area / 1_000_000.0, 2)) for r in scene.rooms]
     net_area = round(sum(a for _, _, a in rooms_meta), 2)
     quote = assemble_project_quotation(
         scene.variant.variant_id, scene.variant.style.palette_name, net_area, rooms_meta,
         rate_card, hs_lines, cab_units, mw_lines,
-        active_tier=tier, management_fee_pct=management_fee_pct, tax_pct=tax_pct,
+        active_tier=eff_tier, management_fee_pct=eff_mgmt, tax_pct=eff_tax,
+        city=city, profile_name=prof_name, scope_notes=scope_notes,
     )
     files = export_quotation_files(quote, out_dir.resolve())
     return {
-        "ok": True, "city": quote.city, "variant_id": quote.variant_id, "tier": quote.active_tier,
+        "ok": True, "city": quote.city, "profile": quote.profile_name, "variant_id": quote.variant_id, "tier": quote.active_tier,
         "net_floor_area_m2": quote.net_floor_area_m2, "hardscape_total": quote.hardscape_half_pack_total,
         "main_material_total": quote.main_material_total, "millwork_total": quote.millwork_total,
         "direct_total": quote.direct_engineering_total, "grand_total": quote.grand_total,
@@ -267,3 +284,6 @@ def run_shanghai_quotation(
         "workbench_html": files["workbench_html"], "summary_csv": files["summary_csv"],
         "millwork_csv": files["millwork_csv"], "quote_json": files["quote_json"],
     }
+
+
+run_project_quotation = run_shanghai_quotation

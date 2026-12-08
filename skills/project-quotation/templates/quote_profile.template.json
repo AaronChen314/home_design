@@ -1,0 +1,38 @@
+{
+  "profile_name": "universal_residential_baseline",
+  "scope_switches": {
+    "house_condition": "new_build_rough",
+    "exterior_window_mode": "exclude",
+    "include_mep_equipment": false
+  },
+  "craft_factors": {
+    "wood_floor_waste_factor": 1.08,
+    "skirting_waste_factor": 1.12,
+    "wet_tile_waste_factor": 1.10,
+    "aux_wet_wall_tile_ratio": 0.50,
+    "sill_ear_mm": 35.0,
+    "threshold_mode": "wet_and_entry_only",
+    "dry_wall_feature_finish_ratio": 0.08,
+    "include_archway_casings": true,
+    "include_window_casings": false,
+    "include_door_overheight": true,
+    "door_overheight_threshold_mm": 2200.0,
+    "include_gypsum_moulding": false,
+    "include_floor_drains": true,
+    "include_concealed_valve_install": false
+  },
+  "millwork_pricing": {
+    "paradigm": "projection_plus_addons",
+    "carcass_unfold_factor": 3.8,
+    "cabinet_ceiling_cap_mm": 2430.0,
+    "reclassify_as_wall_panel_ids": [],
+    "suppress_stone_top_ids": []
+  },
+  "commercial_terms": {
+    "region": "上海",
+    "active_tier": "premium",
+    "discount_factor": 1.0,
+    "management_fee_pct": 6.0,
+    "tax_pct": 3.38
+  }
+}
