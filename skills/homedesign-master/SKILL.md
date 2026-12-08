@@ -30,9 +30,10 @@ description: 全平层家装设计标准作业流与 `hd` CLI 工具编排总纲
    - 运行 `hd solve-check variants/<v>/state.json` 修正所有平面净距与三维竖向规则（含 `CABINET_NEAR_SOFFIT_GAP`、`WALL_CABINET_BLOCKS_WINDOW`、`VERTICAL_3D_OVERLAP`）至 `0 errors, 0 warnings`。
    - **硬性门禁**：阅读 [cad-visual-qa](../cad-visual-qa/SKILL.md)，运行 `hd overlay <raw.dwg|dxf> --sheet <id> --base base/base_shell.json --state variants/<v>/state.json -o variants/<v>/overlay/`，同时检查 `layout_overlay.png`、`q1_nw..q4_se.png` 与 **`unmodeled_diff.png`**，确保户内无遗漏台面、背景墙、淋浴屏/花洒或窗帘。
 
-5. **立面标高与 2D 木作展开图防漏门禁（门禁三：标高与吊柜/镜柜零遗漏）**
-   - 阅读 [elevation-and-3d-staging](../elevation-and-3d-staging/SKILL.md)，运行 `hd elevation-map base/base_shell.json -o base/` 生成 `elevation_markers.png`，核对层高与全部门窗离地/顶标高。
+5. **立面标高、水电国标审计与独立盲审门禁（门禁三 & 门禁三·五：吊柜/水电零遗漏 + 盲审放行）**
+   - 阅读 [elevation-and-3d-staging](../elevation-and-3d-staging/SKILL.md) 与 [mep-rules](../mep-rules/SKILL.md)，运行 `hd elevation-map base/base_shell.json -o base/` 生成 `elevation_markers.png`，核对层高与全部门窗离地/顶标高；完成 `state.json` 的 `mep`（`points` + `circuits`）点位落盘并重跑 `hd solve-check` 确认国标水电与跨专业冲突（`MEP_*`）0 报错。
    - **硬性防漏门禁**：在构建 3D 前必跑 `hd millwork-elevations variants/<v>/state.json -o variants/<v>/elevations/`，检查各房间 2D 木作立面展开图：确认高柜严丝合缝齐边吊 `SOFFIT`、**厨房/西厨/书房顶部吊柜与卫生间镜柜零遗漏**、`D=350` 浅上柜退台层次清晰且不挡窗洞。
+   - **独立盲审门禁（推荐必走）**：阅读 [plans-examiner](../plans-examiner/SKILL.md)，由外部 Harness 唤起**不继承设计对话的独立只读审图子 Agent**，对照中国国标与可施工性清单盲审平面/立面/水电产物；若裁决 `REJECT`，按 `L0 → L3` 优先级用 `hd item-patch` 闭环修正至 `PASS` 后再进入下一步。
 
 6. **白模先行四阶 3D 光追审片（门禁四：先锁白模几何、后上照片级 4K PBR 与 AgX/IES 光影）**
    - 阅读 [clay-first-pbr-staging](../clay-first-pbr-staging/SKILL.md) 及深度工艺参数速查手册 [photoreal_3d_craft.md](../clay-first-pbr-staging/photoreal_3d_craft.md)，严格按四阶递进执行 `hd render-suite`：

@@ -15,6 +15,7 @@ from hd.spatial.rules.clearance import (
 )
 from hd.spatial.rules.dim_chains import check_dim_chains
 from hd.spatial.rules.ergo_extra import check_ergo_extra_rules
+from hd.spatial.rules.mep_cross_trade import check_mep_cross_trade_rules
 from hd.spatial.rules.mep_rules import check_mep_rules
 from hd.spatial.rules.vertical_3d import check_vertical_3d_rules
 from hd.spatial.rules.wall_integrity import (
@@ -49,6 +50,7 @@ def validate_scene(scene: ResolvedScene) -> list[DiagnosticIssue]:
     issues.extend(check_ergo_extra_rules(scene))
     issues.extend(check_dim_chains(scene))
     issues.extend(check_mep_rules(scene))
+    issues.extend(check_mep_cross_trade_rules(scene))
     return issues
 
 
