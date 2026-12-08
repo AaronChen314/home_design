@@ -45,10 +45,11 @@ description: 原始 CAD 标高/梁线自动提取（`elevation_hints`）、3D �
        hd render-suite variants/<v>/state.json --stage clay -o variants/<v>/renders_clay/
        hd render-suite variants/<v>/state.json --stage cutaway -o variants/<v>/renders_cutaway/
 
-       # 2. 硬装锁定后，一键跑全屋鸟瞰 + 各房间 4K 微观 PBR + AgX + 三级 IES 扇形洗墙光追成片（默认 --samples 32，成片推荐 64；可用 --rooms 指定房间）
+       # 2. 硬装锁定后，一键跑全屋鸟瞰 + 各房间 4K 微观 PBR + AgX + 三级 IES 扇形洗墙光追成片（默认 --samples 32，成片推荐 64；可用 --camera-style <auto|diagonal|axial|reverse|intimate> 与 --angles-per-room <1|2|3> 一键产出多角度杂志漫游大片）
        hd render-suite variants/<v>/state.json --stage pbr --samples 64 -o variants/<v>/renders_pbr/
+       hd render-suite variants/<v>/state.json --stage pbr --camera-style diagonal --angles-per-room 2 --samples 64 -o variants/<v>/renders_multi_angle_pbr/
        ```
-     - `hd render-suite` 会自动构建 `scene.blend`（含 `1.5~2.5mm` 硬装圆角倒角、`2.0mm` 柜门工艺暗缝与 `assets_library/` 原生 `.blend/.glb` 高模软装回退装配）、计算防穿模两点透视机位（`shift_y = -0.05`）、沿外窗外法线朝室外偏移 `650mm` 布置隐形窗户补光板（Window Portals）、自动布设天花与书柜/壁龛三级 `2700K~2850K` `.ies` 光域网，并挂载共享 `textures_library/` **4K/3K 微观法线/粗糙度贴图**、物理 `Translucent` 透光纱帘、`AgX` 胶片色调与 `sunny_park_2k.hdr` 实景阳光外景。
+     - `hd render-suite` 会自动构建 `scene.blend`（含 `1.5~2.5mm` 硬装圆角倒角、一体成型 `CounterMono_*` 无缝 L/U 台面、`2.0mm` 柜门工艺暗缝与 `assets_library/` 原生 `.blend/.glb` 高模软装回退装配）、按 `--camera-style` 与 `--angles-per-room` 计算 `>=55°` 方位角分离的多角度防穿模两点透视机位、沿外窗外法线朝室外偏移 `650mm` 布置隐形窗户补光板（Window Portals）、自动布设天花与书柜/壁龛三级 `2700K~2850K` `.ies` 光域网，并挂载共享 `textures_library/` **4K/3K 微观法线/粗糙度贴图**、物理 `Translucent` 透光纱帘、`AgX` 胶片色调与 `sunny_park_2k.hdr` 实景阳光外景。
 3. **底层单图精细补拍（按需使用）**：
-   - 当仅需单独重建 `.blend` 或针对某单一视角微调采样补拍时，仍可直接调用 `hd blender-build <state.json> -o scene.blend` 与 `hd blender-render <scene.blend> --resolved <resolved.json> --view <room_id|birdseye> --mode <draft|final> -o <out.png>`。
+   - 当仅需单独重建 `.blend` 或针对某单一视角/风格（`--angle <auto|diagonal|axial|reverse|intimate>`）微调采样补拍时，仍可直接调用 `hd blender-build <state.json> -o scene.blend` 与 `hd blender-render <scene.blend> --resolved <resolved.json> --view <room_id|birdseye> --angle diagonal --mode <draft|final> -o <out.png>`。
    - 每次渲染完成后必须逐张目视审片，确认无窗帘过曝条纹、无共面 Z-Fighting 黑斑、无镜头贴墙遮挡后再交付。
