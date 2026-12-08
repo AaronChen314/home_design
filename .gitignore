@@ -19,6 +19,11 @@ _ph_raw/
 # Real user housing workspaces
 projects/
 
+# Generated binary asset, texture, and benchmark outputs
+assets_library/
+textures_library/
+.bench/
+
 # Test project data & intermediate outputs (keep tests/*.py tracked)
 tests/*
 !tests/*.py
