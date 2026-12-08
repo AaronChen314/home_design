@@ -18,6 +18,10 @@ dependencies = [
 dev = [
   "pytest>=8.0",
 ]
+ingest = [
+  "pillow>=10.0",
+  "pymupdf>=1.24",
+]
 
 [project.scripts]
 hd = "hd.cli:main"

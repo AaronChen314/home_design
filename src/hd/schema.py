@@ -6,6 +6,21 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from hd.schema_ext import (
+    DimChainSpec,
+    MepCircuit,
+    MepKind,
+    MepPoint,
+    MepSpec,
+    MepSystem,
+    QualityGrade,
+    RoomLightingSpec,
+    RoomTileSpec,
+    TilePattern,
+    UncertaintyNote,
+    UnderlayMeta,
+)
+
 Point2D = tuple[float, float]
 ItemSymbol = Literal[
     "curtain",
@@ -40,6 +55,8 @@ class Wall(BaseModel):
     load_bearing: bool = False
     room_ids: list[str] = Field(default_factory=list)
     polygon_mm: Optional[list[Point2D]] = None
+    flush: Optional[Literal["left", "right", "center"]] = None
+    bearing_source: Optional[Literal["cad_hatch", "inferred", "confirmed"]] = None
 
 
 class Opening(BaseModel):
@@ -53,6 +70,7 @@ class Opening(BaseModel):
     height_mm: float = Field(gt=0.0)
     sill_mm: float = Field(default=0.0, ge=0.0)
     swing: Literal["in_left", "in_right", "out_left", "out_right", "none"] = "none"
+    unsure: Optional[bool] = None
 
 
 class FixedObstacle(BaseModel):
@@ -75,6 +93,9 @@ class RoomPoly(BaseModel):
     name: str
     polygon: list[Point2D] = Field(min_length=3)
     floor_material: Optional[str] = None
+    expected_area_m2: Optional[float] = Field(default=None, gt=0.0)
+    lighting: Optional[RoomLightingSpec] = None
+    tile: Optional[RoomTileSpec] = None
 
 
 class BaseShell(BaseModel):
@@ -89,6 +110,9 @@ class BaseShell(BaseModel):
     openings: list[Opening] = Field(default_factory=list)
     fixed_obstacles: list[FixedObstacle] = Field(default_factory=list)
     rooms: list[RoomPoly] = Field(default_factory=list)
+    dim_chains: Optional[list[DimChainSpec]] = None
+    uncertainties: Optional[list[UncertaintyNote]] = None
+    underlay_meta: Optional[UnderlayMeta] = None
 
 
 class Transform3D(BaseModel):
@@ -226,6 +250,8 @@ class VariantState(BaseModel):
     rooms: list[RoomPoly] = Field(default_factory=list)
     style: StyleSpec = Field(default_factory=StyleSpec)
     items: list[SceneItem] = Field(default_factory=list)
+    mep: Optional[MepSpec] = None
+    uncertainties: Optional[list[UncertaintyNote]] = None
 
 
 class DiagnosticIssue(BaseModel):

@@ -11,6 +11,8 @@ from shapely.geometry import Polygon
 
 from hd.blender.hardscape_prep import WET_KEYS, build_hardscape_data
 from hd.dwg.converter import find_oda_converter
+from hd.exporters.dwg_dims import add_wall_hatch, draw_gb_axes_and_dims, draw_opening_schedule, setup_gb_standards
+from hd.exporters.dwg_mep_sheet import MEP_SHEET_TITLE, draw_mep_sheet, setup_mep_layers
 from hd.schema import Opening, Wall
 from hd.spatial.geom import door_swing_polygon, item_polygon, wall_polygon, wall_unit_vectors
 from hd.spatial.solver import ResolvedScene
@@ -71,7 +73,7 @@ def _scene_bbox(scene: ResolvedScene) -> tuple[float, float, float, float]:
 
 def _draw_sheet_frame(msp, bbox: tuple[float, float, float, float], dx: float, title: str, meta: str) -> None:
     min_x, min_y, max_x, max_y = bbox
-    x0, y0, x1, y1 = min_x + dx - 900.0, min_y - 1850.0, max_x + dx + 900.0, max_y + 900.0
+    x0, y0, x1, y1 = min_x + dx - 2100.0, min_y - 2650.0, max_x + dx + 2600.0, max_y + 1100.0
     msp.add_lwpolyline([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], close=True, dxfattribs={"layer": "A-FRAME"})
     msp.add_lwpolyline([(x0 + 80, y0 + 80), (x1 - 80, y0 + 80), (x1 - 80, y1 - 80), (x0 + 80, y1 - 80)], close=True, dxfattribs={"layer": "A-FRAME"})
     bar_y = y0 + 780.0
@@ -132,12 +134,19 @@ def export_5sheet_construction_dxf(scene: ResolvedScene, out_dir: Path) -> dict[
             if ltype:
                 attrs["linetype"] = ltype
             doc.layers.add(lname, **attrs)
+    setup_gb_standards(doc)
 
     msp = doc.modelspace()
     bbox = _scene_bbox(scene)
-    step_x = (max(1000.0, bbox[2] - bbox[0]) + 4500.0)
+    step_x = (max(1000.0, bbox[2] - bbox[0]) + 5600.0)
     meta = f"{scene.base_shell.project_name} | {scene.variant.variant_id} | SCALE 1:1 (mm)"
-    for idx, title in enumerate(SHEET_TITLES):
+    if scene.base_shell.underlay_meta and scene.base_shell.underlay_meta.quality_grade == "estimated_scale":
+        meta += " | [估算比例，开工前须现场复尺]"
+    has_mep = bool(scene.variant.mep and (scene.variant.mep.points or scene.variant.mep.circuits))
+    titles = [*SHEET_TITLES, MEP_SHEET_TITLE] if has_mep else list(SHEET_TITLES)
+    if has_mep:
+        setup_mep_layers(doc)
+    for idx, title in enumerate(titles):
         _draw_sheet_frame(msp, bbox, step_x * idx, title, meta)
 
     # Sheet 01: 01_原始结构图
@@ -145,7 +154,12 @@ def export_5sheet_construction_dxf(scene: ResolvedScene, out_dir: Path) -> dict[
     base_wmap = {w.id: w for w in scene.base_shell.walls}
     for wall in scene.base_shell.walls:
         lay = "A-WALL-BEAR" if wall.load_bearing else "A-WALL-ORIG"
-        msp.add_lwpolyline(_shift_pts(list(wall_polygon(wall).exterior.coords), dx0), close=True, dxfattribs={"layer": lay})
+        wpts = _shift_pts(list(wall_polygon(wall).exterior.coords), dx0)
+        msp.add_lwpolyline(wpts, close=True, dxfattribs={"layer": lay})
+        if wall.load_bearing:
+            add_wall_hatch(msp, wpts, pattern="SOLID", color=8)
+    draw_gb_axes_and_dims(msp, scene.base_shell.walls, scene.base_shell.openings, bbox, dx0)
+    draw_opening_schedule(msp, scene.base_shell.openings, bbox, dx0)
     for obs in scene.base_shell.fixed_obstacles:
         cx, cy = obs.center[0] + dx0, obs.center[1]
         hw, hd = obs.width_mm / 2.0, obs.depth_mm / 2.0
@@ -185,12 +199,16 @@ def export_5sheet_construction_dxf(scene: ResolvedScene, out_dir: Path) -> dict[
         msp.add_text(f"拆除墙 L={round(wlen)}", height=120.0, dxfattribs={"layer": "A-ANNO", "insert": ((wall.start[0] + wall.end[0]) / 2.0 + dx1, (wall.start[1] + wall.end[1]) / 2.0)})
     for wall in scene.variant.new_walls:
         wlen, _, _, _, _ = wall_unit_vectors(wall)
-        msp.add_lwpolyline(_shift_pts(list(wall_polygon(wall).exterior.coords), dx1), close=True, dxfattribs={"layer": "A-WALL-NEW"})
+        npts = _shift_pts(list(wall_polygon(wall).exterior.coords), dx1)
+        msp.add_lwpolyline(npts, close=True, dxfattribs={"layer": "A-WALL-NEW"})
+        add_wall_hatch(msp, npts, pattern="ANSI31", color=4, scale=22.0)
         msp.add_text(f"新建墙 L={round(wlen)}", height=125.0, dxfattribs={"layer": "A-ANNO", "insert": ((wall.start[0] + wall.end[0]) / 2.0 + dx1 - 200.0, (wall.start[1] + wall.end[1]) / 2.0 + 90.0)})
 
     # Sheet 03: 03_平面布置图
     dx2 = step_x * 2
     _draw_active_shell(msp, scene, dx2, with_swings=True)
+    draw_gb_axes_and_dims(msp, scene.active_walls, scene.active_openings, bbox, dx2)
+    draw_opening_schedule(msp, scene.active_openings, bbox, dx2)
     for item in scene.items:
         is_cab = item.category in {"wardrobe", "cabinet"} or item.lod200 is not None
         lay = "I-CABINET" if is_cab else "I-FURN"
@@ -256,11 +274,16 @@ def export_5sheet_construction_dxf(scene: ResolvedScene, out_dir: Path) -> dict[
         mat = room.floor_material or ("750x1500防滑洞石砖" if is_wet else scene.variant.style.floor_material)
         msp.add_text(f"{room.name} | {mat} | {rpoly.area / 1e6:.1f}㎡", height=135.0, dxfattribs={"layer": "A-ANNO", "insert": (rx + dx4 - 360.0, ry)})
 
+    if has_mep:
+        dx5 = step_x * 5
+        _draw_active_shell(msp, scene, dx5, with_swings=True)
+        draw_mep_sheet(msp, scene, bbox, dx5)
+
     dxf_path = out_dir / f"{scene.variant.variant_id}_5sheets.dxf"
     doc.saveas(str(dxf_path))
     dwg_path = convert_dxf_to_dwg(dxf_path, out_dir, log_name="dxf2dwg_5sheets.log")
     return {
         "five_sheet_dxf_path": str(dxf_path),
         "five_sheet_dwg_path": str(dwg_path) if dwg_path else None,
-        "sheet_titles": list(SHEET_TITLES),
+        "sheet_titles": titles,
     }

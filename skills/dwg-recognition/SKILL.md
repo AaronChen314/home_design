@@ -40,3 +40,7 @@ description: 非标 CAD 图纸（一图多稿、动态块、乱图层、异形�
 ## 四、底图与方案双重叠图门禁
 - 底图完成后必跑 `hd overlay <raw.dwg|dxf> --sheet <id> --base base/base_shell.json [--gap 2000] -o base/overlay/` 核查四象限图（`wall_hatch_recall >= 0.98`）。
 - 方案完成后必跑 `hd overlay <raw.dwg|dxf> --sheet <id> --base base/base_shell.json --state variants/<v>/state.json [--gap 2000] -o variants/<v>/overlay/` 并按 [cad-visual-qa](../cad-visual-qa/SKILL.md) 核查 `unmodeled_diff.png`。
+
+## 五、尺寸链核对与不确定性显式沉淀（`dim_chains` & `uncertainties`）
+- **主干尺寸链录入**：将原图外围主干尺寸链写入 `BaseShell.dim_chains`（轴线尺寸标 `ref: "center"`，墙面/洞口净距标 `ref: "face"`），并在图上标注了房间面积时填写 `RoomPoly.expected_area_m2`。`hd solve-check` 会逐刻度对账并自动识别原图自身矛盾（`DIM_CHAIN_CONFLICT`）。
+- **不确定性显式打标**：图上无法 100% 确认的承重墙（如原图全墙涂黑）标 `Wall.bearing_source: "inferred"`，看不出窗台高/开向的洞口标 `Opening.unsure: true`，所有推断项与图纸自相矛盾项统一记录在 `BaseShell.uncertainties`，由 `hd bundle` 自动汇总进「待确认清单」。

@@ -5,6 +5,7 @@ from __future__ import annotations
 from shapely.geometry import LineString, Polygon
 
 from hd.blender.hardscape_prep import WET_KEYS, build_hardscape_data
+from hd.quotation.mep_takeoff import emit_structured_mep_takeoff
 from hd.quotation.models import RawTakeoffLine, RateEntry
 from hd.quotation.rate_card_sh import load_shanghai_rate_card
 from hd.schema import Opening, RoomPoly, SceneItem, Wall
@@ -96,27 +97,32 @@ def _emit_whole_house(lines: list[RawTakeoffLine], card: dict[str, RateEntry], s
         _add(lines, card, wh_id, wh_name, "hs_wall_new", *_wall_list_formula("新建隔墙", scene.variant.new_walls))
     tot, baths, kit_cnt = round(sum(areas.values()), 2), [r for r in scene.rooms if _is_bath(r.name)], sum(1 for r in scene.rooms if _is_kitchen(r.name))
     all_rids = [r.id for r in scene.rooms]
-    _add(lines, card, wh_id, wh_name, "hs_mep_plumb_elec", tot, f"全屋套内净面积合计 {tot:.2f}㎡（含{len(baths)}卫{kit_cnt}厨水电回路改造）", all_rids)
+    used_mep = emit_structured_mep_takeoff(lines, card, scene, tot, all_rids)
+    if not used_mep:
+        _add(lines, card, wh_id, wh_name, "hs_mep_plumb_elec", tot, f"全屋套内净面积合计 {tot:.2f}㎡（含{len(baths)}卫{kit_cnt}厨水电回路改造）", all_rids)
     pipes = [o for o in scene.base_shell.fixed_obstacles if o.kind in {"pipe", "shaft"}]
     if pipes:
         _add(lines, card, wh_id, wh_name, "hs_pipe_wrap", len(pipes), f"实测排污立管/管井封包 {len(pipes)} 根（{', '.join(o.id for o in pipes)}）", [o.id for o in pipes])
     elif baths:
         _add(lines, card, wh_id, wh_name, "hs_pipe_wrap", len(baths), f"按卫生间数保底包立管: {len(baths)}卫 × 1根/卫 = {len(baths)}根", [r.id for r in baths])
     _add(lines, card, wh_id, wh_name, "hs_protection_clean", tot, f"全屋套内净面积成品保护与精细开荒保洁 {tot:.2f}㎡", all_rids)
-    liv_cnt = sum(1 for r in scene.rooms if any(k in r.name.lower() for k in ("客", "餐", "living", "dining")))
-    wet_other = sum(1 for r in scene.rooms if _is_wet(r.name) and not _is_bath(r.name) and not _is_kitchen(r.name))
-    dry_other, apps = len(scene.rooms) - liv_cnt - kit_cnt - len(baths) - wet_other, [it.id for it in scene.items if it.category == "appliance"]
-    pts = liv_cnt * 12 + kit_cnt * 10 + (len(baths) + wet_other) * 5 + dry_other * 6 + len(apps)
-    parts = [lbl for cnt, lbl in ((liv_cnt, f"客餐厅{liv_cnt}间×12"), (kit_cnt, f"厨房{kit_cnt}间×10"), (len(baths) + wet_other, f"卫浴湿区{len(baths) + wet_other}间×5"), (dry_other, f"干区房廊{dry_other}间×6"), (len(apps), f"独立电器{len(apps)}台×1")) if cnt > 0]
-    _add(lines, card, wh_id, wh_name, "mm_switch_socket_pkg", pts, f"{' + '.join(parts)} = {pts}点位", all_rids + apps)
+    if not used_mep:
+        liv_cnt = sum(1 for r in scene.rooms if any(k in r.name.lower() for k in ("客", "餐", "living", "dining")))
+        wet_other = sum(1 for r in scene.rooms if _is_wet(r.name) and not _is_bath(r.name) and not _is_kitchen(r.name))
+        dry_other, apps = len(scene.rooms) - liv_cnt - kit_cnt - len(baths) - wet_other, [it.id for it in scene.items if it.category == "appliance"]
+        pts = liv_cnt * 12 + kit_cnt * 10 + (len(baths) + wet_other) * 5 + dry_other * 6 + len(apps)
+        parts = [lbl for cnt, lbl in ((liv_cnt, f"客餐厅{liv_cnt}间×12"), (kit_cnt, f"厨房{kit_cnt}间×10"), (len(baths) + wet_other, f"卫浴湿区{len(baths) + wet_other}间×5"), (dry_other, f"干区房廊{dry_other}间×6"), (len(apps), f"独立电器{len(apps)}台×1")) if cnt > 0]
+        _add(lines, card, wh_id, wh_name, "mm_switch_socket_pkg", pts, f"{' + '.join(parts)} = {pts}点位", all_rids + apps)
 
 
 def _emit_fixtures(lines: list[RawTakeoffLine], card: dict[str, RateEntry], rid: str, rname: str, items: list[SceneItem]) -> None:
     is_kit = _is_kitchen(rname)
     showers = [it for it in items if it.category not in _LOOSE_CATS and (it.symbol in {"shower_3panel", "shower_l", "shower_arc"} or "淋浴" in it.name)]
     if showers:
-        sh_m2, sids = round(sum((it.size_mm[0] * it.size_mm[2]) / 1e6 for it in showers), 2), [it.id for it in showers]
-        _add(lines, card, rid, rname, "mm_shower_enclosure", sh_m2, " + ".join(f"{it.id}({it.size_mm[0]/1000:.2f}×{it.size_mm[2]/1000:.2f}m)" for it in showers) + f" = {sh_m2:.2f}㎡", sids)
+        sh_m2 = round(sum((((it.size_mm[0] + it.size_mm[1]) if it.symbol in {"shower_l", "shower_arc"} else it.size_mm[0]) * it.size_mm[2]) / 1e6 for it in showers), 2)
+        sids = [it.id for it in showers]
+        sh_fml = " + ".join(f"{it.id}(({it.size_mm[0]/1000:.2f}+{it.size_mm[1]/1000:.2f})×{it.size_mm[2]/1000:.2f}m)" if it.symbol in {"shower_l", "shower_arc"} else f"{it.id}({it.size_mm[0]/1000:.2f}×{it.size_mm[2]/1000:.2f}m)" for it in showers) + f" = {sh_m2:.2f}㎡"
+        _add(lines, card, rid, rname, "mm_shower_enclosure", sh_m2, sh_fml, sids)
         _add(lines, card, rid, rname, "mm_shower_rain_set", len(showers), f"恒温雨淋花洒柱套装 {len(showers)} 套", sids)
     sh_set = {it.id for it in showers}
     toilets = [it for it in items if it.category == "sanitary" and it.id not in sh_set and any(k in it.name.lower() for k in ("马桶", "坐便", "toilet", "wc"))]
@@ -166,6 +172,7 @@ def compute_hardscape_and_material_takeoff(scene: ResolvedScene) -> list[RawTake
             primary_ops[prim].append((op, fbox, is_ext))
 
     ceil_map = {c["room_id"]: c for c in hs["ceilings"] if isinstance(c, dict)}  # type: ignore[index]
+    tile_stats_map = {fp["room_id"]: fp["tile_stats"] for fp in hs["floor_panels"] if isinstance(fp, dict) and fp.get("tile_stats")}  # type: ignore[index]
     room_items: dict[str, list[SceneItem]] = {r.id: [] for r in scene.rooms}
     for it in scene.items:
         if it.room_id in room_items:
@@ -197,17 +204,20 @@ def compute_hardscape_and_material_takeoff(scene: ResolvedScene) -> list[RawTake
 
         gross_w = round(perim_m * soffit_m, 2)
         min_w = round(gross_w * 0.15, 2)
-        occ_m2 = round(min(cab_occ + fw_m2 + fp_m2, max(0.0, max(min_w, gross_w - op_m2) - min_w)), 2)
+        cap_occ = max(0.0, max(min_w, gross_w - op_m2) - min_w)
+        occ_m2 = round(min(cab_occ + fw_m2 + fp_m2, cap_occ), 2)
+        putty_w = round(max(min_w, gross_w - op_m2 - min(fw_m2 + fp_m2, cap_occ)), 2)
         net_w = round(max(min_w, gross_w - op_m2 - occ_m2), 2)
 
         if not is_wet:
             _add(lines, card, rid, rname, "hs_floor_leveling", area_m2, f"干区地面找平按净面积 {area_m2:.2f}㎡", [rid])
             pq_m2 = round(area_m2 * 1.08, 2)
             _add(lines, card, rid, rname, "mm_wood_parquet", pq_m2, f"净面积{area_m2:.2f}㎡ × 1.08损耗 = {pq_m2:.2f}㎡", [rid])
-            sk_m = round(sum(Polygon(sk["ring"]).area / 12000.0 for sk in hs["skirtings"] if isinstance(sk, dict) and sk.get("room_id") == rid and len(sk.get("ring", [])) >= 3), 2)  # type: ignore[index]
-            _add(lines, card, rid, rname, "mm_skirting", sk_m, f"周长扣除门洞及落地柜体实测净长 {sk_m:.2f}m", [rid])
-            putty_m2 = round(net_w + area_m2, 2)
-            _add(lines, card, rid, rname, "hs_wall_ceil_putty", putty_m2, f"净墙面{net_w:.2f}㎡ + 顶面{area_m2:.2f}㎡ = {putty_m2:.2f}㎡", [rid])
+            sk_net = round(sum(Polygon(sk["ring"]).area / 12000.0 for sk in hs["skirtings"] if isinstance(sk, dict) and sk.get("room_id") == rid and len(sk.get("ring", [])) >= 3), 2)  # type: ignore[index]
+            sk_m = round(sk_net * 1.12, 2)
+            _add(lines, card, rid, rname, "mm_skirting", sk_m, f"周长扣除门洞及落地柜净长{sk_net:.2f}m × 1.12损耗 = {sk_m:.2f}m", [rid])
+            putty_m2 = round(putty_w + area_m2, 2)
+            _add(lines, card, rid, rname, "hs_wall_ceil_putty", putty_m2, f"满批基层墙面{putty_w:.2f}㎡(不扣柜背) + 顶面{area_m2:.2f}㎡ = {putty_m2:.2f}㎡", [rid])
             _add(lines, card, rid, rname, "hs_ceil_paint", area_m2, f"干区顶面防霉乳胶漆按净面积 {area_m2:.2f}㎡", [rid])
             _add(lines, card, rid, rname, "hs_wall_finish", net_w, f"墙周长{perim_m:.2f}m×高{soffit_m:.2f}m - 门窗{op_m2:.2f}㎡ - 柜体护墙遮挡{occ_m2:.2f}㎡ = {net_w:.2f}㎡", [rid])
         else:
@@ -218,8 +228,15 @@ def compute_hardscape_and_material_takeoff(scene: ResolvedScene) -> list[RawTake
             wt_m2 = net_w if (is_bath or is_kit) else round(net_w * 0.5, 2)
             wt_fml = f"墙周长{perim_m:.2f}m×高{soffit_m:.2f}m - 门窗{op_m2:.2f}㎡ - 柜体遮挡{occ_m2:.2f}㎡ = {wt_m2:.2f}㎡" if (is_bath or is_kit) else f"(净墙面{net_w:.2f}㎡) × 0.50半墙系数 = {wt_m2:.2f}㎡"
             _add(lines, card, rid, rname, "hs_tile_lay_wall", wt_m2, wt_fml, [rid])
-            slab_m2 = round((area_m2 + wt_m2) * 1.10, 2)
-            _add(lines, card, rid, rname, "mm_wet_slab_tile", slab_m2, f"(地砖{area_m2:.2f}㎡ + 墙砖{wt_m2:.2f}㎡) × 1.10损耗 = {slab_m2:.2f}㎡", [rid])
+            ts = tile_stats_map.get(rid)
+            if isinstance(ts, dict):
+                fl_m2 = max(area_m2, float(ts["tile_area_m2"]))
+                slab_m2 = round(fl_m2 + wt_m2 * 1.10, 2)
+                slab_fml = f"实排地砖({ts['whole_tiles']}整+{ts['cut_tiles']}切={fl_m2:.2f}㎡) + 墙砖{wt_m2:.2f}㎡×1.10 = {slab_m2:.2f}㎡"
+            else:
+                slab_m2 = round((area_m2 + wt_m2) * 1.10, 2)
+                slab_fml = f"(地砖{area_m2:.2f}㎡ + 墙砖{wt_m2:.2f}㎡) × 1.10损耗 = {slab_m2:.2f}㎡"
+            _add(lines, card, rid, rname, "mm_wet_slab_tile", slab_m2, slab_fml, [rid])
 
         if fp_ids:
             _add(lines, card, rid, rname, "mm_fireplace_stone", len(fp_ids), f"天然奢石壁炉专项造型 {len(fp_ids)} 套（{', '.join(fp_ids)}）", fp_ids)

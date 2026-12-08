@@ -26,6 +26,7 @@ from hd.exporters.to_bom import export_bom
 from hd.exporters.to_bundle import export_project_bundle, verify_bundle_integrity
 from hd.exporters.to_dwg import export_layered_dxf
 from hd.exporters.to_skp import export_skp_bridge, find_sketchup_binary
+from hd.ingest.prep import prep_non_cad_input
 from hd.millwork.pipeline import run_millwork_studio
 from hd.quotation.engine import run_shanghai_quotation
 from hd.spatial.room_slice import inspect_room_slice, patch_scene_item
@@ -43,6 +44,7 @@ def _emit(payload: dict[str, object]) -> None:
 
 def _cmd_doctor() -> int:
     deps = {pkg: (importlib.util.find_spec(pkg) is not None) for pkg in ("pydantic", "shapely", "ezdxf")}
+    opt_ingest = {pkg: (importlib.util.find_spec(pkg) is not None) for pkg in ("PIL", "fitz")}
     oda_bin, blender_bin = find_oda_converter(), find_blender_binary()
     hints: dict[str, str] = {}
     if oda_bin is None:
@@ -50,7 +52,7 @@ def _cmd_doctor() -> int:
     if blender_bin is None:
         hints["blender"] = blender_install_hint()
     payload: dict[str, object] = {
-        "ok": all(deps.values()), "python": sys.version.split()[0], "packages": deps,
+        "ok": all(deps.values()), "python": sys.version.split()[0], "packages": deps, "optional_ingest": opt_ingest,
         "binaries": {"oda_converter": oda_bin, "dwg2dxf": shutil.which("dwg2dxf"), "rsvg_convert": shutil.which("rsvg-convert"), "blender": blender_bin, "sketchup": find_sketchup_binary()},
         "install_hints": hints,
     }
@@ -171,7 +173,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "quote":
         out_dir = args.out_dir or (args.state_path.parent / "quotation")
-        _emit(run_shanghai_quotation(args.state_path, out_dir, tier=args.tier, custom_rates_json=args.rates, management_fee_pct=args.mgmt_pct, tax_pct=args.tax_pct))
+        _emit(run_shanghai_quotation(args.state_path, out_dir, tier=args.tier, custom_rates_json=args.rates, profile_json=args.profile, management_fee_pct=args.mgmt_pct, tax_pct=args.tax_pct))
+        return 0
+    if args.cmd == "ingest":
+        _emit(prep_non_cad_input(args.input_path, args.out_dir, page=args.page, dpi=args.dpi, corners=args.corners, aspect=args.aspect, grade=args.grade))
         return 0
     return 1
 

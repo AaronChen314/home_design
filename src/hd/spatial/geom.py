@@ -21,19 +21,29 @@ def wall_unit_vectors(wall: Wall) -> tuple[float, float, float, float, float]:
     return length, ux, uy, -uy, ux
 
 
+def _wall_normal_bounds(wall: Wall) -> tuple[float, float]:
+    """Return (pos_left_offset, neg_right_offset) along left normal respecting Wall.flush."""
+    t = wall.thickness_mm
+    if wall.flush == "left":
+        return (0.0, -t)
+    if wall.flush == "right":
+        return (t, 0.0)
+    return (t / 2.0, -t / 2.0)
+
+
 def wall_polygon(wall: Wall) -> Polygon:
     """Build rectangular (or custom polygon_mm) Shapely Polygon representing wall footprint."""
     if wall.polygon_mm and len(wall.polygon_mm) >= 3:
         return Polygon(wall.polygon_mm)
     length, ux, uy, nx, ny = wall_unit_vectors(wall)
-    half_t = wall.thickness_mm / 2.0
+    pos_n, neg_n = _wall_normal_bounds(wall)
     sx, sy = wall.start
     ex, ey = wall.end
     corners = [
-        (sx + nx * half_t, sy + ny * half_t),
-        (ex + nx * half_t, ey + ny * half_t),
-        (ex - nx * half_t, ey - ny * half_t),
-        (sx - nx * half_t, sy - ny * half_t),
+        (sx + nx * pos_n, sy + ny * pos_n),
+        (ex + nx * pos_n, ey + ny * pos_n),
+        (ex + nx * neg_n, ey + ny * neg_n),
+        (sx + nx * neg_n, sy + ny * neg_n),
     ]
     return Polygon(corners)
 
@@ -89,13 +99,14 @@ def door_swing_polygon(opening: Opening, wall: Wall, steps: int = 16) -> Polygon
     is_in = opening.swing.startswith("in_")
     is_left_hinge = opening.swing.endswith("_left")
     nx, ny = (lnx, lny) if is_in else (-lnx, -lny)
-    half_t = wall.thickness_mm / 2.0
+    pos_n, neg_n = _wall_normal_bounds(wall)
+    face_off = pos_n if is_in else (-neg_n)
 
     # Hinge lies on the swing-side face of the wall
     hinge_s = opening.offset_mm if is_left_hinge else (opening.offset_mm + opening.width_mm)
     leaf_dir_s = 1.0 if is_left_hinge else -1.0
-    hx = wall.start[0] + ux * hinge_s + nx * half_t
-    hy = wall.start[1] + uy * hinge_s + ny * half_t
+    hx = wall.start[0] + ux * hinge_s + nx * face_off
+    hy = wall.start[1] + uy * hinge_s + ny * face_off
 
     ang_closed = math.atan2(leaf_dir_s * uy, leaf_dir_s * ux)
     ang_open = math.atan2(ny, nx)

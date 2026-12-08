@@ -38,3 +38,9 @@ description: 室内空间人体工学、相对摆放与台面吸附原语（`on_
    - **`CABINET_NEAR_SOFFIT_GAP`（`warning`）**：顶面标高 `>= 1900mm` 的高柜/吊柜距房间边吊底面 `soffit_z_mm` 残留 `15~180mm` 尴尬积灰缝——应设 `lod200.align_top = "soffit"` 或补齐柜高；
    - **`WALL_CABINET_BLOCKS_WINDOW`（`warning`）**：安装标高 `z_mm >= 1000mm` 的悬挑吊柜在水平与竖向同时侵入外窗洞口，遮挡自然采光——应缩短柜宽、移出窗洞或改布无窗实墙；
    - **`VERTICAL_3D_OVERLAP`（`error`）**：同一房间内两个悬空构件（`z_mm > 50mm`，自动豁免窗帘/纱帘/地毯）发生真实三维体积穿插——必须错开安装标高 `z_mm` 或水平位移清零报错。
+4. **`hd solve-check` 扩展实用防呆规则（`ergo_extra` + `dim_chains` + 快照保护）**：
+   - **`TALL_ITEM_BLOCKS_WINDOW`（`warning`）**：落地高柜/冰箱/书架（顶高高于窗台）距窗洞 `400mm` 内遮挡采光；
+   - **`SLIDING_DOOR_BLOCKED`（`warning`）**：推拉门洞前 `400mm` 通行与轨道区被柜体或家电压住；
+   - **`CURTAIN_ZONE_BLOCKED`（`warning`）**：窗帘/纱帘前 `150mm` 内紧贴高于 `600mm` 的落地家具（自动豁免床头柜/飘窗台）；
+   - **`ROOM_AREA_MISMATCH`（`warning`）**：当 `RoomPoly.expected_area_m2` 已标注时，实测净面积误差超 `max(0.4㎡, 6%)` 自动报警，抓出两房漏墙合并或隔墙偏移；
+   - **`COUNT_DROP_WARNING`（`warning`）**：对比 `.snapshots/` 最新通过快照，若墙数或构件数骤减立即提醒，防止整文件改写误删。

@@ -12,10 +12,9 @@ description: 全平层家装设计标准作业流与 `hd` CLI 工具编排总纲
 
 ## 二、七步标准作业法（含四大硬性质量门禁）
 
-1. **一图多稿拆图与 1:1 结构底图对齐（门禁一：底图叠图复核）**
-   - 运行 `hd inspect-dwg <raw.dwg|dxf> -o inputs/`，查看 `inputs/sheets_index.png` 选定目标平面子图 `sheet_id`。
-   - 运行 `hd parse-dwg <raw.dwg|dxf> --sheet <id> -o base/parsed/`，阅读 [dwg-recognition](../dwg-recognition/SKILL.md) 核验 `fidelity_audit`（`is_1to1_mm: true` 且 `fidelity_ok: true`）并读取自动提取的 `elevation_hints`（原图层高/梁下/窗台标注与结构梁线），联合 `preview_1to1.png`、`annotated.png` 与 `candidates.json` 构建唯一只读底图 `base/base_shell.json`。
-   - **硬性门禁**：运行 `hd overlay <raw.dwg|dxf> --sheet <id> --base base/base_shell.json -o base/overlay/`，逐张检查 `q1_nw.png`～`q4_se.png`，确认承重墙填充、凹凸壁龛、多段飘窗/转角窗/弧窗及门扇开启方向 1:1 严丝合缝后再锁死底图。
+1. **一图多稿拆图与 1:1 结构底图对齐（门禁一：底图叠图复核 / 非标输入分流）**
+   - **DWG/DXF 输入**：运行 `hd inspect-dwg <raw.dwg|dxf> -o inputs/` 选定目标子图 `sheet_id`，运行 `hd parse-dwg` 并阅读 [dwg-recognition](../dwg-recognition/SKILL.md) 构建 `base/base_shell.json`（录入主干 `dim_chains` 与 `expected_area_m2`），过 `hd overlay` 四象限门禁；
+   - **非 DWG 输入（彩图 / 手机拍照 / PDF / 手绘草图）**：阅读 [image-pdf-ingestion](../image-pdf-ingestion/SKILL.md)，用 `hd ingest` 做极薄 EXIF 摆正/可选 4 点拉平/PDF 渲染后由 AI 直落 `base/base_shell.json`，显式标注 `underlay_meta.quality_grade` 与 `uncertainties`（非 `cad_1to1` 不强卡 CAD 召回门禁，改走 `dim_chains` + 面积对账）。
 
 2. **拆改锁定与主干动线校验**
    - 在 `variants/<variant_id>/state.json` 中填写 `demolished_wall_ids`、`new_walls`、`new_openings`（严禁拆除 `load_bearing: true` 承重墙）。
@@ -23,7 +22,7 @@ description: 全平层家装设计标准作业流与 `hd` CLI 工具编排总纲
 
 3. **全屋软硬装深化、共享白名单资产复用与低上下文微调**
    - 阅读 [interior-rules](../interior-rules/SKILL.md) 与 [furniture-3d-assets](../furniture-3d-assets/SKILL.md)：
-     - **活动家具优先查仓库共享白名单库 `assets_library/`**：先运行 `hd asset-library list` 与 `hd asset-library use`（34 件预核验家具/厨电/洁具/灯具/软装资产 `<10ms` 离线即取即用）；仅当共享库未覆盖时，再用 `hd asset-search` + `hd asset-fetch` 下载并检查 `hygiene_report.json` 与 `<asset_id>_quad_preview.png` 四向正交朝向图，严禁手绘方块拼凑沙发/床/椅；
+     - **活动家具与布艺绿植软装优先查仓库共享白名单库 `assets_library/`**：先运行 `hd asset-library list`（**41 件**预核验 `.blend/.glb` 双格式家具、厨电、洁具、灯具、布料褶皱床品/抱枕及自然绿植花艺资产，渲染器支持零拷贝自动回退 `<repo_root>/assets_library/`）；仅当共享库未覆盖时，再用 `scripts/build_soft_assets.py` 或 `hd asset-search` + `hd asset-fetch` 下载并检查 `hygiene_report.json` 与 `<asset_id>_quad_preview.png` 四向正交朝向图，**严禁用几何方块拼凑沙发、床品、抱枕、单椅或植物**；
      - **定制柜与硬装造型走参数化精描**：优先使用相对摆放原语（`against_wall`、`corner`、`in_front_of`、`beside_left/right`、`behind`、`on_top_of`、`in_opening`），显式声明 `symbol`、`lod200.front_style`、`lod200.align_top: "soffit"` 与竖向分舱 `lod200.bays`；连续 L/U 形地柜统一赋予 `*_counter` 的 `group_id`，斜墙楔形区使用 `polygon_mm`；
      - **单房间局部迭代省 90% 上下文 Token**：进入局部调优时，用 `hd room-view variants/<v>/state.json --room <room_id>` 查看约 30 行紧凑单房切片（墙洞、边吊标高、构件高程与单房诊断），并用 `hd item-patch variants/<v>/state.json --id <item_id> --set '{...}'` 执行增量深合并与自动复验，避免反复通读与重写整份大型 `state.json`。
 
@@ -35,15 +34,16 @@ description: 全平层家装设计标准作业流与 `hd` CLI 工具编排总纲
    - 阅读 [elevation-and-3d-staging](../elevation-and-3d-staging/SKILL.md)，运行 `hd elevation-map base/base_shell.json -o base/` 生成 `elevation_markers.png`，核对层高与全部门窗离地/顶标高。
    - **硬性防漏门禁**：在构建 3D 前必跑 `hd millwork-elevations variants/<v>/state.json -o variants/<v>/elevations/`，检查各房间 2D 木作立面展开图：确认高柜严丝合缝齐边吊 `SOFFIT`、**厨房/西厨/书房顶部吊柜与卫生间镜柜零遗漏**、`D=350` 浅上柜退台层次清晰且不挡窗洞。
 
-6. **白模先行四阶 3D 光追审片（门禁四：先锁白模几何、后上 PBR 光影）**
-   - 阅读 [clay-first-pbr-staging](../clay-first-pbr-staging/SKILL.md)，严格按四阶递进执行 `hd render-suite`：
+6. **白模先行四阶 3D 光追审片（门禁四：先锁白模几何、后上照片级 4K PBR 与 AgX/IES 光影）**
+   - 阅读 [clay-first-pbr-staging](../clay-first-pbr-staging/SKILL.md) 及深度工艺参数速查手册 [photoreal_3d_craft.md](../clay-first-pbr-staging/photoreal_3d_craft.md)，严格按四阶递进执行 `hd render-suite`：
      1. 先跑 `hd render-suite variants/<v>/state.json --stage clay` 与 `--stage cutaway`（10 秒出齐人视素白模与每间房正反双向俯视去顶剖切白模），零盲区核查吊顶压顶、柜体收口与台下盆开孔；
      2. 结合 `hd room-view` + `hd item-patch` 在白模阶段低成本闭环所有硬装几何调整；
      3. 通过 `hd palettes` 锚定风格色板（`old_money_emerald` / `french_cream` / `minimal_microcement` / `oriental_quiet_luxury` 或自定义色板 JSON）；
-     4. 运行 `hd render-suite variants/<v>/state.json --stage pbr [--samples 64]`（默认 `--samples 32`）输出 2K 多通道 PBR + 窗外实景 HDRI 光追成片与 `suite_gallery.html` 画廊，逐张目视审片。
+     4. 运行 `hd render-suite variants/<v>/state.json --stage pbr [--samples 64]`（默认 `--samples 32`）自动挂载 `1.5~2.5mm` 硬装圆角倒角、`2.0mm` 柜门暗缝、**4K/3K 微观多通道 PBR（`Sheen`/`Coat`/手工釉面砖）**、`AgX` 胶片色调、三级 `2700K~2850K` `.ies` 扇形洗墙光域网、物理 `Translucent` 透光纱帘与窗外实景 HDRI，输出光追成片与 `suite_gallery.html` 画廊并逐张目视审片。
 
 7. **独立单柜木作深化、上海三档全案报价、全套施工导出与零断链成品打包**
    - **独立单柜深化（可选按需）**：阅读 [millwork-studio](../millwork-studio/SKILL.md)，对重点定制柜运行 `hd millwork-studio --state variants/<v>/state.json -o variants/<v>/millwork_studio/`（全屋 LOD 200 与单柜 LOD 350 彻底解耦，产出独立三态棚拍、SketchUp 开关门双标签脚本、四合一木作总装 `.svg/.png/.dxf/.dwg` 与拆单 CSV，严守人工可复核交付边界）。
-   - **上海三档全案硬装·主材·定制报价（`hd quote`）**：运行 `hd quote variants/<v>/state.json [--tier <standard|premium|luxury>] [--rates <rates.json>] [--mgmt-pct 6.0] [--tax-pct 3.38] -o variants/<v>/quotation/`，基于实测几何工程量与上海 51 项三档定额拆解人工·辅材·主材并附算式溯源，输出双份 Excel 就绪 CSV、交互式网页工作台 `上海硬装主材定制报价工作台.html` 与 `quotation_shanghai.json`（详见 [sketchup-export-preview](../sketchup-export-preview/SKILL.md)）。
+   - **全案硬装·主材·定制报价与防漏复盘（`hd quote`）**：阅读 [project-quotation](../project-quotation/SKILL.md)，先对齐标段边界与 2D→3D 立面语义生成 `quote_profile.json`，再运行 `hd quote variants/<v>/state.json [--profile quote_profile.json] [--rates <rate_card.json>] [--tier <standard|premium|luxury>] -o variants/<v>/quotation/`，基于实测几何工程量与外部解耦定额包输出双份 Excel 就绪 CSV、交互式网页工作台及透明标段说明（详见 [project-quotation](../project-quotation/SKILL.md) 与 [sketchup-export-preview](../sketchup-export-preview/SKILL.md)）。
    - **全套施工与 SketchUp 导出**：阅读 [sketchup-export-preview](../sketchup-export-preview/SKILL.md)，运行 `hd export variants/<v>/state.json --format <dwg|skp|bom|quote|all> [--open-skp] -o variants/<v>/exports/`，同步产出 5 图联排施工 CAD（`<variant>_5sheets.dwg`）、6 大设计师图层 SketchUp 模型与报价级算量清单（`bom_quotation.csv`）。
-   - **零断链交付打包**：运行 `hd bundle variants/<v>/state.json -o variants/<v>/bundle/` 归集图纸、白模/PBR 画廊、全屋导出件与木作深化成果并执行引用完整性校验（支持 `hd bundle --verify-only <bundle_dir>` 独立复检），确保 **0 断链（0 broken links）**后正式交付。
+   - **水电点位与回路深化（按需纳入）**：阅读 [mep-rules](../mep-rules/SKILL.md)，在 `variants/<v>/state.json` 的 `mep` 中落盘开关、插座、灯具、给排水点位与配电回路，经 `hd solve-check` 清零水电施工规矩报警后，`hd export` 自动追加第 6 张 `06_水电点位与回路图`，`hd quote` 自动按实测点位算量。
+   - **零断链交付打包与待确认清单**：运行 `hd bundle variants/<v>/state.json -o variants/<v>/bundle/` 归集全套成果并执行引用完整性校验，自动在 `交付成果总览.md` 与 `全屋成果交互画册.html` 顶部汇总全部 `uncertainties` / `bearing_source="inferred"` / `Opening.unsure` / `estimated_scale` **「待确认清单」**与原图叠图对比滑块，确保 **0 断链**后正式交付。

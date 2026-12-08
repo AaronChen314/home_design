@@ -15,8 +15,8 @@ description: 全屋工程交付包编译（5 图联排标准施工 CAD `<variant
 # 一键导出 5 图联排 DWG + SketchUp 模型 + 报价级 BOM，并自动检测唤起本机 SketchUp
 hd export variants/<variant_id>/state.json --format all --open-skp -o variants/<variant_id>/exports/
 
-# 生成上海三档（standard / 默认 premium / luxury）硬装+主材+全屋定制预算单与交互工作台
-hd quote variants/<variant_id>/state.json --tier premium [--rates <rates.json>] [--mgmt-pct 6.0] [--tax-pct 3.38] -o variants/<variant_id>/quotation/
+# 生成三档（standard / 默认 premium / luxury）硬装+主材+全屋定制预算单（标段配置与防漏复盘详见 ../project-quotation/SKILL.md）
+hd quote variants/<variant_id>/state.json [--profile <quote_profile.json>] [--rates <rates.json>] [--tier premium] -o variants/<variant_id>/quotation/
 
 # 或随 hd export 逗号组合同步导出报价套件至 <exports_dir>/quotation/
 hd export variants/<variant_id>/state.json --format dwg,skp,bom,quote --open-skp -o variants/<variant_id>/exports/
@@ -43,13 +43,14 @@ hd bundle variants/<variant_id>/state.json -o variants/<variant_id>/bundle/
 - **语义材质自动合并去重（Semantic Material Deduplication）**：
   - `import_to_skp.rb` 会自动扫描并剥离 `.001`、`#2` 等实例编号后缀（例如将 `ChampagneLacquer.001`、`ChampagneLacquer.002`、`ChampagneLacquer#1` 统一合并重映射至唯一主材质 `ChampagneLacquer` 并执行 `purge_unused`），确保设计师在 SketchUp 材质面板改色时一改全改、干净无冗余。
 
-### 2. 五图联排标准施工图包（`<variant_id>_5sheets.dwg` / `.dxf`）
-`--format dwg`（或 `all`）除输出单张平面 `<variant_id>_plan.dxf/.dwg` 外，自动按 18 个 AIA 专业施工图层并排生成带标准图框与 `3000mm` 比例尺的 **5 张标准施工图联排文件** `<variant_id>_5sheets.dxf`（安装 `dxf2dwg` 或 `ODAFileConverter` 时自动转出原生 `.dwg`）：
-1. `01_原始结构图`（承重墙/原墙、管井/柱/梁位虚线、原始门窗洞口尺寸及房间净层高）
-2. `02_墙体拆改图`（红色虚线叉号标注拆除墙长度、青色标注新建墙长度）
-3. `03_平面布置图`（全屋活动家具与带对角线定制柜定位尺寸及各房间净面积）
+### 2. 五/六图联排国标施工图包（`<variant_id>_5sheets.dwg` / `.dxf`）
+`--format dwg`（或 `all`）除输出单张平面 `<variant_id>_plan.dxf/.dwg` 外，自动按国标 `GB/T 50001 / 50104` 线宽组（墙柱 `0.50` / 门窗 `0.25` / 标注家具 `0.13`）、真 `DIMENSION` 外围三道尺寸（洞口分段 / 轴线 / 总尺寸）、定位轴网与轴号（跳过 `I/O/Z`）、承重实心/新砌 `ANSI31` 填充与门窗编号表，并排生成施工图联排文件（含 `mep` 数据时自动追加第 6 张水电图；安装 `dxf2dwg` 或 `ODAFileConverter` 时自动转出原生 `.dwg`）：
+1. `01_原始结构图`（承重墙实心填充/原墙、管井/柱/梁位虚线、定位轴网、外围三道真 `DIMENSION`、原始门窗表及房间净层高）
+2. `02_墙体拆改图`（红色虚线叉号标注拆除墙长度、青色 `ANSI31` 斜线填充新建墙及长度）
+3. `03_平面布置图`（全屋活动家具、带对角线定制柜定位尺寸、三道尺寸与轴网、门窗表及各房间净面积）
 4. `04_天花吊顶与灯具图`（跌级边吊轮廓、回光灯槽虚线、防眩筒灯点位、线型风口及吊顶/灯槽标高）
-5. `05_地面铺装图`（干区木地板/湿区 `750×1500` 防滑洞石砖排砖网格、门洞过门石与分室铺装面积）
+5. `05_地面铺装图`（干区木地板/湿区大板砖排砖网格、门洞过门石与分室铺装面积）
+6. `06_水电点位与回路图`（当 `state.json` 含 `mep` 时自动追加：强弱电/给排水点位符号、离地标高、开关→灯连线与配电回路表）
 
 ### 3. 设计师报价级算量清单（`bom_quotation.csv`）
 - **`bom_quotation.csv`（连同 `bom.csv` / `bom.json`）**：直接输出十大物理工程算量基数——定制木作立面投影面积、按柜深加权预估展开面积（深衣柜 `×2.85` / 常规柜 `×2.45` / 薄柜 `×1.95`）、台面石材延米、干区木地板含 `8%` 损耗面积、湿区地砖含 `10%` 损耗面积、石膏板吊顶面积、灯槽 LED 灯带延米、全屋防眩筒灯盏数、扣除门洞与落地柜后的踢脚线净延米、室内门及移门樘数。

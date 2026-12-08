@@ -21,21 +21,23 @@ uv run hd doctor
   - *(备用降级：可通过 `brew install libredwg` 安装 `dwg2dxf` / `dxf2dwg`，但开源 LibreDWG 可能丢失部分动态衣柜/门窗块几何)*
 - **`rsvg-convert`（推荐，自动将 `.svg` 栅格化为高清 `.png` 供多模态模型直读）**
   - macOS：`brew install librsvg`｜Ubuntu/Debian：`sudo apt install librsvg2-bin`
-- **Blender 4.2 LTS+ / 5.x（用于无头 2.5D 立墙切洞、2mm BMesh 微倒角木作建模、3D 资产自动净化与 Cycles GPU 光追渲染）**
+- **Blender 4.2 LTS+ / 5.x（用于无头 2.5D 立墙切洞、`1.5~2.5mm` 加权法线硬装微倒角与 `2.0mm` 暗缝定制木作建模、3D 资产自动净化及 `AgX + IES` Cycles GPU 光追渲染）**
   - macOS：`brew install --cask blender`｜官网：https://www.blender.org/download/
 - **SketchUp Desktop（可选，`hd export --open-skp` 可自动检测唤起并挂载 Ruby 6 大图层与漫游相机脚本）**
 
 ---
 
-## 二、仓库级共享 3D 资产与多通道 PBR 材质基础设施
+## 二、仓库级共享 3D 资产、4K 微观 PBR 与 IES 光度学基础设施
 
-1. **跨项目预核验 3D 家具白名单库（`assets_library/`，索引 [assets_library/index.json](assets_library/index.json)）**
-   - 内置 **34 件**经 `+Y` 正面朝向核验、毛发粒子剥离与纯黑/透明破面净化通过的家具、厨电、洁具、灯具与软装摆件资产；通过 `hd asset-library list|use` 在 **`<10ms` 纯离线**复用到任意新项目。
-2. **共享 2K 多通道 PBR 贴图库与法线/粗糙度合成器（`textures_library/` + [scripts/build_pbr_maps.py](scripts/build_pbr_maps.py)）**
-   - `textures_library/` 集中托管跨项目复用的 `sRGB` BaseColor 主贴图、`*_nor.jpg` OpenGL 法线贴图、`*_rough.jpg` 粗糙度贴图以及窗外实景阳光环境图 `sunny_park_2k.hdr`；
-   - 新增基底贴图时，可通过无头 Blender + NumPy 合成器一键生成无缝法线与粗糙度通道：
+1. **跨项目预核验双格式（`.blend` / `.glb`）3D 家具与布艺绿植白名单库（`assets_library/`，索引 [assets_library/index.json](assets_library/index.json)）**
+   - 内置 **41 件**经 `+Y` 正面朝向核验、毛发粒子剥离与纯黑/透明破面净化通过的家具、厨电、洁具、灯具及高模褶皱布艺/自然绿植摆件资产（含 [scripts/build_soft_assets.py](scripts/build_soft_assets.py) 生成的 `om_bedding_set_plush`、`om_pillow_creased`、`om_bay_cushion_piped`、`om_plant_olive_pot`、`om_floral_vase_hydrangea`、`om_wall_sconce_pleated`、`om_decor_bottles`，零方块软装）；
+   - 原生加载器自动优先读取 `.blend` 并回退 `.glb`，当项目本地 `assets/` 未拷贝时**自动零拷贝回退 `<repo_root>/assets_library/`**，同时对导入的 `Asset_*` 网格自动执行 `upgrade_imported_asset_materials` 升级 4K 微观材质。
+2. **共享 CC0 实扫 4K/3K 多通道微观 PBR 贴图库与 IES 真实配光曲线库（`textures_library/` + [scripts/fetch_scanned_pbr.py](scripts/fetch_scanned_pbr.py) + [scripts/build_pbr_maps.py](scripts/build_pbr_maps.py)）**
+   - `textures_library/textures/` 集中托管 **4K (`4096×4096`) / 3K** 跨项目复用的真实摄影测量扫描（Poly Haven CC0）与高定合成 `sRGB` BaseColor 主贴图、`*_nor.jpg` OpenGL 法线贴图与 `*_rough.jpg` 粗糙度贴图（含实扫羊羔绒 `cream_boucle`、实扫人字拼地板 `basketweave_parquet`、实扫胡桃木皮 `smoked_walnut`、实扫罗马洞石 `roman_travertine`、实扫鞍皮 `cognac_leather`、非对称植物浮雕羊毛毯 `vintage_rug`、`8×8` 手工釉面泽利格方砖 `pearl_mosaic`、透光亚麻纱 `linen_voile` 等），叠加世界空间 3D `Surface Imperfections` 微瑕并支持项目目录按单文件自动回退；
+   - `textures_library/ies/` 内置 3 条标准 `IESNA:LM-63-2002` 光度学配光文件（`downlight_cob_38deg.ies` 深防眩射灯与卫浴台盆聚光、`cabinet_washer_fan.ies` 柜内洗墙与卫浴罗马洞石掠射洗墙、`sconce_updown_wash.ies` 壁灯上下洗墙），配合窗外 `1.55m` 树影 `GoboCanopy`、`sunny_park_2k.hdr`、`AgX - Medium High Contrast` (`0.52 EV`) 与 `Fog Glow` 柔光合成；
+   - 新增或升级基底贴图时，可通过无头程序化合成器一键生成 4K 无缝微观法线与粗糙度通道：
      ```bash
-     uv run python scripts/build_pbr_maps.py textures_library/ --res 1536 --strength 2.4
+     uv run python scripts/build_pbr_maps.py textures_library/textures --res 4096 --strength 2.4
      ```
 
 ---
@@ -45,6 +47,7 @@ uv run hd doctor
 ### 1. 工程初始化与 CAD 1:1 识图对账
 - `hd doctor` — 检查 Python 依赖（`pydantic`、`shapely`、`ezdxf`）与 `oda_converter`、`dwg2dxf`、`rsvg_convert`、`blender`、`sketchup` 可用状态
 - `hd init <project_dir>` — 初始化 `inputs/`、`base/`（唯一只读物理底图）、`variants/`（多方案并行目录）、`assets/` 与 `.hd_logs/` 工作区骨架
+- `hd ingest <photo|pdf> [-o <out_dir>] [--page 0] [--corners x1,y1,...] [--aspect W:H] [--grade photo_ref]` — 非 DWG 输入极薄预处理（EXIF 摆正、参考标尺网格、可选 4 点轻量拉平、PDF 高清渲染；需可选依赖 `uv sync --extra ingest`），交由多模态 AI 直落 `BaseShell`
 - `hd inspect-dwg <raw.dwg|dxf> [--gap 2000] -o <inputs_dir>` — 模型空间连通域自动切岛拆图（默认间距阈值 `2000mm`），产出 `sheets_index.svg`/`.png` 与 `sheets_manifest.json`
 - `hd parse-dwg <raw.dwg|dxf> --sheet <id> [--gap 2000] -o <out_dir>` — 提取单张子图并归零，全量解码中文图层/文字、展开动态块可见包围盒、提取非闭合折线（`open_line`）与原图标高/结构梁提示（`elevation_hints`），输出 `preview_1to1.svg`/`.png`、`annotated.svg`/`.png` 与 `candidates.json`
 - `hd overlay <raw.dwg|dxf> --sheet <id> --base <base.json> [--state <state.json>] [--gap 2000] -o <overlay_dir>` — 生成 1:1 半透明 CAD 叠图（全图 + `q1_nw..q4_se` 四象限高清放大图）；传入 `--state` 时同步产出未建模笔画荧光差分图 `unmodeled_diff.png`
@@ -64,7 +67,7 @@ uv run hd doctor
 
 ### 4. 白模先行四阶渲染套件与无头 Blender 引擎
 - `hd palettes [--project <project_dir>]` — 列出四大内置设计师风格色板（`old_money_emerald`、`french_cream`、`minimal_microcement`、`oriental_quiet_luxury`）及项目 `<project>/assets/palettes/*.json` 自定义色板
-- `hd render-suite <state.json> [--stage <clay|cutaway|pbr|both>] [--rooms <r1,r2>] [--samples 32] [--script-only] [-o <renders_dir>]` — 零脚本多房间自动化渲染套件（默认 `--stage pbr`、`--samples 32`，成片常用 `--samples 64`）：支持 10 秒极速建筑素白模（`clay`）、每间房正反双向俯视去顶剖切白模（`cutaway`）及挂载 `650mm` 外偏窗户补光板 + 共享 2K PBR + 窗外 HDRI 的 Cycles 光追成片（`pbr`）与 `suite_gallery.html` 画廊
+- `hd render-suite <state.json> [--stage <clay|cutaway|pbr|both>] [--rooms <r1,r2>] [--samples 32] [--script-only] [-o <renders_dir>]` — 零脚本多房间自动化渲染套件（默认 `--stage pbr`、`--samples 32`，成片常用 `--samples 64`）：支持 10 秒极速建筑素白模（`clay`）、每间房正反双向俯视去顶剖切白模（`cutaway`）及挂载 `AgX` 胶片色调映射、`2700K–2850K` 真实 `IES` 射灯/柜内扇形洗墙光斑、物理 `Translucent` 透光纱帘、`650mm` 外偏窗户补光板、共享 4K PBR（含 `ShaderNodeBevel` 与 `1.5~2.5mm` 实体倒角 / `2.0mm` 柜门工艺暗缝）与窗外 HDRI 的 Cycles GPU 光追成片（`pbr`）与 `suite_gallery.html` 画廊
 - `hd blender-build <state.json> -o <scene.blend> [--script-only]` — Shapely 2.5D Z-band 切洞 + 无头 Blender 全平层 LOD 200 建模
 - `hd blender-render <scene.blend> --resolved <resolved.json> [--view <room_id|birdseye>] [--mode <draft|final>] [--script-only] -o <out.png>` — 单视角防穿模两点透视相机定位与 Cycles GPU 补拍渲染（默认 `--view birdseye`、`--mode draft`）
 
@@ -79,12 +82,14 @@ uv run hd doctor
 ## 四、配套领域 Skills（`skills/`）
 
 - [`skills/homedesign-master`](skills/homedesign-master/SKILL.md) — 全平层七步标准作业流、低上下文单房微调、上海三档全案报价与四大硬性质量门禁总纲
-- [`skills/dwg-recognition`](skills/dwg-recognition/SKILL.md) — 非标 CAD 五大高频陷阱消歧与 1:1 底图/家具提取指南
+- [`skills/dwg-recognition`](skills/dwg-recognition/SKILL.md) — 非标 CAD 五大高频陷阱消歧、尺寸链对账与 1:1 底图/家具提取指南
+- [`skills/image-pdf-ingestion`](skills/image-pdf-ingestion/SKILL.md) — 手机拍照、彩图、PDF 与手绘量房草图的极薄预处理与直落 `BaseShell` 指南
+- [`skills/mep-rules`](skills/mep-rules/SKILL.md) — 国标水电回路划分、开关防装门后铁律、房间标配点位与 `VariantState.mep` 落盘指南
 - [`skills/cad-visual-qa`](skills/cad-visual-qa/SKILL.md) — 半透明叠图、`unmodeled_diff.png` 荧光抓漏与局部超清符号质检规范
 - [`skills/interior-rules`](skills/interior-rules/SKILL.md) — 室内人体工学、`on_top_of`/窗龛摆放原语、定制柜齐边吊分舱与三维竖向校验规范
-- [`skills/furniture-3d-assets`](skills/furniture-3d-assets/SKILL.md) — 共享白名单库 `assets_library/` 毫秒级离线复用、毛发/黑块自动净化与四向正交朝向核验规范
-- [`skills/elevation-and-3d-staging`](skills/elevation-and-3d-staging/SKILL.md) — 原图 `elevation_hints` 提取、前置双立面确认门禁、色板与多房间渲染套件规范
-- [`skills/clay-first-pbr-staging`](skills/clay-first-pbr-staging/SKILL.md) — **3D 白模先行四阶递进法与十大几何/Cycles 光追实战避坑铁律**
+- [`skills/furniture-3d-assets`](skills/furniture-3d-assets/SKILL.md) — 共享双格式白名单库 `assets_library/`（41 件 `.blend/.glb`）零拷贝回退、布料/绿植高模生成（`scripts/build_soft_assets.py`）、毛发/黑块自动净化与四向朝向核验规范
+- [`skills/elevation-and-3d-staging`](skills/elevation-and-3d-staging/SKILL.md) — 原图 `elevation_hints` 提取、3D 前置双立面确认门禁、风格色板与多房间渲染套件编排规范
+- [`skills/clay-first-pbr-staging`](skills/clay-first-pbr-staging/SKILL.md)（附深度工艺参数手册 [`photoreal_3d_craft.md`](skills/clay-first-pbr-staging/photoreal_3d_craft.md)） — **室内 3D 建模总纲：参数化硬装×高模软装分工、白模先行四阶工作流，以及硬装 `1.5~2.5mm` 倒角/`2mm` 柜门暗缝、4K 微观 PBR（手工釉面砖/`Sheen`/`Coat`）、`AgX` + 三级 `.ies` 光域网扇形洗墙与物理透光纱帘工程规范**
 - [`skills/millwork-studio`](skills/millwork-studio/SKILL.md) — **独立单柜 LOD 350 木作深化工作台与人工可复核交付边界规范**
 - [`skills/sketchup-export-preview`](skills/sketchup-export-preview/SKILL.md) — 6 大设计师图层 SketchUp 自动唤起、语义材质去重、5 图施工 CAD、报价级 BOM、上海三档全案报价工作台（`hd quote`）与 `hd bundle` 交付指南
 
