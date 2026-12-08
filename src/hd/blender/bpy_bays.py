@@ -1,10 +1,13 @@
 """Pure Blender (`bpy`) declarative `MillworkBaySpec` stacked compartment 3D builder.
 
-ONLY imports Python stdlib; NEVER imports `hd` or third-party `.venv` packages.
+ONLY imports Python stdlib and `bpy_bevel`; NEVER imports `hd` or third-party `.venv` packages.
 """
 
 from __future__ import annotations
 
+from bpy_bevel import bevel_mesh_object  # type: ignore[import-not-found]
+
+DOOR_GAP_M = 0.002
 WET_ROOM_HINTS = ("kit", "bath", "laundry", "pet", "din", "厨", "卫", "洗", "餐")
 
 
@@ -47,11 +50,11 @@ def _build_niche_bay(
     backlit = bool(bay.get("backlit", False))
     stone_bs = bool(bay.get("stone_backsplash", False))
     for sgn, stag in ((-1.0, "L"), (1.0, "R")):
-        part(f"BayNicheSide{stag}_{idx}", sgn * (w / 2.0 - 0.011), ly_off, z0 + bay_h / 2.0, 0.022, bay_d, bay_h, "walnut")
+        bevel_mesh_object(part(f"BayNicheSide{stag}_{idx}", sgn * (w / 2.0 - 0.011), ly_off, z0 + bay_h / 2.0, 0.022, bay_d, bay_h, "walnut"), width_m=0.0018)
         part(f"BayNicheLiner{stag}_{idx}", sgn * (w / 2.0 - 0.025), ly_off - 0.004, z0 + bay_h / 2.0, 0.008, max(0.04, bay_d - 0.012), max(0.06, bay_h - 0.036), "door")
     deck_mk = "jade_marble" if stone_bs else "walnut"
-    part(f"BayNicheBot_{idx}", 0.0, ly_off, z0 + 0.010, max(0.06, w - 0.044), bay_d, 0.020, deck_mk)
-    part(f"BayNicheTop_{idx}", 0.0, ly_off, z0 + bay_h - 0.010, max(0.06, w - 0.044), bay_d, 0.020, "walnut")
+    bevel_mesh_object(part(f"BayNicheBot_{idx}", 0.0, ly_off, z0 + 0.010, max(0.06, w - 0.044), bay_d, 0.020, deck_mk), width_m=0.0020)
+    bevel_mesh_object(part(f"BayNicheTop_{idx}", 0.0, ly_off, z0 + bay_h - 0.010, max(0.06, w - 0.044), bay_d, 0.020, "walnut"), width_m=0.0020)
     back_mk = ("jade_lit" if backlit else "jade_marble") if stone_bs else "walnut"
     part(f"BayNicheBack_{idx}", 0.0, y_back + 0.012, z0 + bay_h / 2.0, max(0.06, w - 0.044), 0.018, max(0.06, bay_h - 0.020), back_mk)
     if backlit:
@@ -81,30 +84,30 @@ def _build_niche_bay(
 def _build_appliance_bay(
     part, cyl, sub, idx: int, app: str, w: float, bay_d: float, ly_off: float, y_front: float, z0: float, bay_h: float
 ) -> None:
-    part(f"BayAppHousing_{idx}", 0.0, ly_off - 0.012, z0 + bay_h / 2.0, w, max(0.05, bay_d - 0.024), bay_h, "dark_metal")
+    part(f"BayAppHousing_{idx}", 0.0, ly_off - 0.010, z0 + bay_h / 2.0, w, max(0.05, bay_d - 0.020), bay_h, "dark_metal")
     for sgn, stag in ((-1.0, "L"), (1.0, "R")):
-        part(f"BayAppStile{stag}_{idx}", sgn * (w / 2.0 - 0.010), ly_off, z0 + bay_h / 2.0, 0.020, bay_d, bay_h, "walnut")
-    aw = max(0.10, w - 0.044)
+        bevel_mesh_object(part(f"BayAppStile{stag}_{idx}", sgn * (w / 2.0 - 0.010), ly_off, z0 + bay_h / 2.0, 0.020, bay_d, bay_h, "walnut"), width_m=0.0018)
+    aw = max(0.10, w - 0.040)
     ad = max(0.08, min(0.54, bay_d - 0.02))
     sub_map = {"steam_oven": "om_oven_steam", "microwave": "om_oven_steam", "coffee": "om_coffee_maker", "oven": "om_oven_bake"}
     sub_id = sub_map.get(app or "oven", "")
     if sub_id and sub(f"BayApp3D_{idx}", sub_id, 0.0, y_front - ad / 2.0 + 0.008, z0 + 0.006, aw, ad, max(0.10, bay_h - 0.012), 0.0, None, keep_xy=False):
         return
     if app == "fridge":
-        fdw = (aw - 0.008) / 2.0
+        fdw = max(0.05, (aw - DOOR_GAP_M * 3) / 2.0)
         for sgn, ftag in ((-1.0, "L"), (1.0, "R")):
-            part(f"BayFridgeDoor{ftag}_{idx}", sgn * (fdw / 2.0 + 0.002), y_front - 0.008, z0 + bay_h / 2.0, fdw, 0.022, max(0.08, bay_h - 0.010), "dark_metal")
-            part(f"BayFridgePull{ftag}_{idx}", sgn * 0.024, y_front + 0.012, z0 + bay_h * 0.52, 0.012, 0.018, min(0.55, bay_h * 0.45), "brass")
+            bevel_mesh_object(part(f"BayFridgeDoor{ftag}_{idx}", sgn * (fdw / 2.0 + DOOR_GAP_M / 2.0), y_front - 0.010, z0 + bay_h / 2.0, fdw, 0.018, max(0.08, bay_h - DOOR_GAP_M * 2), "dark_metal"), width_m=0.0022, segments=2)
+            bevel_mesh_object(part(f"BayFridgePull{ftag}_{idx}", sgn * 0.022, y_front + 0.010, z0 + bay_h * 0.52, 0.010, 0.018, min(0.55, bay_h * 0.45), "brass"), width_m=0.0015, segments=2)
         return
     ctrl_h = min(0.095, bay_h * 0.22)
-    win_h = max(0.08, bay_h - ctrl_h - 0.016)
-    part(f"BayAppCtrl_{idx}", 0.0, y_front - 0.006, z0 + bay_h - ctrl_h / 2.0 - 0.004, aw, 0.020, ctrl_h, "metal")
-    part(f"BayAppTrim_{idx}", 0.0, y_front + 0.005, z0 + bay_h - ctrl_h - 0.005, aw, 0.008, 0.010, "brass")
+    win_h = max(0.08, bay_h - ctrl_h - 0.012)
+    bevel_mesh_object(part(f"BayAppCtrl_{idx}", 0.0, y_front - 0.006, z0 + bay_h - ctrl_h / 2.0 - 0.002, aw - DOOR_GAP_M * 2, 0.020, ctrl_h, "metal"), width_m=0.0018)
+    part(f"BayAppTrim_{idx}", 0.0, y_front + 0.005, z0 + bay_h - ctrl_h - 0.004, aw - DOOR_GAP_M * 2, 0.008, 0.010, "brass")
     for sgn_k, ktag in ((-1.0, "L"), (1.0, "R")):
-        cyl(f"BayAppDial{ktag}_{idx}", sgn_k * min(0.16, aw * 0.28), y_front + 0.008, z0 + bay_h - ctrl_h / 2.0 - 0.004, 0.015, 0.014, "brass")
-    part(f"BayAppFrame_{idx}", 0.0, y_front - 0.008, z0 + 0.006 + win_h / 2.0, aw, 0.018, win_h, "dark_metal")
-    part(f"BayAppGlass_{idx}", 0.0, y_front + 0.002, z0 + 0.006 + win_h / 2.0, max(0.08, aw * 0.78), 0.008, max(0.06, win_h * 0.72), "glass")
-    part(f"BayAppPull_{idx}", 0.0, y_front + 0.018, z0 + 0.006 + win_h - 0.030, aw * 0.78, 0.018, 0.014, "brass")
+        cyl(f"BayAppDial{ktag}_{idx}", sgn_k * min(0.16, aw * 0.28), y_front + 0.008, z0 + bay_h - ctrl_h / 2.0 - 0.002, 0.015, 0.014, "brass")
+    bevel_mesh_object(part(f"BayAppFrame_{idx}", 0.0, y_front - 0.008, z0 + 0.004 + win_h / 2.0, aw - DOOR_GAP_M * 2, 0.018, win_h, "dark_metal"), width_m=0.0020)
+    part(f"BayAppGlass_{idx}", 0.0, y_front + 0.002, z0 + 0.004 + win_h / 2.0, max(0.08, aw * 0.78), 0.008, max(0.06, win_h * 0.72), "glass")
+    bevel_mesh_object(part(f"BayAppPull_{idx}", 0.0, y_front + 0.018, z0 + 0.004 + win_h - 0.030, aw * 0.78, 0.018, 0.012, "brass"), width_m=0.0015)
 
 
 def build_stacked_bays_cabinet_3d(
@@ -158,49 +161,47 @@ def build_stacked_bays_cabinet_3d(
         body_h = max(0.06, bay_h - ct_t)
         if ct_t > 0.0:
             use_stone = bool((nxt and nxt.get("stone_backsplash")) or bay.get("stone_backsplash") or any(k in room_s for k in WET_ROOM_HINTS))
-            part(f"BayCnt_{idx}", 0.0, ly_off + 0.006, z_cur + bay_h - ct_t / 2.0, w + 0.006, bay_d + 0.012, ct_t, "jade_marble" if use_stone else "walnut")
+            bevel_mesh_object(part(f"BayCnt_{idx}", 0.0, ly_off + 0.006, z_cur + bay_h - ct_t / 2.0, w + 0.006, bay_d + 0.012, ct_t, "jade_marble" if use_stone else "walnut"), width_m=0.0022, segments=2)
 
         if kind in {"base_doors", "upper_doors"}:
             hood_lift = 0.065 if (kind == "upper_doors" and app == "hood" and body_h >= 0.30) else 0.0
             ch = body_h - hood_lift
-            part(f"BayBox_{idx}", 0.0, ly_off - 0.008, z_cur + hood_lift + ch / 2.0, w, max(0.05, bay_d - 0.016), ch, "walnut")
+            part(f"BayBox_{idx}", 0.0, ly_off - 0.008, z_cur + hood_lift + ch / 2.0, w, max(0.05, bay_d - 0.024), ch, "walnut")
             if backlit:
                 part(f"BayLED_{idx}", 0.0, ly_off + bay_d * 0.20, z_cur + hood_lift + 0.004, max(0.06, w - 0.08), 0.012, 0.006, "led_warm")
             if app == "hood":
                 hw = min(0.86, w * 0.72)
                 part(f"BayHood_{idx}", 0.0, ly_off + 0.035, z_cur + 0.032, hw, bay_d + 0.07, 0.036, "dark_metal")
                 part(f"BayHoodTrim_{idx}", 0.0, y_front + 0.036, z_cur + 0.032, hw * 0.55, 0.010, 0.018, "brass")
-            dw = max(0.06, (w - 0.008 * (cnt + 1)) / cnt)
-            dh, zc = max(0.06, ch - 0.008), z_cur + hood_lift + ch / 2.0
+            dw = max(0.05, (w - DOOR_GAP_M * (cnt + 1)) / cnt)
+            dh, zc = max(0.06, ch - DOOR_GAP_M), z_cur + hood_lift + ch / 2.0
             for k in range(cnt):
-                lx = -w / 2.0 + 0.008 + dw / 2.0 + k * (dw + 0.008)
+                lx = -w / 2.0 + DOOR_GAP_M + dw / 2.0 + k * (dw + DOOR_GAP_M)
                 bevel_door_fn(part, f"BayDoor_{idx}_{k}", lx, y_front - 0.010, zc, dw, dh, k, cnt, channel_pull=(is_wardrobe and dh >= 1.8))
                 if dh < 0.24:
-                    hx = lx + (-1.0 if cnt == 1 else (1.0 if k % 2 == 0 else -1.0)) * max(0.0, dw / 2.0 - 0.036)
-                    cyl(f"BayKnob_{idx}_{k}", hx, y_front + 0.010, zc, 0.010, 0.018, "brass")
+                    hx = lx + (-1.0 if cnt == 1 else (1.0 if k % 2 == 0 else -1.0)) * max(0.0, dw / 2.0 - 0.032)
+                    cyl(f"BayKnob_{idx}_{k}", hx, y_front + 0.008, zc, 0.009, 0.016, "brass")
         elif kind == "drawers":
-            part(f"BayDrwBox_{idx}", 0.0, ly_off - 0.008, z_cur + body_h / 2.0, w, max(0.05, bay_d - 0.016), body_h, "walnut")
+            part(f"BayDrwBox_{idx}", 0.0, ly_off - 0.010, z_cur + body_h / 2.0, w, max(0.05, bay_d - 0.020), body_h, "walnut")
             n_drw = max(1, int(bay["door_count"])) if bay.get("door_count") else (max(2, min(4, int(round(body_h / 0.22)))) if body_h >= 0.30 else 1)
             dh_each = body_h / n_drw
             for kd in range(n_drw):
                 dz = z_cur + (kd + 0.5) * dh_each
-                fw, fh = max(0.08, w - 0.012), max(0.06, dh_each - 0.006)
-                part(f"BayDrw_{idx}_{kd}", 0.0, y_front - 0.010, dz, fw, 0.018, fh, "door")
-                if fw >= 0.26 and fh >= 0.14:
-                    part(f"BayDrwBev_{idx}_{kd}", 0.0, y_front - 0.002, dz, fw - 0.056, 0.006, fh - 0.044, "door")
-                part(f"BayDrwPull_{idx}_{kd}", 0.0, y_front + 0.010, dz + fh * 0.12, min(0.20, fw * 0.30), 0.018, 0.012, "brass")
+                fw, fh = max(0.08, w - DOOR_GAP_M * 2), max(0.06, dh_each - DOOR_GAP_M)
+                bevel_mesh_object(part(f"BayDrw_{idx}_{kd}", 0.0, y_front - 0.010, dz, fw, 0.018, fh, "door"), width_m=0.0022, segments=2)
+                bevel_mesh_object(part(f"BayDrwPull_{idx}_{kd}", 0.0, y_front + 0.008, dz + fh * 0.14, min(0.18, fw * 0.28), 0.016, 0.010, "brass"), width_m=0.0015, segments=2)
         elif kind == "open_niche":
             _build_niche_bay(part, cyl, sub, idx, bay, w, bay_d, ly_off, y_back, z_cur, bay_h)
         elif kind == "appliance_slot":
             _build_appliance_bay(part, cyl, sub, idx, app, w, bay_d, ly_off, y_front, z_cur, bay_h)
         elif kind == "mirror_cabinet":
             part(f"BayMirBox_{idx}", 0.0, ly_off - 0.010, z_cur + bay_h / 2.0, w, max(0.04, bay_d - 0.020), bay_h, "walnut")
-            mdw = max(0.06, (w - 0.006 * (cnt + 1)) / cnt)
-            dh_m, zc_m = max(0.08, bay_h - 0.012), z_cur + bay_h / 2.0
+            mdw = max(0.06, (w - DOOR_GAP_M * (cnt + 1)) / cnt)
+            dh_m, zc_m = max(0.08, bay_h - DOOR_GAP_M * 2), z_cur + bay_h / 2.0
             for km in range(cnt):
-                lxm = -w / 2.0 + 0.006 + mdw / 2.0 + km * (mdw + 0.006)
-                part(f"BayMirBack_{idx}_{km}", lxm, y_front - 0.008, zc_m, mdw, 0.014, dh_m, "door")
-                part(f"BayMirGlass_{idx}_{km}", lxm, y_front + 0.002, zc_m, max(0.04, mdw - 0.004), 0.006, max(0.06, dh_m - 0.004), "mirror")
+                lxm = -w / 2.0 + DOOR_GAP_M + mdw / 2.0 + km * (mdw + DOOR_GAP_M)
+                bevel_mesh_object(part(f"BayMirBack_{idx}_{km}", lxm, y_front - 0.009, zc_m, mdw, 0.014, dh_m, "door"), width_m=0.0018, segments=2)
+                bevel_mesh_object(part(f"BayMirGlass_{idx}_{km}", lxm, y_front + 0.001, zc_m, max(0.04, mdw - 0.002), 0.006, max(0.06, dh_m - 0.002), "mirror"), width_m=0.0015, segments=2)
             hy = y_front + 0.006
             part(f"BayMirHaloT_{idx}", 0.0, hy, z_cur + bay_h - 0.012, max(0.06, w - 0.024), 0.006, 0.010, "led_warm")
             part(f"BayMirHaloB_{idx}", 0.0, hy, z_cur + 0.012, max(0.06, w - 0.024), 0.006, 0.010, "led_warm")

@@ -48,7 +48,7 @@ def test_builtin_and_custom_style_palettes(tmp_path: Path) -> None:
     assert set(BUILTIN_PALETTES) == set(names)
 
     # Aliases map cleanly to old_money_emerald for 100% backward compatibility
-    for alias in ("old_money_emerald", "old_money", "midcentury_walnut"):
+    for alias in ("old_money_emerald", "old_money", "old_money_quiet_luxury", "midcentury_walnut"):
         spec = resolve_palette_spec(StyleSpec(palette_name=alias))
         assert spec["name"] == "old_money_emerald"
         ovr = spec["overrides"]  # type: ignore[index]

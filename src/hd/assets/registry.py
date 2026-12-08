@@ -9,7 +9,7 @@ from pathlib import Path
 from hd.assets.normalizer import prep_asset
 
 _LOCAL_BUILD_KEYS = {"source_path", "script_path", "prep_script", "meta_json"}
-_ASSET_PATH_KEYS = ("normalized_glb", "preview_png", "quad_preview_png")
+_ASSET_PATH_KEYS = ("normalized_glb", "normalized_blend", "preview_png", "quad_preview_png")
 
 
 def default_library_dir(repo_root: Path | None = None) -> Path:
@@ -48,7 +48,8 @@ def _resolve_lib_entry(entry: dict[str, object], lib_root: Path) -> dict[str, ob
     aid = str(entry.get("asset_id", ""))
     out = dict(entry)
     for key in _ASSET_PATH_KEYS:
-        out[key] = _resolve_lib_path(entry.get(key), aid, lib_root)
+        if key in entry or key != "normalized_blend":
+            out[key] = _resolve_lib_path(entry.get(key), aid, lib_root)
     return out
 
 
@@ -97,6 +98,7 @@ def register_verified_asset(
     dest_dir.mkdir(parents=True, exist_ok=True)
 
     _copy_opt(norm_src, dest_dir / f"{asset_id}_norm.glb")
+    has_blend = _copy_opt(asset_dir / f"{asset_id}_norm.blend", dest_dir / f"{asset_id}_norm.blend")
     has_prev = _copy_opt(asset_dir / f"{asset_id}_preview.png", dest_dir / f"{asset_id}_preview.png")
     has_quad = _copy_opt(asset_dir / f"{asset_id}_quad_preview.png", dest_dir / f"{asset_id}_quad_preview.png")
 
@@ -120,7 +122,9 @@ def register_verified_asset(
         "preview_png": f"{asset_id}/{asset_id}_preview.png" if has_prev else None,
         "quad_preview_png": f"{asset_id}/{asset_id}_quad_preview.png" if has_quad else None,
     }
-    clean_meta = {k: v for k, v in meta.items() if k not in _LOCAL_BUILD_KEYS}
+    if has_blend:
+        stored_entry["normalized_blend"] = f"{asset_id}/{asset_id}_norm.blend"
+    clean_meta = {k: v for k, v in meta.items() if k not in _LOCAL_BUILD_KEYS and k != "normalized_blend"}
     lib_meta: dict[str, object] = {**clean_meta, **stored_entry, "verified": True}
     (dest_dir / "meta.json").write_text(json.dumps(lib_meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -200,11 +204,17 @@ def use_verified_asset(
     if size_mm is not None and any(v <= 0 for v in size_mm):
         raise ValueError(f"All asset dimensions must be > 0mm, got {size_mm}")
 
+    blend_str = entry.get("normalized_blend")
+    src_blend = Path(blend_str) if isinstance(blend_str, str) and blend_str else (src_dir / f"{asset_id}_norm.blend")
+    if not src_blend.is_file():
+        src_blend = src_dir / f"{asset_id}_norm.blend"
+
     same_size = size_mm is None or all(abs(float(size_mm[i]) - stored_mm[i]) <= 1.0 for i in range(3))
     if not same_size and size_mm is not None:
         res = prep_asset(
-            src_glb, asset_id, size_mm, target_assets_dir,
+            src_blend if src_blend.is_file() else src_glb, asset_id, size_mm, target_assets_dir,
             align_front_deg=0.0, preserve_xy_aspect=bool(entry.get("preserve_xy_aspect", False)),
+            save_blend=src_blend.is_file(),
         )
         return {**res, "from_verified_library": True, "fast_copied": False, "rescaled": True}
 
@@ -212,6 +222,8 @@ def use_verified_asset(
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest_glb = dest_dir / f"{asset_id}_norm.glb"
     _copy_opt(src_glb, dest_glb)
+    dest_blend = dest_dir / f"{asset_id}_norm.blend"
+    has_blend = _copy_opt(src_blend, dest_blend)
 
     prev_str = entry.get("preview_png")
     src_prev = Path(prev_str) if isinstance(prev_str, str) and prev_str else (src_dir / f"{asset_id}_preview.png")
@@ -235,6 +247,7 @@ def use_verified_asset(
         "target_size_mm": [float(final_mm[0]), float(final_mm[1]), float(final_mm[2])],
         "align_front_deg": 0.0,
         "normalized_glb": str(dest_glb),
+        "normalized_blend": str(dest_blend) if has_blend else None,
         "preview_png": str(dest_prev),
         "quad_preview_png": str(dest_quad) if has_quad else None,
         "hygiene_report": entry.get("hygiene_report"),

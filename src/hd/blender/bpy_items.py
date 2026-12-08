@@ -12,6 +12,7 @@ import bpy  # type: ignore[import-not-found]
 from bpy_asset_loader import place_asset_glb, place_sub_asset, reset_asset_cache  # type: ignore[import-not-found]
 from bpy_bays import build_stacked_bays_cabinet_3d  # type: ignore[import-not-found]
 from bpy_bespoke import build_fireplace_3d, build_tatami_suite_3d, build_vanity_mirror_cab_3d  # type: ignore[import-not-found]
+from bpy_bevel import bevel_mesh_object  # type: ignore[import-not-found]
 from bpy_millwork import (  # type: ignore[import-not-found]
     _bevel_door,
     _populate_shelf_vignettes,
@@ -49,6 +50,7 @@ def _extrude_world_poly(name: str, pts_mm: list[list[float]], z0_m: float, h_m: 
     if mat is not None:
         obj.data.materials.append(mat)
     bpy.context.collection.objects.link(obj)
+    bevel_mesh_object(obj, width_m=0.002, segments=2)
     return obj
 
 
@@ -79,7 +81,6 @@ def _make_wave_curtain(name: str, px: float, py: float, pz: float, rz: float, w:
     obj.location, obj.rotation_euler = (px, py, pz), (0.0, 0.0, rz)
     obj.data.materials.append(mat)
     bpy.context.collection.objects.link(obj)
-    set_no_shadow(obj)
     return obj
 
 
@@ -100,7 +101,7 @@ def add_prim(name: str, loc: tuple[float, float, float], scale: tuple[float, flo
         min_dim = min(sx, sy, sz)
         if min_dim >= 0.012:
             bev_w = min(0.0022, min_dim * 0.20)
-            bmesh.ops.bevel(bm, geom=bm.edges[:], offset=bev_w, segments=1, profile=0.5, affect="EDGES")
+            bmesh.ops.bevel(bm, geom=bm.edges[:], offset=bev_w, segments=2, profile=0.5, affect="EDGES")
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
@@ -114,6 +115,28 @@ def add_prim(name: str, loc: tuple[float, float, float], scale: tuple[float, flo
     if mat is not None:
         obj.data.materials.append(mat)
     bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def add_cutout_slab(name: str, loc: tuple[float, float, float], rot_z: float, w: float, d: float, top_t: float, cx0: float, cx1: float, cy0: float, cy1: float, mat):
+    """Create one manifold shared-vertex stone countertop mesh with rectangular basin cutout."""
+    bm = bmesh.new()
+    x0, x1, y0, y1, z0 = -w / 2.0, w / 2.0, -d / 2.0, d / 2.0, -top_t / 2.0
+    o0, o1, o2, o3 = bm.verts.new((x0, y0, z0)), bm.verts.new((x1, y0, z0)), bm.verts.new((x1, y1, z0)), bm.verts.new((x0, y1, z0))
+    i0, i1, i2, i3 = bm.verts.new((cx0, cy0, z0)), bm.verts.new((cx1, cy0, z0)), bm.verts.new((cx1, cy1, z0)), bm.verts.new((cx0, cy1, z0))
+    faces = [bm.faces.new((o0, o1, i1, i0)), bm.faces.new((o1, o2, i2, i1)), bm.faces.new((o2, o3, i3, i2)), bm.faces.new((o3, o0, i0, i3))]
+    ext = bmesh.ops.extrude_face_region(bm, geom=faces)
+    bmesh.ops.translate(bm, verts=[g for g in ext["geom"] if isinstance(g, bmesh.types.BMVert)], vec=(0.0, 0.0, top_t))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location, obj.rotation_euler = loc, (0.0, 0.0, rot_z)
+    if mat is not None:
+        obj.data.materials.append(mat)
+    bpy.context.collection.objects.link(obj)
+    bevel_mesh_object(obj, width_m=0.0022, segments=2, angle_deg=32.0)
     return obj
 
 
@@ -137,6 +160,17 @@ def build_item_3d(item: dict[str, object], mats: dict[str, object]) -> None:
                 obj.data = obj.data.copy()
                 obj.data.materials.clear()
                 obj.data.materials.append(mats["ceramic"])
+        elif aid == "om_bed_nw_walnut":
+            obj = bpy.data.objects.get(f"Asset_{iid}")
+            if obj is not None and obj.data is not None:
+                obj.data = obj.data.copy()
+                drop_m = {i for i, m in enumerate(obj.data.materials) if m and any(k in m.name.lower() for k in ("chenille", "plain grey"))}
+                if drop_m:
+                    bm_b = bmesh.new()
+                    bm_b.from_mesh(obj.data)
+                    bmesh.ops.delete(bm_b, geom=[f for f in bm_b.faces if f.material_index in drop_m], context="FACES")
+                    bm_b.to_mesh(obj.data)
+                    bm_b.free()
         return
 
     def part(tag: str, lx: float, ly: float, lz: float, sx: float, sy: float, sz: float, mk: str, da: float = 0.0):
@@ -148,6 +182,11 @@ def build_item_3d(item: dict[str, object], mats: dict[str, object]) -> None:
             for p_f in obj.data.polygons:
                 p_f.use_smooth = True
         return obj
+
+    def _cutout_slab(tag: str, lx: float, ly: float, lz: float, sw: float, sd: float, st: float, xa: float, xb: float, ya: float, yb: float, mk: str):
+        return add_cutout_slab(f"{tag}_{iid}", (px + lx * c - ly * s, py + lx * s + ly * c, pz + lz), rz, sw, sd, st, xa, xb, ya, yb, mats[mk])
+
+    part.cutout_slab = _cutout_slab  # type: ignore[attr-defined]
 
     def cyl(tag: str, lx: float, ly: float, lz: float, r: float, dep: float, mk: str):
         return add_prim(f"{tag}_{iid}", (px + lx * c - ly * s, py + lx * s + ly * c, pz + lz), (r, r, dep), rz, mats[mk], cyl=True)
@@ -184,9 +223,10 @@ def build_item_3d(item: dict[str, object], mats: dict[str, object]) -> None:
         if h >= 0.35 and min(w, d) >= 0.55:
             part("BayToe", 0.0, 0.0, 0.025, w * 0.96, d * 0.94, 0.05, "brass")
             part("BayBase", 0.0, 0.0, (h - 0.075) / 2.0 + 0.025, w * 0.99, d * 0.98, h - 0.09, "door")
-            part("BayCushion", 0.0, 0.0, h - 0.032, w, d, 0.064, "sofa")
-            sub("BayPilL", "om_pillow_plush", -w * 0.34, -0.02, h - 0.008, 0.44, 0.34, 0.16, 0.28, "fabric_white", keep_xy=False)
-            sub("BayPilR", "om_pillow_plush", w * 0.34, -0.02, h - 0.008, 0.44, 0.34, 0.16, -0.24, "sofa", keep_xy=False)
+            if not sub("BayCush", "om_bay_cushion_piped", 0.0, 0.0, h - 0.068, w, d, 0.072, 0.0, "sofa", keep_xy=False):
+                part("BayCushion", 0.0, 0.0, h - 0.032, w, d, 0.064, "sofa")
+            sub("BayPilL", "om_pillow_creased", -w * 0.34, -0.02, h - 0.004, 0.46, 0.32, 0.22, 0.28, "fabric_white", keep_xy=False)
+            sub("BayPilR", "om_pillow_creased", w * 0.34, -0.02, h - 0.004, 0.46, 0.32, 0.22, -0.24, "sofa", keep_xy=False)
         else:
             bh = max(0.02, h - 0.04)
             part("SillBase", 0.0, 0.0, bh / 2.0, w * 0.98, d * 0.98, bh, "wall" if h > 0.22 else "oak_floor")

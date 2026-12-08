@@ -43,6 +43,7 @@ def _render_norm_bpy_script(
     *,
     quad_preview_png: Path | None = None,
     hygiene_json: Path | None = None,
+    out_blend: Path | None = None,
 ) -> str:
     """Backward-compatible wrapper around render_norm_bpy_script."""
     return render_norm_bpy_script(
@@ -55,6 +56,7 @@ def _render_norm_bpy_script(
         max_faces,
         quad_preview_png=quad_preview_png,
         hygiene_json=hygiene_json,
+        out_blend=out_blend,
     )
 
 
@@ -67,6 +69,7 @@ def prep_asset(
     *,
     preserve_xy_aspect: bool = False,
     max_faces: int = 18000,
+    save_blend: bool = False,
 ) -> dict[str, object]:
     """Normalize a 3D asset (.glb/.gltf/.blend/.obj/.fbx) with auto-hygiene & 2x2 quad preview."""
     if not source_path.exists():
@@ -77,6 +80,7 @@ def prep_asset(
     asset_dir = out_dir / asset_id
     asset_dir.mkdir(parents=True, exist_ok=True)
     out_glb = asset_dir / f"{asset_id}_norm.glb"
+    out_blend = (asset_dir / f"{asset_id}_norm.blend") if save_blend else None
     preview_png = asset_dir / f"{asset_id}_preview.png"
     quad_preview_png = asset_dir / f"{asset_id}_quad_preview.png"
     hygiene_path = asset_dir / "hygiene_report.json"
@@ -92,6 +96,7 @@ def prep_asset(
             max_faces,
             quad_preview_png=quad_preview_png,
             hygiene_json=hygiene_path,
+            out_blend=out_blend,
         ),
         encoding="utf-8",
     )
@@ -129,6 +134,7 @@ def prep_asset(
         "align_front_deg": float(align_front_deg),
         "preserve_xy_aspect": bool(preserve_xy_aspect),
         "normalized_glb": str(out_glb),
+        "normalized_blend": str(out_blend) if out_blend is not None else None,
         "preview_png": str(preview_png),
         "quad_preview_png": str(quad_preview_png),
         "script_path": str(script_path),

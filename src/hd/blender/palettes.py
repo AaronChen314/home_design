@@ -12,6 +12,7 @@ DEFAULT_WALL_HEX = "#F5F2EB"
 
 PALETTE_ALIASES: dict[str, str] = {
     "old_money": "old_money_emerald",
+    "old_money_quiet_luxury": "old_money_emerald",
     "midcentury_walnut": "old_money_emerald",
 }
 

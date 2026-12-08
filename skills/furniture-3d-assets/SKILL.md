@@ -5,34 +5,38 @@ description: 活动家具共享白名单库（`assets_library/`）毫秒级离�
 
 # 活动家具 3D 资产库复用、自动净化与定制柜精描规范 (`furniture-3d-assets`)
 
-为兼顾**设计师级活动家具与灯具洁具造型品质**与**全屋毫米级定制收口精度**，3D 深化严格遵循「**活动家具优先复用预验白名单库 / 开源 3D 模型库、定制柜与硬装造型走参数化精描**」双轨原则。
+为兼顾**照片级软装家具造型质感**与**全屋毫米级定制收口算量精度**，3D 深化严格遵循「**活动家具与布艺绿植走原生 `.blend/.glb` 高模资产库、定制柜与硬装走参数化精描**」双轨原则（配套材质升维与物理布光参数详见 [clay-first-pbr-staging](../clay-first-pbr-staging/SKILL.md) 及 [photoreal_3d_craft.md](../clay-first-pbr-staging/photoreal_3d_craft.md)）。
 
 ---
 
 ## 一、双轨分工边界
 
-1. **活动家具、厨电、洁具、灯具与软装摆件（禁止手绘方块，一律接入真实 3D 模型）**：
-   - 包含：三人沙发、休闲单椅、茶几/边几、餐桌椅、软包双人床、床头柜、床尾凳、成品书桌/梳妆台、圆妆凳、燃气灶/水槽/冰箱、马桶/花洒、艺术吊灯/台灯/壁灯、托盘花瓶画框等。
-   - **必须先查仓库内置共享白名单库 `assets_library/`**（毫秒级纯离线复用），仅在未命中新品类时才检索外部开源免鉴权模型库（BlenderKit Free + Poly Haven CC0）。
+1. **活动家具、厨电、洁具、灯具与布艺绿植软装（严禁手绘几何方块，一律接入高模 `.blend` / `.glb` 真实 3D 资产）**：
+   - 包含：三人沙发、休闲单椅、茶几/边几、餐桌椅、软包双人床、褶皱蓬松床品套件（`om_bedding_set_plush`）、捏褶抱枕（`om_pillow_creased`）、滚边飘窗软垫（`om_bay_cushion_piped`）、床头柜、床尾凳、成品书桌/梳妆台、圆妆凳、燃气灶/水槽/冰箱、马桶/花洒、艺术吊灯/台灯/百褶壁灯（`om_wall_sconce_pleated`）、陶罐橄榄树（`om_plant_olive_pot`）、绣球花艺（`om_floral_vase_hydrangea`）、香氛器皿组合（`om_decor_bottles`）及画框等。
+   - **三级资产获取优先级**：① 优先直调仓库共享白名单库 `assets_library/`（41 件预验资产，加载器自动零拷贝回退 `<repo_root>/assets_library/` 并优先加载原生 `_norm.blend` 后回退 `_norm.glb`）；② 褶皱布艺、床品、坐垫、植物花艺与定制装饰灯具通过 [scripts/build_soft_assets.py](../../scripts/build_soft_assets.py) 走无头 Blender 布料物理模拟/细分高模生成入库；③ 新品类成品家具检索外部免鉴权开源库（BlenderKit Free + Poly Haven CC0）。
+   - **复合资产子网格去重防叠面铁律**：当在成品床架 `.glb`（如 `om_bed_nw_walnut`）上方叠放独立高模褶皱床品套件（`om_bedding_set_plush`）时，必须在装配阶段剥离床架内置的简陋平板床垫与硬块枕头面片，严防两层床垫共面 Z-Fighting 黑斑。
 2. **定制柜体与建筑硬装（按毫米尺度参数化精描）**：
    - 包含：通顶书柜、多宝博古柜、西厨水吧高柜、嵌入式厨电高柜、通顶衣柜、榻榻米及连接柜、定制台下盆浴室柜、淋浴房隔断、大理石壁炉、木格栅背景墙、飘窗石/坐垫、半开微透纱帘与垂褶布帘。
    - 全屋漫游级模型由 `hd blender-build` / `hd render-suite` 按 `state.json` 生成（LOD 200）；单柜真板件级深化走独立工作台 `hd millwork-studio`（LOD 350，详见 [millwork-studio](../millwork-studio/SKILL.md)）。
 
 ---
 
-## 二、优先级第零步：仓库共享白名单库 `assets_library/`（`<10ms` 离线即取即用）
+## 二、优先级第零步：仓库共享双格式白名单库 `assets_library/`（41 件预验资产 + 自动零拷贝回退）
 
-仓库根目录内置跨项目共享白名单库 `assets_library/`（索引 [assets_library/index.json](../../assets_library/index.json)），已预置 **34 件**经人工四向朝向核验与网格材质净化的老钱风/现代轻奢家具、厨电、洁具、灯具与软装资产：
+仓库根目录内置跨项目共享白名单库 `assets_library/`（索引 [assets_library/index.json](../../assets_library/index.json)），已预置 **41 件**经人工四向朝向核验与网格材质净化的老钱风/现代轻奢家具、厨电、洁具、灯具及高模布艺/自然绿植软装资产（支持原生 `.blend` 与 `.glb` 双格式，导入全屋场景时由 `bpy_asset_loader.py` 自动回退至 `<repo_root>/assets_library/` 并经 `upgrade_imported_asset_materials` 注入 4K 微观法线、`Sheen/Coat` 与 `ShaderNodeBevel`）：
 
 ```bash
 # 1. 按关键词或品类检索本地预验白名单库（零网络延迟）
 hd asset-library list --query "sofa"
-hd asset-library list --category chair
+hd asset-library list --category decor
 
-# 2. 一键引入项目 assets/ 目录（尺寸误差 <= 1mm 时 <10ms 离线直拷；指定新 --size 时本地自动重缩放）
+# 2. 按需显式引入项目 assets/ 目录（未显式拷贝时渲染引擎也会自动回退读取仓库 assets_library/）
 hd asset-library use --id om_sofa_3seat --size 2100,900,800 -o <project>/assets
 
-# 3. 将新项目中经过四向预览验证的优质外部模型沉淀回共享白名单库
+# 3. 批量重建 7 件布料物理褶皱与自然植物高模软装资产（.blend + .glb + 四向预览）
+uv run python scripts/build_soft_assets.py
+
+# 4. 将新项目中经过四向预览验证的优质外部模型沉淀回共享白名单库
 hd asset-library register --asset-dir <project>/assets/<new_id> --category chair --tags "verified,old_money,chair" --notes "说明"
 ```
 > **铁律**：凡 `hd asset-library list` 已命中的常规品类，直接执行 `hd asset-library use` 复用，严禁舍近求远重新联网盲搜下载。

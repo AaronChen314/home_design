@@ -1,6 +1,6 @@
 """Pure Blender (`bpy`/`bmesh`) double-eyelid stepped cove ceilings, pinch-pleat curtains, floor grooves & rugs.
 
-ONLY imports Python stdlib, `bmesh`, and `bpy`; NEVER imports `hd` or `.venv` packages.
+ONLY imports Python stdlib, `bpy_bevel`, `bmesh`, and `bpy`; NEVER imports `hd` or `.venv` packages.
 """
 
 from __future__ import annotations
@@ -9,6 +9,7 @@ import math
 
 import bmesh  # type: ignore[import-not-found]
 import bpy  # type: ignore[import-not-found]
+from bpy_bevel import bevel_mesh_object  # type: ignore[import-not-found]
 
 
 def _extrude_rings(name: str, rings: list[list[list[float]]], z0_m: float, h_m: float, mat):
@@ -41,7 +42,7 @@ def _extrude_rings(name: str, rings: list[list[list[float]]], z0_m: float, h_m: 
     return obj
 
 
-def _polyline_wave_curtain(name: str, pts_mm: list[list[float]], z0_m: float, z1_m: float, amp_m: float, freq_m: float, thick_m: float, mat) -> object | None:
+def _polyline_wave_curtain(name: str, pts_mm: list[list[float]], z0_m: float, z1_m: float, amp_m: float, freq_m: float, thick_m: float, mat, cast_shadow: bool = True) -> object | None:
     """Extrude a tailored dual-harmonic pinch-pleat curtain/sheer along straight or curved windows."""
     if len(pts_mm) < 2 or z1_m - z0_m <= 0.05:
         return None
@@ -66,7 +67,7 @@ def _polyline_wave_curtain(name: str, pts_mm: list[list[float]], z0_m: float, z1
         return None
     bm = bmesh.new()
     rows: list[list] = []
-    n_z = 5
+    n_z = 12
     for kz in range(n_z + 1):
         fz = kz / n_z
         zc = z0_m + (z1_m - z0_m) * fz
@@ -89,64 +90,144 @@ def _polyline_wave_curtain(name: str, pts_mm: list[list[float]], z0_m: float, z1
     for poly in mesh.polygons:
         poly.use_smooth = True
     obj = bpy.data.objects.new(name, mesh)
-    obj.data.materials.append(mat)
+    if mat is not None:
+        obj.data.materials.append(mat)
     if hasattr(obj, "visible_shadow"):
-        obj.visible_shadow = False
+        obj.visible_shadow = bool(cast_shadow)
     bpy.context.collection.objects.link(obj)
     return obj
 
 
+def _cut_downlight_holes(soffit_obj, dls_mm: list, z_sof_m: float, mat) -> None:
+    """Punch true 32mm-radius apertures into soffit slab so recessed deep-cup baffles are visible."""
+    if soffit_obj is None or not dls_mm:
+        return
+    bm_c = bmesh.new()
+    n_s = 24
+    for dx_mm, dy_mm in dls_mm:
+        cx, cy = float(dx_mm) / 1000.0, float(dy_mm) / 1000.0
+        vb = [bm_c.verts.new((cx + 0.032 * math.cos(2 * math.pi * i / n_s), cy + 0.032 * math.sin(2 * math.pi * i / n_s), z_sof_m - 0.04)) for i in range(n_s)]
+        f0 = bm_c.faces.new(vb)
+        ext = bmesh.ops.extrude_face_region(bm_c, geom=[f0])
+        bmesh.ops.translate(bm_c, verts=[g for g in ext["geom"] if isinstance(g, bmesh.types.BMVert)], vec=(0.0, 0.0, 0.12))
+    bmesh.ops.recalc_face_normals(bm_c, faces=bm_c.faces[:])
+    mc = bpy.data.meshes.new("_dl_cut_m")
+    bm_c.to_mesh(mc)
+    bm_c.free()
+    if mat is not None:
+        mc.materials.append(mat)
+    cobj = bpy.data.objects.new("_dl_cut_o", mc)
+    bpy.context.collection.objects.link(cobj)
+    mod = soffit_obj.modifiers.new("DLHoles", "BOOLEAN")
+    mod.operation = "DIFFERENCE"
+    mod.object = cobj
+    nm = bpy.data.meshes.new_from_object(soffit_obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    old_m = soffit_obj.data
+    soffit_obj.modifiers.remove(mod)
+    soffit_obj.data = nm
+    bpy.data.meshes.remove(old_m)
+    bpy.data.objects.remove(cobj, do_unlink=True)
+    bpy.data.meshes.remove(mc)
+
+
+def _build_deep_downlight(rid: str, idx_d: int, dx: float, dy: float, z_sof: float, mats: dict[str, object], add_prim) -> None:
+    """Build 3mm beveled annular micro-trim + open hollow dark baffle cup + 16mm recessed warm COB lens."""
+    n_s = 24
+    bm_t = bmesh.new()
+    vo = [bm_t.verts.new((0.041 * math.cos(2 * math.pi * i / n_s), 0.041 * math.sin(2 * math.pi * i / n_s), -0.0015)) for i in range(n_s)]
+    vi = [bm_t.verts.new((0.031 * math.cos(2 * math.pi * i / n_s), 0.031 * math.sin(2 * math.pi * i / n_s), -0.0015)) for i in range(n_s)]
+    t_faces = [bm_t.faces.new((vo[i], vo[(i + 1) % n_s], vi[(i + 1) % n_s], vi[i])) for i in range(n_s)]
+    ext_t = bmesh.ops.extrude_face_region(bm_t, geom=t_faces)
+    bmesh.ops.translate(bm_t, verts=[g for g in ext_t["geom"] if isinstance(g, bmesh.types.BMVert)], vec=(0.0, 0.0, 0.003))
+    bmesh.ops.recalc_face_normals(bm_t, faces=bm_t.faces[:])
+    mt = bpy.data.meshes.new(f"Ceiling_{rid}_DLTrim_{idx_d}")
+    bm_t.to_mesh(mt)
+    bm_t.free()
+    ot = bpy.data.objects.new(mt.name, mt)
+    ot.location = (dx, dy, z_sof - 0.001)
+    ot.data.materials.append(mats["door"])
+    bpy.context.collection.objects.link(ot)
+    bevel_mesh_object(ot, width_m=0.0008, segments=2)
+
+    bm_c = bmesh.new()
+    vb = [bm_c.verts.new((0.0315 * math.cos(2 * math.pi * i / n_s), 0.0315 * math.sin(2 * math.pi * i / n_s), -0.012)) for i in range(n_s)]
+    vt = [bm_c.verts.new((0.022 * math.cos(2 * math.pi * i / n_s), 0.022 * math.sin(2 * math.pi * i / n_s), 0.012)) for i in range(n_s)]
+    for i in range(n_s):
+        bm_c.faces.new((vb[i], vb[(i + 1) % n_s], vt[(i + 1) % n_s], vt[i]))
+    bm_c.faces.new(vt)
+    bmesh.ops.solidify(bm_c, geom=bm_c.faces[:], thickness=0.002)
+    bmesh.ops.recalc_face_normals(bm_c, faces=bm_c.faces[:])
+    mc = bpy.data.meshes.new(f"Ceiling_{rid}_DLCup_{idx_d}")
+    bm_c.to_mesh(mc)
+    bm_c.free()
+    for poly in mc.polygons:
+        poly.use_smooth = abs(poly.normal.z) < 0.85
+    oc = bpy.data.objects.new(mc.name, mc)
+    oc.location = (dx, dy, z_sof + 0.012)
+    oc.data.materials.append(mats["dark_metal"])
+    bpy.context.collection.objects.link(oc)
+    add_prim(f"Ceiling_{rid}_DLLens_{idx_d}", (dx, dy, z_sof + 0.019), (0.021, 0.021, 0.006), 0.0, mats["led_warm"], cyl=True)
+
+
 def build_hardscape_3d(data: dict[str, object], mats: dict[str, object], add_prim) -> None:
-    """Build double-eyelid stepped ceilings, baffled coves, louvered AC slots, curtains, tiles, rugs & skirting."""
+    """Build double-eyelid stepped ceilings, deep curtain pockets, AC slots, curtains, tiles, rugs & skirting."""
     hs = data.get("hardscape")
     if not isinstance(hs, dict):
         return
 
-    # 1. Double-Eyelid Stepped Coffer Ceilings + Concealed Baffle Cove + Louvered AC Diffuser
+    # 1. Double-Eyelid Stepped Coffer Ceilings + Deep Shadow Curtain Pockets + Deep-Cup Downlights
     for c in hs.get("ceilings", []):  # type: ignore[union-attr]
         rid = str(c["room_id"])
         z_sof = float(c["soffit_z_mm"]) / 1000.0
         z_top = float(c["ceil_top_mm"]) / 1000.0
         z_cof = float(c["coffer_z_mm"]) / 1000.0
-        _extrude_rings(f"Ceiling_{rid}_Soffit", c["soffit_rings"], z_sof, max(0.04, z_top - z_sof), mats["wall"])
+        dls_mm = c.get("downlights_mm", [])
+        sof_obj = _extrude_rings(f"Ceiling_{rid}_Soffit", c["soffit_rings"], z_sof, max(0.04, z_top - z_sof), mats["wall"])
+        _cut_downlight_holes(sof_obj, dls_mm, z_sof, mats["wall"])
+        bevel_mesh_object(sof_obj, width_m=0.0025)
         if c.get("eye1_rings"):
-            _extrude_rings(f"Ceiling_{rid}_Eye1", c["eye1_rings"], z_sof - 0.014, 0.014, mats["wall"])
+            bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_Eye1", c["eye1_rings"], z_sof - 0.014, 0.014, mats["wall"]), width_m=0.0020)
         if c.get("eye2_rings"):
-            _extrude_rings(f"Ceiling_{rid}_Eye2", c["eye2_rings"], z_sof - 0.028, 0.014, mats["wall"])
-        if c.get("recess_rings"):
-            _extrude_rings(f"Ceiling_{rid}_Coffer", c["recess_rings"], z_cof, max(0.04, z_top - z_cof), mats["wall"])
-            # Vertical coffer drum liner closing z_sof -> z_cof cleanly
+            bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_Eye2", c["eye2_rings"], z_sof - 0.028, 0.014, mats["wall"]), width_m=0.0020)
+        cof_rings = c.get("coffer_rings") if "coffer_rings" in c else c.get("recess_rings")
+        if cof_rings:
+            bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_Coffer", cof_rings, z_cof, max(0.04, z_top - z_cof), mats["wall"]), width_m=0.0025)
             if c.get("baffle_rings") and z_cof - z_sof > 0.05:
-                _extrude_rings(f"Ceiling_{rid}_CoveBaffle", c["baffle_rings"], z_sof + 0.024, 0.044, mats["wall"])
+                bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_CoveBaffle", c["baffle_rings"], z_sof + 0.024, 0.044, mats["wall"]), width_m=0.0020)
         if c.get("cove_lip_rings"):
-            _extrude_rings(f"Ceiling_{rid}_CoveLip", c["cove_lip_rings"], z_sof, 0.024, mats["wall"])
+            bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_CoveLip", c["cove_lip_rings"], z_sof, 0.024, mats["wall"]), width_m=0.0022)
         led_r = c.get("led_rings") or c.get("cove_lip_rings")
         if led_r:
             _extrude_rings(f"Ceiling_{rid}_CoveLED", led_r, z_sof + 0.028, 0.012, mats["led_warm"])
         if c.get("vault_mould_rings"):
-            _extrude_rings(f"Ceiling_{rid}_VaultMould", c["vault_mould_rings"], z_cof - 0.010, 0.010, mats["wall"])
+            bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_VaultMould", c["vault_mould_rings"], z_cof - 0.010, 0.010, mats["wall"]), width_m=0.0018)
+        if c.get("pocket_rings"):
+            _extrude_rings(f"Ceiling_{rid}_PocketTop", c["pocket_rings"], z_top - 0.015, 0.015, mats.get("wall_cap", mats["dark_metal"]))
+        if c.get("pocket_lip_rings"):
+            bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_PocketLip", c["pocket_lip_rings"], z_sof - 0.004, max(0.04, z_top - z_sof + 0.004), mats["wall"]), width_m=0.0022, segments=2)
+        if c.get("pelmet_led_rings"):
+            _extrude_rings(f"Ceiling_{rid}_PelmetLED", c["pelmet_led_rings"], min(z_top - 0.035, z_sof + 0.075), 0.008, mats.get("alabaster", mats["led_warm"]))
 
-        for idx_d, (dx_mm, dy_mm) in enumerate(c.get("downlights_mm", [])):
-            dx, dy = float(dx_mm) / 1000.0, float(dy_mm) / 1000.0
-            add_prim(f"Ceiling_{rid}_DLTrim_{idx_d}", (dx, dy, z_sof - 0.002), (0.046, 0.046, 0.006), 0.0, mats["door"], cyl=True)
-            add_prim(f"Ceiling_{rid}_DLCup_{idx_d}", (dx, dy, z_sof - 0.005), (0.028, 0.028, 0.008), 0.0, mats["dark_metal"], cyl=True)
-            add_prim(f"Ceiling_{rid}_DLLens_{idx_d}", (dx, dy, z_sof - 0.007), (0.015, 0.015, 0.006), 0.0, mats["led_warm"], cyl=True)
+        for idx_d, (dx_mm, dy_mm) in enumerate(dls_mm):
+            _build_deep_downlight(rid, idx_d, float(dx_mm) / 1000.0, float(dy_mm) / 1000.0, z_sof, mats, add_prim)
 
         slot = c.get("linear_slot")
         if isinstance(slot, list) and len(slot) >= 3:
             sx, sy, sl = float(slot[0]) / 1000.0, float(slot[1]) / 1000.0, float(slot[2]) / 1000.0
             along_y = bool(slot[3]) if len(slot) >= 4 else True
-            w_x, w_y = (0.068, sl) if along_y else (sl, 0.068)
-            add_prim(f"Ceiling_{rid}_LinTrack", (sx, sy, z_cof - 0.003), (w_x, w_y, 0.012), 0.0, mats["dark_metal"])
-            for kl, off_l in enumerate((-0.018, 0.0, 0.018)):
+            w_x, w_y = (0.054, sl) if along_y else (sl, 0.054)
+            add_prim(f"Ceiling_{rid}_LinTrack", (sx, sy, z_cof - 0.001), (w_x, w_y, 0.004), 0.0, mats.get("wall_cap", mats["dark_metal"]))
+            for kl, off_l in enumerate((-0.025, -0.015, -0.005, 0.005, 0.015, 0.025)):
                 lx_b, ly_b = (sx + off_l, sy) if along_y else (sx, sy + off_l)
-                bx_s, by_s = (0.005, sl - 0.024) if along_y else (sl - 0.024, 0.005)
-                add_prim(f"Ceiling_{rid}_LinBlade_{kl}", (lx_b, ly_b, z_cof - 0.008), (bx_s, by_s, 0.008), 0.0, mats["brass"] if kl == 1 else mats["dark_metal"])
+                bx_s, by_s = (0.0032, sl - (0.0 if kl in {0, 5} else 0.016)) if along_y else (sl - (0.0 if kl in {0, 5} else 0.016), 0.0032)
+                add_prim(f"Ceiling_{rid}_LinBlade_{kl}", (lx_b, ly_b, z_cof - 0.0025), (bx_s, by_s, 0.005), 0.0, mats["dark_metal"])
 
-    # 2. Center-Parted Translucent Sheer Voiles + Gathered Side Drape Curtains
+    # 2. Recessed Dual Track Rails + Center-Parted Translucent Sheer Voiles + Gathered Side Drape Curtains
     for idx_s, sp in enumerate(hs.get("curtain_spans", [])):  # type: ignore[union-attr]
         rid = str(sp["room_id"])
         z0, z1 = float(sp["z_bot_mm"]) / 1000.0, float(sp["z_top_mm"]) / 1000.0
+        if sp.get("track_rings"):
+            _extrude_rings(f"Ceiling_{rid}_Track_{idx_s}", sp["track_rings"], z1 - 0.001, 0.007, mats["dark_metal"])
         s_list = sp.get("sheer_list") or ([sp["sheer_pts"]] if sp.get("sheer_pts") else [])
         for ks, s_pts in enumerate(s_list):
             _polyline_wave_curtain(f"Obs_FullSheer_{rid}_{idx_s}_{ks}", s_pts, z0, z1, 0.024, 0.120, 0.0025, mats["sheer"])
@@ -158,26 +239,26 @@ def build_hardscape_3d(data: dict[str, object], mats: dict[str, object], add_pri
     for sk in hs.get("skirtings", []):  # type: ignore[union-attr]
         by_room_sk.setdefault(str(sk["room_id"]), []).append(sk["ring"])
     for rid, rings in by_room_sk.items():
-        _extrude_rings(f"Obs_Skirting_{rid}", rings, 0.0, 0.062, mats["door"])
-        _extrude_rings(f"Obs_SkirtCap_{rid}", rings, 0.062, 0.010, mats["walnut"])
+        bevel_mesh_object(_extrude_rings(f"Obs_Skirting_{rid}", rings, 0.0, 0.062, mats["door"]), width_m=0.0020)
+        bevel_mesh_object(_extrude_rings(f"Obs_SkirtCap_{rid}", rings, 0.062, 0.010, mats["walnut"]), width_m=0.0025)
 
     # 3b. Roman Travertine Wall Cladding inside Bathrooms
     for bw in hs.get("bath_walls", []):  # type: ignore[union-attr]
-        _extrude_rings(f"Obs_BathTile_{bw['room_id']}", bw["rings"], 0.003, float(bw["h_mm"]) / 1000.0 - 0.004, mats["wet_floor"])
+        bevel_mesh_object(_extrude_rings(f"Obs_BathTile_{bw['room_id']}", bw["rings"], 0.003, float(bw["h_mm"]) / 1000.0 - 0.004, mats["wet_floor"]), width_m=0.0018)
 
     # 4. Physical 3D Floor Paving Panels
     for fp in hs.get("floor_panels", []):  # type: ignore[union-attr]
         rid = str(fp["room_id"])
         mk = "wet_floor" if fp["is_wet"] else "oak_floor"
-        _extrude_rings(f"Floor_{rid}_Tiles", fp["tiles"], 0.0005, 0.0025, mats[mk])
+        bevel_mesh_object(_extrude_rings(f"Floor_{rid}_Tiles", fp["tiles"], 0.0005, 0.0025, mats[mk]), width_m=0.0015)
 
     if hs.get("thresholds"):
-        _extrude_rings("Floor_Thresholds", hs["thresholds"], 0.0005, 0.0045, mats["jade_marble"])  # type: ignore[arg-type]
+        bevel_mesh_object(_extrude_rings("Floor_Thresholds", hs["thresholds"], 0.0005, 0.0045, mats["jade_marble"]), width_m=0.0020)  # type: ignore[arg-type]
 
     # 5. Sculpted Distressed Taupe Wool Area Rugs (border + plush inner pile)
     rb_mat = mats.get("rug_border", mats["curtain"])
     rp_mat = mats.get("rug_pile", mats["sofa"])
     for rg in hs.get("rugs", []):  # type: ignore[union-attr]
         rg_id = str(rg["id"])
-        _extrude_rings(f"Obs_RugBorder_{rg_id}", rg["outer"], 0.003, 0.006, rb_mat)
-        _extrude_rings(f"Obs_RugPile_{rg_id}", rg["inner"], 0.009, 0.006, rp_mat)
+        bevel_mesh_object(_extrude_rings(f"Obs_RugBorder_{rg_id}", rg["outer"], 0.003, 0.006, rb_mat), width_m=0.0025)
+        bevel_mesh_object(_extrude_rings(f"Obs_RugPile_{rg_id}", rg["inner"], 0.009, 0.006, rp_mat), width_m=0.0025)

@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import bmesh  # type: ignore[import-not-found]
 import bpy  # type: ignore[import-not-found]
+import bpy_pbr  # type: ignore[import-not-found]
 from bpy_asset_loader import place_sub_asset  # type: ignore[import-not-found]
 from bpy_finishes import build_architectural_finishes_3d  # type: ignore[import-not-found]
 from bpy_hardscape import build_hardscape_3d  # type: ignore[import-not-found]
@@ -166,25 +167,70 @@ def run_build(resolved_json: Path, out_blend: Path) -> None:
         build_item_3d(item, mats)
     build_architectural_finishes_3d(data, mats, add_prim, place_sub_asset)
     apply_scene_world_uvs(repeat_by_name)
+    upgrade_fn = getattr(bpy_pbr, "upgrade_imported_asset_materials", None)
+    if callable(upgrade_fn):
+        upgrade_fn(mats, resolved_json, state_str)
     bpy.ops.wm.save_as_mainfile(filepath=str(out_blend.resolve()))
 
 
+def _find_render_hdri(cam_cfg_path: Path) -> Path | None:
+    roots = list(cam_cfg_path.resolve().parents)[:5]
+    if bpy.data.filepath:
+        roots.extend(list(Path(bpy.data.filepath).resolve().parents)[:5])
+    shared = Path(__file__).resolve().parents[3] / "textures_library" / "hdri"
+    for hdir in [*(r / "assets" / "hdri" for r in roots), shared]:
+        if hdir.is_dir():
+            pref = hdir / "sunny_park_2k.hdr"
+            if pref.is_file():
+                return pref.resolve()
+            hdrs = sorted(hdir.glob("*.hdr")) or sorted(hdir.glob("*.exr"))
+            if hdrs:
+                return hdrs[0].resolve()
+    return None
+
+
 def run_render(cam_cfg_path: Path, out_image: Path) -> None:
-    """Configure camera, ceilings, studio lighting, Metal GPU Cycles, and render."""
+    """Configure AgX color management, HDRI world, 2850K warm lights, GPU Cycles, and render."""
     cfg = json.loads(cam_cfg_path.read_text(encoding="utf-8"))
     scene, hide_ceil = bpy.context.scene, bool(cfg.get("hide_room_ceilings", False))
     for obj in bpy.data.objects:
         if obj.name.startswith("Ceiling_"):
             obj.hide_render, obj.hide_viewport = hide_ceil, hide_ceil
-    scene.world = scene.world or bpy.data.worlds.new("StudioWorld")
-    scene.world.use_nodes = True
-    bg = scene.world.node_tree.nodes.get("Background")
-    if bg is not None:
-        bg.inputs[0].default_value = (0.96, 0.94, 0.90, 1.0)
-        bg.inputs[1].default_value = 0.95 if cfg["view"] == "birdseye" else 0.52
+
+    vt = scene.view_settings
+    try:
+        vt.view_transform = "AgX"
+    except TypeError:
+        vt.view_transform = "Standard"
+    if vt.view_transform == "AgX":
+        for lk in ("AgX - Medium High Contrast", "Medium High Contrast"):
+            try:
+                vt.look = lk
+                break
+            except TypeError:
+                vt.look = "None"
+    vt.exposure = 0.52
+
+    world = scene.world or bpy.data.worlds.new("StudioWorld")
+    scene.world, world.use_nodes = world, True
+    nt = world.node_tree
+    nt.nodes.clear()
+    out_w, bg = nt.nodes.new("ShaderNodeOutputWorld"), nt.nodes.new("ShaderNodeBackground")
+    nt.links.new(bg.outputs["Background"], out_w.inputs["Surface"])
+    hdri_p = _find_render_hdri(cam_cfg_path)
+    if hdri_p is not None:
+        tc, env = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeTexEnvironment")
+        env.image = bpy.data.images.load(str(hdri_p), check_existing=True)
+        nt.links.new(tc.outputs["Generated"], env.inputs["Vector"])
+        nt.links.new(env.outputs["Color"], bg.inputs["Color"])
+        bg.inputs["Strength"].default_value = 1.45 if cfg["view"] == "birdseye" else 1.55
+    else:
+        bg.inputs["Color"].default_value = (0.97, 0.94, 0.88, 1.0)
+        bg.inputs["Strength"].default_value = 0.95 if cfg["view"] == "birdseye" else 0.65
 
     cam_data = bpy.data.cameras.new("AutoCam")
     cam_data.lens, cam_data.shift_y = float(cfg["focal_mm"]), float(cfg.get("shift_y", 0.0))
+    cam_data.clip_start, cam_data.clip_end = float(cfg.get("clip_start", 0.12)), float(cfg.get("clip_end", 200.0))
     cam_obj = bpy.data.objects.new("AutoCam", cam_data)
     bpy.context.collection.objects.link(cam_obj)
     eye, target = Vector(cfg["eye_m"]), Vector(cfg["target_m"])
@@ -193,11 +239,11 @@ def run_render(cam_cfg_path: Path, out_image: Path) -> None:
 
     bpy.ops.object.light_add(type="SUN", location=(0.0, 0.0, 8.0))
     sun = bpy.context.active_object
-    sun.rotation_euler, sun.data.energy, sun.data.color = (math.radians(44.0), math.radians(14.0), math.radians(-38.0)), 3.0, (1.0, 0.95, 0.87)
+    sun.rotation_euler, sun.data.energy, sun.data.color = (math.radians(50.0), math.radians(12.0), math.radians(-40.0)), (2.6 if hdri_p else 3.2), (1.0, 0.93, 0.81)
     for idx, (rx, ry) in enumerate(cfg.get("room_light_centers_m", []), start=1):
         bpy.ops.object.light_add(type="AREA", location=(rx, ry, 2.42))
         area = bpy.context.active_object
-        area.name, area.data.size, area.data.energy, area.data.color = f"RoomLight_{idx}", 1.6, 175.0, (1.0, 0.92, 0.82)
+        area.name, area.data.size, area.data.energy, area.data.color = f"RoomLight_{idx}", 1.6, 155.0, (1.0, 0.87, 0.72)
 
     valid_engines = {e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
     if cfg["mode"] == "draft":
@@ -209,14 +255,17 @@ def run_render(cam_cfg_path: Path, out_image: Path) -> None:
         scene.cycles.max_bounces, scene.cycles.transparent_max_bounces = 5, 5
         prefs = bpy.context.preferences.addons.get("cycles")
         if prefs is not None and hasattr(prefs.preferences, "compute_device_type"):
-            dev_enum = {e.identifier for e in prefs.preferences.bl_rna.properties["compute_device_type"].enum_items}
-            for dev_type in ("METAL", "CUDA", "OPTIX"):
-                if dev_type in dev_enum:
-                    prefs.preferences.compute_device_type = dev_type
-                    if hasattr(prefs.preferences, "get_devices"):
-                        prefs.preferences.get_devices()
-                    for dev in getattr(prefs.preferences, "devices", []):
-                        dev.use = True
+            for dev_type in ("METAL", "OPTIX", "CUDA"):
+                ok = True
+                try: prefs.preferences.compute_device_type = dev_type
+                except TypeError: ok = False
+                if not ok: continue
+                if hasattr(prefs.preferences, "get_devices"): prefs.preferences.get_devices()
+                if any(getattr(d, "type", "") != "CPU" for d in getattr(prefs.preferences, "devices", [])):
+                    for dev in prefs.preferences.devices: dev.use = (getattr(dev, "type", "") != "CPU")
+                    if hasattr(prefs.preferences, "metalrt"):
+                        try: prefs.preferences.metalrt = "OFF"
+                        except TypeError: ok = True
                     scene.cycles.device = "GPU"
                     break
         scene.render.resolution_x, scene.render.resolution_y = (3840, 2160) if cfg["view"] == "birdseye" else (2560, 1440)

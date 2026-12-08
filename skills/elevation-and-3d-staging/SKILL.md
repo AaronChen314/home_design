@@ -39,16 +39,16 @@ description: 原始 CAD 标高/梁线自动提取（`elevation_hints`）、3D �
    ```
    - 支持四大内置设计师色板：`old_money_emerald`（老钱风冷翡翠奢石×烟熏胡桃，`3500K`）、`french_cream`（法式奶油轻奢，`3300K`）、`minimal_microcement`（现代微水泥极简，`3800K`）、`oriental_quiet_luxury`（宋式东方静奢，`3000K`），以及 `<project>/assets/palettes/<name>.json` 项目自定义色板。
 2. **零脚本多房间白模先行与光追套件（`hd render-suite`）**：
-   - 完整四阶递进法与十大几何/光影避坑铁律详见 [clay-first-pbr-staging](../clay-first-pbr-staging/SKILL.md)：
-     ```bash
-     # 1. 10秒极速素白模 + 每间房正反双向去顶剖切白模，零盲区锁死硬装与柜体几何
-     hd render-suite variants/<v>/state.json --stage clay -o variants/<v>/renders_clay/
-     hd render-suite variants/<v>/state.json --stage cutaway -o variants/<v>/renders_cutaway/
+     - 完整四阶递进法、四大照片级工程支柱与数值速查表详见 [clay-first-pbr-staging](../clay-first-pbr-staging/SKILL.md) 及 [photoreal_3d_craft.md](../clay-first-pbr-staging/photoreal_3d_craft.md)（高模 `.blend/.glb` 软装资产复用详见 [furniture-3d-assets](../furniture-3d-assets/SKILL.md)）：
+       ```bash
+       # 1. 10秒极速素白模 + 每间房正反双向去顶剖切白模，零盲区锁死硬装与柜体几何
+       hd render-suite variants/<v>/state.json --stage clay -o variants/<v>/renders_clay/
+       hd render-suite variants/<v>/state.json --stage cutaway -o variants/<v>/renders_cutaway/
 
-     # 2. 硬装锁定后，一键跑全屋鸟瞰 + 各房间 Cycles 2K PBR 光追并生成 suite_gallery.html（默认 --samples 32，成片推荐 64；可用 --rooms 指定房间）
-     hd render-suite variants/<v>/state.json --stage pbr --samples 64 -o variants/<v>/renders_pbr/
-     ```
-   - `hd render-suite` 会自动构建 `scene.blend`、计算防穿模两点透视机位（`shift_y = -0.05`）、沿外窗外法线朝室外偏移 `650mm` 布置防过曝窗户补光板（Window Portals）、同步吊顶筒灯阵列并挂载共享 `textures_library/` 2K 法线/粗糙度贴图与 `sunny_park_2k.hdr` 实景阳光外景。
+       # 2. 硬装锁定后，一键跑全屋鸟瞰 + 各房间 4K 微观 PBR + AgX + 三级 IES 扇形洗墙光追成片（默认 --samples 32，成片推荐 64；可用 --rooms 指定房间）
+       hd render-suite variants/<v>/state.json --stage pbr --samples 64 -o variants/<v>/renders_pbr/
+       ```
+     - `hd render-suite` 会自动构建 `scene.blend`（含 `1.5~2.5mm` 硬装圆角倒角、`2.0mm` 柜门工艺暗缝与 `assets_library/` 原生 `.blend/.glb` 高模软装回退装配）、计算防穿模两点透视机位（`shift_y = -0.05`）、沿外窗外法线朝室外偏移 `650mm` 布置隐形窗户补光板（Window Portals）、自动布设天花与书柜/壁龛三级 `2700K~2850K` `.ies` 光域网，并挂载共享 `textures_library/` **4K/3K 微观法线/粗糙度贴图**、物理 `Translucent` 透光纱帘、`AgX` 胶片色调与 `sunny_park_2k.hdr` 实景阳光外景。
 3. **底层单图精细补拍（按需使用）**：
    - 当仅需单独重建 `.blend` 或针对某单一视角微调采样补拍时，仍可直接调用 `hd blender-build <state.json> -o scene.blend` 与 `hd blender-render <scene.blend> --resolved <resolved.json> --view <room_id|birdseye> --mode <draft|final> -o <out.png>`。
    - 每次渲染完成后必须逐张目视审片，确认无窗帘过曝条纹、无共面 Z-Fighting 黑斑、无镜头贴墙遮挡后再交付。

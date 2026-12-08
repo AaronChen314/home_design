@@ -1,90 +1,65 @@
 ---
 name: clay-first-pbr-staging
-description: 3D 白模先行四阶递进法与高阶 Cycles PBR 光影/几何十大实战避坑规范。在进入全屋 3D 建模渲染（`hd render-suite --stage clay|cutaway|pbr`、`hd palettes`）、核查硬装与定制木作收口或排查 Cycles 光追伪影时使用。
+description: 室内 3D 建模总纲：参数化硬装与原生 .blend/.glb 高模软装双轨分工、白模先行四阶递进法，以及消除「CG 塑料感与纸盒感」的四大照片级工程支柱（1.5~2.5mm 加权倒角与 2mm 柜门暗缝、4K 微观 PBR 与手工釉面砖 Sheen/Coat、AgX + 三级 IES 光域网扇形洗墙与物理透光纱帘）。在执行全屋 3D 建模渲染（`hd render-suite`、`hd palettes`）或排查 Cycles 光追质感问题时使用。
 ---
 
-# 3D 白模先行四阶递进法与高阶 PBR 光影避坑规范 (`clay-first-pbr-staging`)
+# 室内 3D 建模与照片级 Cycles 光追规范 (`clay-first-pbr-staging`)
 
-直接跳过素白模、一次性堆叠复杂贴图与灯光跑高采样光追，极易掩盖吊顶压窗、漏建顶吊柜/镜柜、柜顶积灰缝、台盆未开孔等几何硬伤，导致高昂的带材质返工成本。全屋 3D 深化必须严格执行**「白模先行四阶递进法」**，并遵守十大几何与 Cycles 光追实战避坑铁律。
+要同时实现**设计师施工级毫米算量精度**与**对标 3ds Max + Corona 的照片级视觉质感**，全屋 3D 深化必须严格遵守**「参数化硬装 × 高精资产库软装」双轨架构**与**「白模先行四阶递进法」**。
 
----
-
-## 一、白模先行四阶递进法（Why Clay-First）
-
-### 阶段一：硬装与定制木作纯白模精修（`--stage clay` + `--stage cutaway` 双向去顶剖切白模）
-```bash
-hd render-suite variants/<v>/state.json --stage clay -o variants/<v>/renders_clay/
-hd render-suite variants/<v>/state.json --stage cutaway -o variants/<v>/renders_cutaway/
-```
-- **核心目标**：彻底剥离彩色木纹/石材贴图与软装反射干扰，用统一建筑素白模在 **~10 秒**内极速出齐各房间人视图（`clay`）与**每间房正反双向俯视去顶剖切白模（`cutaway`）**。
-- **零盲区硬装体检清单**：
-  1. 吊顶跌级与回光灯槽高度是否压窗洞或阻挡柜门开启；
-  2. 通顶衣柜、餐边高柜、冰箱高柜是否严丝合缝齐平边吊底面（`SOFFIT`），无残留积灰缝；
-  3. 厨房、西厨、书房与卫生间是否漏建顶部吊柜、油烟机包柜或镜柜；
-  4. 中厨水槽、西厨水吧盆与卫浴台下盆是否已真实开孔下沉；
-  5. U 型/L 型飘窗石、门洞套线与斜墙楔形封板是否严密收口。
-
-### 阶段二：基于白模框选批注的低成本硬装闭环（`hd room-view` + `hd item-patch` + `hd millwork-elevations`）
-```bash
-hd room-view variants/<v>/state.json --room <room_id>
-hd millwork-elevations variants/<v>/state.json --room <room_id> -o variants/<v>/elevations/
-hd item-patch variants/<v>/state.json --id <item_id> --set '{"lod200": {"align_top": "soffit"}}'
-```
-- **核心目标**：发现白模几何问题或收到用户框选批注后，**严禁反复读写几百行全屋 `state.json` 或带重材质返工**。
-- 用 `hd room-view` 读取单房间 ~30 行紧凑切片（含 `soffit_z_mm`、门窗标高、构件 `z_mm/top_z_mm` 与单房碰撞诊断），结合 `hd millwork-elevations` 生成的 2D 毫米级立面展开图，通过 `hd item-patch` 在毫秒级完成柜体进深退台、吊柜补齐与高程微调，复跑 10 秒白模确认零误差后正式锁死硬装几何。
-
-### 阶段三：基于锁定白模的风格实景概念锚定（`hd palettes`）
-```bash
-hd palettes --project <project_dir>
-```
-- **核心目标**：硬装与定制木作白模几何 100% 锁定后，在 `state.json` 的 `style.palette_name` 中锚定全屋色彩、木皮、奢石与色温主题：
-  - `old_money_emerald`：老钱风冷翡翠奢石 × 烟熏胡桃木（`3500K`）
-  - `french_cream`：巴黎奥斯曼法式奶油轻奢（`3300K`）
-  - `minimal_microcement`：现代建筑感微水泥极简（`3800K`）
-  - `oriental_quiet_luxury`：宋式东方静奢雅韵（`3000K`）
-  - **项目级自定义色板**：可在 `<project>/assets/palettes/<name>.json` 中通过 `"extends"` 继承任一内置色板并局部覆写色号、粗糙度、清漆层或贴图词干（`tex_stem`）。
-
-### 阶段四：2K 多通道 PBR + `Coat/Sheen` + 窗外实景光追入模（`--stage pbr`）
-```bash
-# 默认 --samples 32，最终出图推荐 --samples 64；支持 --rooms <r1,r2> 局部补算
-hd render-suite variants/<v>/state.json --stage pbr --samples 64 -o variants/<v>/renders_pbr/
-```
-- **核心目标**：自动挂载仓库级共享 `textures_library/`（`sRGB` BaseColor 主贴图 + `*_nor.jpg` 法线贴图 + `*_rough.jpg` 粗糙度贴图 + `sunny_park_2k.hdr` 实景绿树阳光 HDRI，新增基底贴图可通过 [scripts/build_pbr_maps.py](../../scripts/build_pbr_maps.py) 合成法线/粗糙度通道），结合物理清漆/微绒着色与室外偏移窗户补光板，一键输出全屋 4K 鸟瞰、各房间两点透视 Cycles 光追成片与 `suite_gallery.html` 对比画廊。
+> **深度工艺参数与 Blender 5.x 排障速查**：倒角半径、4K 材质通道黄金数值、三级 `.ies` 辐射强度标定值及五大无头渲染避坑详见同目录手册 **[photoreal_3d_craft.md](photoreal_3d_craft.md)**。
 
 ---
 
-## 二、十大 3D 几何与 Cycles 光追实战避坑铁律
+## 一、架构第一原则：「参数化毫米级硬装 × 本地精模软装库」严格分工
 
-1. **干湿区地面分缝分离**：
-   - 客、餐、卧、书房等**干区木地板严禁切成 `650×650mm` 方砖网格**（会瞬间退化为廉价地砖感），必须整铺无缝连续拼花木地板；
-   - **仅厨、卫、阳台等湿区**切分 `750×1500mm` 洞石/瓷砖大板真实分缝，并在门洞正下方生成独立石材过门石。
+1. **硬装与定制木作 100% 参数化生成（保尺寸收口与算量报价同源）**：
+   - 墙体门窗、双眼皮回光吊顶、`186mm` 深暗底窗帘盒与双轨滑轨、真布尔开孔深杯防眩射灯与极简黑色线型风口、踢脚线、干区无缝拼花木地板 / 湿区 `750×1500mm` 大板砖分缝、石材过门石、通顶衣柜/书柜/多宝柜/西厨水吧高柜、**一体式单网格流形真开孔奢石台下盆（`VanCntMono_*` / `KitCntMono_*` 零台面拼缝）**与壁炉均由代码按 `state.json` 毫米级生成，确保与 5 图施工 CAD、`bom_quotation.csv` 及 `hd quote` 上海三档报价 100% 数据同源（单柜 LOD 350 拆单深化走 [millwork-studio](../millwork-studio/SKILL.md)）。
+2. **软装、家具、植物与装饰灯具 100% 调取高模资产库（严禁几何体拼凑）**：
+   - 沙发、单椅、餐桌椅、软包床、**无头 Blender `CLOTH` 物理动力学模拟床品（`om_bedding_set_plush`）与气压捏褶抱枕（`om_pillow_creased`）、拉扣滚边飘窗垫（`om_bay_cushion_piped`）、多材质精装艺术画册与黄铜洞石书立（`om_books_set_a` / `om_books_set_b`）、仿古罗马洞石铜口花瓮橄榄树（`om_plant_olive_pot`）、绣球花艺（`om_floral_vase_hydrangea`）、百褶云石壁灯（`om_wall_sconce_pleated`）与香氛托盘组（`om_decor_bottles`）**严禁用立方体/圆柱体（`add_prim`）拼凑；
+   - 一律由 `bpy_asset_loader.py` 按坐标调取本地预验白名单库 `assets_library/`（**优先加载保留完整细分与布料褶皱的原生 `_norm.blend`，自动回退 `_norm.glb`**，详见 [furniture-3d-assets](../furniture-3d-assets/SKILL.md)）；装配成品床架上叠放高模床品时，自动剥离床架内置平板床垫/硬块枕头面片，杜绝共面 Z-Fighting。
 
-2. **窗户补光板（Window Portal）外偏 `650mm` 铁律**：
-   - **严禁**把 `AREA` 窗户补光灯板贴窗洞内侧放置——一旦灯板贴近或穿插纱帘/布帘网格，会触发 `1/r²` 距离平方反比奇点，在窗帘表面烧出锯齿状纯白过曝条纹；
-   - 补光灯板必须沿外窗外法线**朝室外偏移 `>= 650mm`**，且强制关闭 `visible_camera / visible_glossy / visible_transmission`（彻底杜绝弧形窗或淋浴曲面玻璃反射出白色假灯牌）。
+---
 
-3. **半开微透纱帘 + 窗外 HDRI 绿树斜阳**：
-   - 宽窗（窗宽 `>= 1350mm`）纱帘采用**左右各 `34%` 垂褶、中央留 `32%` 通透窗景**的半开构图（切勿全幅拉死挡死窗外视野）；
-   - 配合 `sunny_park_2k.hdr` 窗外自然绿树天光与低角度暖金 `SUN` 斜阳，在室内木地板上投射出真实柔和的窗框光影。
+## 二、白模先行四阶递进法（先锁几何、后上光影）
 
-4. **物理清漆层 (`Coat`) 与织物微绒感 (`Sheen`)**：
-   - 抛光奢石台面、贝母饰面、烤漆柜门与亮釉陶瓷洁具必须开启 Principled BSDF `Coat Weight`（还原基底纹理之上的镜面清漆反射层）；
-   - 羊羔绒沙发（Bouclé）、羊毛地毯、亚麻床品、布艺窗帘与马鞍皮必须开启 `Sheen Weight`（还原织物纤维边缘逆光微绒漫射感）。
+1. **阶段一：10 秒素白模 + 正反双向去顶剖切白模排雷（`clay` + `cutaway`）**
+   ```bash
+   hd render-suite variants/<v>/state.json --stage clay -o variants/<v>/renders_clay/
+   hd render-suite variants/<v>/state.json --stage cutaway -o variants/<v>/renders_cutaway/
+   ```
+   - 剥离贴图与色彩干扰，零盲区核查：① 吊顶跌级是否压窗洞或挡柜门；② 高柜是否严丝合缝齐平边吊 `SOFFIT`（零积灰缝）；③ 厨/卫/书房是否漏建顶吊柜、烟机柜或镜柜；④ 水槽与台下盆是否真实开孔下沉 `175mm`；⑤ 飘窗石、门套与斜墙封板是否严密收口。
+2. **阶段二：低上下文毫秒级硬装微调闭环（`room-view` + `item-patch` + `millwork-elevations`）**
+   ```bash
+   hd room-view variants/<v>/state.json --room <room_id>
+   hd millwork-elevations variants/<v>/state.json --room <room_id> -o variants/<v>/elevations/
+   hd item-patch variants/<v>/state.json --id <item_id> --set '{"lod200": {"align_top": "soffit"}}'
+   ```
+   - 严禁带重材质返工或整份重写大型 `state.json`；基于 ~30 行单房切片与 2D 木作立面图快速闭环几何并复跑白模锁死硬装（前置标高门禁详见 [elevation-and-3d-staging](../elevation-and-3d-staging/SKILL.md)）。
+3. **阶段三：声明式风格色板锚定（`hd palettes`）**
+   - 运行 `hd palettes --project <project_dir>` 选定内置色板（`old_money_emerald` / `french_cream` / `minimal_microcement` / `oriental_quiet_luxury`）或 `<project>/assets/palettes/<name>.json` 派生覆写色板。
+4. **阶段四：4K 微观 PBR + `AgX` + 三级 `IES` 光域网 Cycles GPU 成片（`pbr`）**
+   ```bash
+   hd render-suite variants/<v>/state.json --stage pbr --samples 64 -o variants/<v>/renders_pbr/
+   ```
+   - 一键输出 `2560×1440` 棚拍灰底去顶鸟瞰、各房间 `1920×1080` 建筑摄影师 `26~32mm` 两点透视（紧凑卫浴/次卧自动启用**退墙近裁切 `clip_start`** 与卫浴 `shift_y = -0.08`）光追成片与 `suite_gallery.html` 画廊（局部补算加 `--rooms <r1,r2>`）。
 
-5. **全屋 `2mm` BMesh 实体微倒角（禁用循环 `bpy.ops.primitive_cube_add`）**：
-   - 定制柜门、抽屉面与石材台面一律直接用 `bmesh.ops.create_cube + bmesh.ops.bevel(2mm)` 构建实体微倒角，既消除生硬 CG 死直角并勾勒真实门缝高光，又彻底规避 Blender Operator 循环更新开销，将全屋建模耗时从 `~95s` 压缩至 `~24s`（**提速 4×**）。
+---
 
-6. **双眼皮叠级遮光灯槽吊顶**：
-   - 回光灯槽内口必须设 `44mm` 遮光挡檐（Cove Lip）并暗藏 `2800K~3000K` 暖光灯带，做到「见光不见灯条」，同时消除吊顶顶面共面导致的 Z-Fighting 黑缝。
+## 三、消除「CG 塑料感与纸盒感」的四大照片级工程支柱
 
-7. **台下盆真实开孔下沉**：
-   - 中厨水槽、西厨水吧台与卫浴洗手台面必须采用**四拼石材框真实留出盆口**，并在开口下方下沉 `175mm` 陶瓷/不锈钢盆胆与龙头，杜绝在实心台面上贴假白片充当水槽。
-
-8. **装饰发光吊灯防死白过曝**：
-   - 百褶雪花石吊灯、磨砂玻璃吊灯等发光灯罩自发光强度（`Emission Strength`）严格控制在 `0.9~1.1`（暖金色 `#FFE5BA`），保留灯罩立体竖向百褶的暗部阴影层次，避免高 `Emission` 烧成刺眼纯白团。
-
-9. **建筑精装收口五金不能省**：
-   - 全屋必须补齐 `44mm` 厚且微启 `8°` 的线框室内门扇、双面黄铜执手门锁、外窗执手、墙面 `86×86mm` 开关面板、对称床头壁灯与挂画，补齐真实居住的人体尺度感。
-
-10. **SketchUp `.dae` 多通道贴图隔离**：
-    - 导出 SketchUp `.dae` 时必须主动过滤 `Non-Color` / `Raw` 色彩空间的 `*_nor.jpg` 法线图与 `*_rough.jpg` 粗糙度图，确保 SketchUp 始终绑定 `sRGB` BaseColor 主漫反射贴图，而 `.glb` 与 `.blend` 保留完整三通道法线凹凸细节（详见 [sketchup-export-preview](../sketchup-export-preview/SKILL.md)）。
+1. **支柱一：硬装 `1.5~2.5mm` 加权倒角 + `186mm` 深暗影窗帘盒 + 一体流形开孔奢石台面 + `2.0mm` 柜门暗缝**
+   - 吊顶跌级/灯槽、踢脚线、湿区砖缝、过门石、地毯、**单网格流形盆孔石材台面（`add_cutout_slab`，0 台面假拼缝）**与门板统一挂载 2 段 `BEVEL (1.5~2.5mm, harden_normals=True) + WEIGHTED_NORMAL(keep_sharp=True)`，干区窗边内嵌深色封顶窗帘盒隐藏帘头与双轨，边吊布尔挖出真实 `32mm` 射灯深黑杯孔洞；
+   - **2.5D 分层墙体禁令**：`WallShell` 与乳胶漆 `WallMat` **严禁挂网格或材质倒角**，防止追踪内部水平切片封顶边在整墙上勒出水平横纹；
+   - 全屋定制柜门与抽屉统一 **`2.0mm` (`0.002m`) 工艺缝**，深色箱体前缘退至门背板后 `1mm`（`y_front - 0.020m`）形成锐利暗影细线。
+2. **支柱二：Poly Haven CC0 实扫 4K/3K PBR + 3D `Surface Imperfections` + 导入资产 `BOX` 自动升维（`bpy_pbr.py`）**
+   - 由 [scripts/fetch_scanned_pbr.py](../../scripts/fetch_scanned_pbr.py) 与 [scripts/build_pbr_maps.py](../../scripts/build_pbr_maps.py) 维护 `textures_library/textures/` 实扫多通道贴图库（支持项目按单文件自动回退）：
+     - **实扫木石皮布与流线植物浮雕羊毛毯**：7 套真实摄影测量扫描贴图（人字拼木地板、胡桃木皮、罗马洞石、羊羔绒、头层鞍皮、微水泥肌理漆、透光亚麻纱）配合 `4096²` 非对称流线植物叶脉高低绒雕塑地毯（`vintage_rug`）与 `Sheen 0.90`；
+     - **手工釉面起伏、奢石清漆与 3D 表面微瑕**：主书柜 `8×8` 手工泽利格方砖（`pearl_mosaic`，`Coat 0.95`）及奢石/木地板/烤漆叠加世界坐标 3D `Surface Imperfections` 微粗糙度起伏，打破死板 CG 镜面反射；
+     - **外部资产自动升维**：`upgrade_imported_asset_materials` 自动为导入的 `Asset_*` 注入 `BOX` 三平面 4K 微法线/`Sheen`/`Coat`/`Surface Imperfections`/`ShaderNodeBevel(1.5~2.2mm)`，同时自动豁免树叶花瓣、洞石花瓮、书页切口与云石灯罩（`petal/leaf/bark/moss/planter/alabaster/shade/page_block`）。
+3. **支柱三：`26~32mm` 退墙近裁切机位 + `AgX` (`0.52 EV`) + 树影 Gobo + 分区 `.ies` 洗墙 + `Fog Glow`（`bpy_suite_render.py`）**
+   - **建筑摄影机位与色彩**：紧凑空间自动退至墙后 `0.90~2.08m` 并以平面 `clip_start` 净除背墙，以 `29~32mm` 无畸变中焦完整构图；强制启用 `AgX - Medium High Contrast`（`exposure = 0.52`）与 Blender 5.3 `CompositorNodeGlare(Fog Glow, Threshold=1.9, Strength=0.24)`；
+   - **三级真实 `IESNA:LM-63-2002` 光域网 + 卫浴洞石掠射洗墙**：天花防眩射灯 `downlight_cob_38deg.ies`（`2850K`, 干区 `96` / 卫浴台盆点射 `145`）、柜内与卫浴洗墙 `cabinet_washer_fan.ies`（柜内 `40 @ 2700K` / 卫浴罗马洞石掠射洗墙 `168 @ 2750K`）、床头壁灯 `sconce_updown_wash.ies`（`28 @ 2700K`）；
+   - **树冠 Gobo 斑驳斜阳与物理逆光纱帘**：窗外 `1.55m` 挂载纯阴影射线树冠遮光片 `GoboCanopy_*`（配合外偏 `650mm` `WinPortal`、`sunny_park_2k.hdr` `1.95`、`GoldenSun` `2.45` 及干区 `12.5W` / 卫浴 `8.5W` 低干扰漫射托底），阳光穿过纱帘投出柔和树影光斑。
+4. **支柱四：出图后必检 8 项视觉审片红线**
+   - 每次光追出图后必须逐张目视复核：① 窗纱无 `1/r²` 补光板烧穿白条；② 平整乳胶漆墙面无 Z-Band 水平横线；③ 柜门 `2mm` 暗缝清晰、吊灯百褶未过曝成白团（自发光 `0.9~1.1`）；④ 书柜/多宝格背板 `2700K` 扇形 IES 光斑层次自然；⑤ 茶几/餐桌有清晰清漆倒影、沙发抱枕有织物绒感；⑥ 床品/绿植/花艺接地严密无悬空穿插；⑦ `44mm` 微启 `8°` 室内门扇、黄铜门锁与 `86` 开关面板齐全；⑧ 导出 SketchUp `.dae` 时已自动隔离 `Non-Color` 法线/粗糙度贴图（详见 [sketchup-export-preview](../sketchup-export-preview/SKILL.md)）。

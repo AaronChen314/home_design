@@ -344,12 +344,18 @@ def test_repo_verified_assets_library_portable_and_complete(tmp_path: Path) -> N
     assert "/Users/" not in index_txt
     raw_idx = json.loads(index_txt)
     assets_map = raw_idx["assets"]
-    assert len(assets_map) == 34
+    assert len(assets_map) == 41
 
+    blend_count = 0
     for aid, entry in assets_map.items():
         rel_glb = entry["normalized_glb"]
         assert isinstance(rel_glb, str) and not Path(rel_glb).is_absolute()
         assert (lib_dir / rel_glb).is_file()
+        rel_blend = entry.get("normalized_blend")
+        if rel_blend is not None:
+            assert isinstance(rel_blend, str) and not Path(rel_blend).is_absolute()
+            assert (lib_dir / rel_blend).is_file()
+            blend_count += 1
         for opt_key in ("preview_png", "quad_preview_png"):
             opt_val = entry.get(opt_key)
             if opt_val is not None:
@@ -363,11 +369,18 @@ def test_repo_verified_assets_library_portable_and_complete(tmp_path: Path) -> N
         meta_doc = json.loads(meta_txt)
         for local_key in ("source_path", "script_path", "prep_script", "meta_json"):
             assert local_key not in meta_doc
+        if meta_doc.get("normalized_blend") is not None:
+            assert not Path(str(meta_doc["normalized_blend"])).is_absolute()
+            assert (lib_dir / str(meta_doc["normalized_blend"])).is_file()
+
+    assert blend_count >= 7
 
     hits = search_verified_library("", library_dir=lib_dir)
-    assert len(hits) == 34
+    assert len(hits) == 41
     for hit in hits:
         assert Path(str(hit["normalized_glb"])).is_file()
+        if hit.get("normalized_blend") is not None:
+            assert Path(str(hit["normalized_blend"])).is_file()
         if hit.get("preview_png") is not None:
             assert Path(str(hit["preview_png"])).is_file()
 

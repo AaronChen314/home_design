@@ -10,13 +10,15 @@ def render_norm_bpy_script(
     size_mm: tuple[float, float, float], align_front_deg: float,
     preserve_xy_aspect: bool, max_faces: int, *,
     quad_preview_png: Path | None = None, hygiene_json: Path | None = None,
+    out_blend: Path | None = None,
 ) -> str:
-    """Render deterministic headless Blender script for asset hygiene, GLB export, and quad sheet."""
+    """Render deterministic headless Blender script for asset hygiene, GLB/.blend export, and quad sheet."""
     w_m, d_m, h_m = (round(v / 1000.0, 4) for v in size_mm)
     asset_dir = out_glb.resolve().parent
     stem_id = out_glb.stem[:-5] if out_glb.stem.endswith("_norm") else out_glb.stem
     quad_path = (quad_preview_png or (asset_dir / f"{stem_id}_quad_preview.png")).resolve()
     report_path = (hygiene_json or (asset_dir / "hygiene_report.json")).resolve()
+    blend_str = str(out_blend.resolve()) if out_blend is not None else ""
 
     return f'''"""Auto-generated Blender asset hygiene, normalization & 2x2 cardinal preview script."""
 import json, math, re
@@ -178,7 +180,14 @@ bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 bb2 = [root.matrix_world @ Vector(c) for c in root.bound_box]
 root.location = (root.location.x - (min(v.x for v in bb2) + max(v.x for v in bb2)) * 0.5, root.location.y - (min(v.y for v in bb2) + max(v.y for v in bb2)) * 0.5, root.location.z - min(v.z for v in bb2))
 bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
+if len(root.data.vertices) >= 400 and not root.data.has_custom_normals:
+    if hasattr(bpy.ops.object, "shade_smooth_by_angle"):
+        bpy.ops.object.shade_smooth_by_angle(angle=math.radians(46.0), keep_sharp_edges=True)
+    else:
+        for p_s in root.data.polygons: p_s.use_smooth = True
 bpy.ops.export_scene.gltf(filepath={str(out_glb.resolve())!r}, export_format="GLB")
+if {blend_str!r}:
+    bpy.ops.wm.save_as_mainfile(filepath={blend_str!r}, compress=True)
 Path({str(report_path)!r}).write_text(json.dumps({{"stripped_particle_modifiers": stripped_particle_modifiers, "stripped_stray_curves": stripped_stray_curves, "stripped_hair_ribbons": stripped_hair_ribbons, "fixed_alpha_materials": fixed_alpha_materials, "healed_black_materials": healed_black_materials}}, ensure_ascii=False, indent=2), encoding="utf-8")
 
 bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, {d_m} * 0.58, 0.012))
