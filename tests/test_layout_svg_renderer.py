@@ -396,3 +396,49 @@ def test_explicit_item_symbol_and_open_shelf() -> None:
     )
     svg_sw = "\n".join(render_item_symbol(shw, False, sy))
     assert "A 520 520" in svg_sw and 'r="78"' in svg_sw
+
+
+def test_folding_door_4panel_center_sliding_and_no_demolished_red_dashes(tmp_path: Path) -> None:
+    """Layout SVG renders folding doors, 4-panel center-open sliders, and omits demolished wall red dashes."""
+    base_dir = tmp_path / "base"
+    var_dir = tmp_path / "variants" / "v1"
+    base_dir.mkdir(parents=True)
+    var_dir.mkdir(parents=True)
+    base = {
+        "schema_version": "1.0",
+        "unit": "mm",
+        "outer_boundary": [[0.0, 0.0], [5000.0, 0.0], [5000.0, 4000.0], [0.0, 4000.0]],
+        "walls": [
+            {"id": "w_s", "start": [100.0, 100.0], "end": [4900.0, 100.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_e", "start": [4900.0, 100.0], "end": [4900.0, 3900.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_n", "start": [4900.0, 3900.0], "end": [100.0, 3900.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_w", "start": [100.0, 3900.0], "end": [100.0, 100.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_old", "start": [2500.0, 200.0], "end": [2500.0, 3800.0], "thickness_mm": 120.0, "load_bearing": False},
+        ],
+        "openings": [],
+        "fixed_obstacles": [],
+        "rooms": [{"id": "r1", "name": "客厅", "polygon": [[200.0, 200.0], [4800.0, 200.0], [4800.0, 3800.0], [200.0, 3800.0]]}],
+    }
+    (base_dir / "base_shell.json").write_text(json.dumps(base), encoding="utf-8")
+    state = {
+        "schema_version": "1.0",
+        "variant_id": "v1",
+        "base_shell_path": "../../base/base_shell.json",
+        "demolished_wall_ids": ["w_old"],
+        "new_walls": [
+            {"id": "nw_mid", "start": [2600.0, 200.0], "end": [2600.0, 3800.0], "thickness_mm": 160.0, "load_bearing": False}
+        ],
+        "new_openings": [
+            {"id": "op_4p", "kind": "sliding_door", "wall_id": "nw_mid", "offset_mm": 100.0, "width_mm": 2000.0, "height_mm": 2400.0, "style": "center_open", "panels": 4},
+            {"id": "op_fold", "kind": "sliding_door", "wall_id": "nw_mid", "offset_mm": 2300.0, "width_mm": 1200.0, "height_mm": 2400.0, "style": "folding", "panels": 4},
+        ],
+        "items": [],
+    }
+    sp = var_dir / "state.json"
+    sp.write_text(json.dumps(state), encoding="utf-8")
+    rep = run_solve_check(sp)
+    assert rep.ok
+    svg_text = Path(rep.layout_svg_path).read_text(encoding="utf-8")
+    assert 'id="demo_w_old"' not in svg_text
+    assert 'id="op_4p_leaf4"' in svg_text
+    assert 'id="op_fold_fold"' in svg_text

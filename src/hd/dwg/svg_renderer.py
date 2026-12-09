@@ -116,7 +116,32 @@ def _render_opening(op: Opening, wall: Wall, error_ids: set[str], sy) -> list[st
     if op.kind == "sliding_door":
         ht_frame = wall.thickness_mm / 2.0 + 1.5
         frame_pts = _wall_rect_pts(wall, s_a, s_b, 0.0, ht_frame, sy)
+        if op.style == "folding":
+            n_pan = op.panels or max(2, round(op.width_mm / 480.0))
+            amp = max(75.0, wall.thickness_mm * 0.55)
+            z_pts = []
+            for k in range(n_pan * 2 + 1):
+                sk = s_a + (op.width_mm * k) / (n_pan * 2)
+                nk = 0.0 if k % 2 == 0 else amp
+                z_pts.append(f"{wall.start[0] + ux * sk + lnx * nk:.1f},{sy(wall.start[1] + uy * sk + lny * nk):.1f}")
+            return [
+                f'<polygon id="{op.id}_frame" points="{frame_pts}" fill="#FFFFFF" stroke="#0F766E" stroke-width="14"/>',
+                f'<polyline id="{op.id}_fold" points="{" ".join(z_pts)}" fill="#CCFBF1" fill-opacity="0.35" stroke="#0F766E" stroke-width="18" stroke-linejoin="round"/>',
+            ]
         leaf_ht = 0.11 * wall.thickness_mm
+        if op.style == "center_open" or (op.panels or 2) >= 4:
+            off = 0.17 * wall.thickness_mm
+            w = op.width_mm
+            leaves = [
+                _wall_rect_pts(wall, s_a, s_a + 0.265 * w, off, leaf_ht, sy),
+                _wall_rect_pts(wall, s_a + 0.235 * w, s_a + 0.494 * w, -off, leaf_ht, sy),
+                _wall_rect_pts(wall, s_a + 0.506 * w, s_b - 0.235 * w, -off, leaf_ht, sy),
+                _wall_rect_pts(wall, s_b - 0.265 * w, s_b, off, leaf_ht, sy),
+            ]
+            return [
+                f'<polygon id="{op.id}_frame" points="{frame_pts}" fill="#FFFFFF" stroke="#0284C7" stroke-width="14"/>',
+                *[f'<polygon id="{op.id}_leaf{i}" points="{pts}" fill="#BAE6FD" stroke="#0284C7" stroke-width="10"/>' for i, pts in enumerate(leaves, 1)],
+            ]
         l1_pts = _wall_rect_pts(wall, s_a, s_a + 0.53 * op.width_mm, 0.16 * wall.thickness_mm, leaf_ht, sy)
         l2_pts = _wall_rect_pts(wall, s_a + 0.47 * op.width_mm, s_b, -0.16 * wall.thickness_mm, leaf_ht, sy)
         return [
@@ -202,16 +227,7 @@ def render_layout_2d_svg(
         parts.append(f'<polygon points="{p_str}" fill="{fill}" fill-opacity="0.7" stroke="#CBD5E1" stroke-width="15"/>')
         room_polys.append((room.name, Polygon(room.polygon)))
 
-    # 2. Demolished walls (red dashed)
-    for wall in scene.demolished_walls:
-        pts = list(wall_polygon(wall).exterior.coords)[:-1]
-        p_str = " ".join(f"{px:.1f},{sy(py):.1f}" for px, py in pts)
-        parts.append(
-            f'<polygon id="demo_{wall.id}" points="{p_str}" fill="#FEE2E2" fill-opacity="0.6" '
-            f'stroke="#DC2626" stroke-width="30" stroke-dasharray="140,90"/>'
-        )
-
-    # 3. Fused active walls (load-bearing, new, partition)
+    # 2. Fused active walls (load-bearing, new, partition) — demolished walls omitted from layout plan
     new_wall_ids = {w.id for w in scene.variant.new_walls}
     parts.extend(_render_fused_wall_group([w for w in scene.active_walls if w.load_bearing], "walls_bearing", "#111827", "#000000", sy))
     parts.extend(_render_fused_wall_group([w for w in scene.active_walls if not w.load_bearing and w.id not in new_wall_ids], "walls_part", "#6B7280", "#374151", sy))
