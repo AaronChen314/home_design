@@ -132,7 +132,8 @@ def parse_dwg_sheet(
         if dtype == "LINE":
             x1, y1 = round(ent.dxf.start.x - ax, 2), round(ent.dxf.start.y - ay, 2)
             x2, y2 = round(ent.dxf.end.x - ax, 2), round(ent.dxf.end.y - ay, 2)
-            lines.append({"id": f"L{len(lines)+1:03d}", "layer": layer, "start": [x1, y1], "end": [x2, y2]})
+            ltype = str(getattr(ent.dxf, "linetype", "BYLAYER") or "BYLAYER")
+            lines.append({"id": f"L{len(lines)+1:03d}", "layer": layer, "color": color, "linetype": ltype, "start": [x1, y1], "end": [x2, y2]})
         elif dtype in {"LWPOLYLINE", "POLYLINE"}:
             pts = [(round(v.x - ax, 2), round(v.y - ay, 2)) for v in ez_path.make_path(ent).flattening(distance=12.0)]
             has_bulge = dtype == "LWPOLYLINE" and any(abs(p[4]) > 1e-6 for p in ent.get_points("xyseb"))
@@ -141,10 +142,11 @@ def parse_dwg_sheet(
                 w, h = round(max(xs) - min(xs), 2), round(max(ys) - min(ys), 2)
                 short_s, long_s = min(w, h), max(w, h)
                 closed = bool(getattr(ent, "closed", False))
+                ltype = str(getattr(ent.dxf, "linetype", "BYLAYER") or "BYLAYER")
                 cid = f"C{len(polylines)+1:02d}"
                 is_cab = bool(closed and 300.0 <= short_s <= 700.0)
                 polylines.append({
-                    "id": cid, "layer": layer, "closed": closed, "has_bulge": has_bulge,
+                    "id": cid, "layer": layer, "color": color, "linetype": ltype, "closed": closed, "has_bulge": has_bulge,
                     "points": pts, "short_side_mm": short_s, "long_side_mm": long_s, "cabinet_range_300_700": is_cab,
                 })
                 if is_cab:
@@ -171,11 +173,19 @@ def parse_dwg_sheet(
             bid = f"B{len(inserts)+1:02d}"
             bbox_mm = [round(eb[0] - ax, 1), round(eb[1] - ay, 1), round(eb[2] - ax, 1), round(eb[3] - ay, 1)] if eb is not None else None
             size_mm = [round(bbox_mm[2] - bbox_mm[0], 1), round(bbox_mm[3] - bbox_mm[1], 1)] if bbox_mm is not None else None
-            inserts.append({
+            attribs = [
+                {"tag": decode_cad_text(str(a.dxf.tag)), "text": decode_cad_text(str(a.dxf.text)).strip()}
+                for a in getattr(ent, "attribs", [])
+                if decode_cad_text(str(a.dxf.text)).strip()
+            ]
+            ins_rec: dict[str, object] = {
                 "id": bid, "layer": layer, "block_name": decode_cad_text(str(ent.dxf.name)),
                 "pos": [ix, iy], "bbox_mm": bbox_mm, "size_mm": size_mm,
                 "rot_deg": round(float(getattr(ent.dxf, "rotation", 0.0)), 2),
-            })
+            }
+            if attribs:
+                ins_rec["attribs"] = attribs
+            inserts.append(ins_rec)
             if bbox_mm is not None and size_mm is not None and max(size_mm) >= 300.0:
                 overlays.append(((bbox_mm[0] + bbox_mm[2]) / 2.0, (bbox_mm[1] + bbox_mm[3]) / 2.0, bid))
         elif dtype in {"TEXT", "MTEXT"}:
@@ -202,6 +212,17 @@ def parse_dwg_sheet(
 
     geom_norm = extract_cad_geometry(ents, doc, layer_info, offset_xy=(ax, ay))
     fidelity_audit = compute_fidelity_audit(ents, converter_used=converter_used, geom_stats=geom_norm)
+    hatches: list[dict[str, object]] = []
+    for h_lay, loops in geom_norm.get("hatches", []):  # type: ignore[union-attr]
+        for pts in loops:
+            if len(pts) >= 3:
+                xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+                bw, bh = round(max(xs) - min(xs), 1), round(max(ys) - min(ys), 1)
+                hatches.append({
+                    "id": f"H{len(hatches)+1:02d}", "layer": h_lay,
+                    "bbox_mm": [round(min(xs), 1), round(min(ys), 1), round(max(xs), 1), round(max(ys), 1)],
+                    "size_mm": [bw, bh],
+                })
 
     preview_svg, preview_png = render_cad_svg(geom_norm, out_dir / "preview_1to1.svg", png_width=2200)
     annotated_svg, annotated_png = render_cad_svg(
@@ -218,7 +239,7 @@ def parse_dwg_sheet(
         "normalized_bounds_mm": [round(min_nx, 2), round(min_ny, 2), round(max_nx, 2), round(max_ny, 2)],
         "fidelity_audit": fidelity_audit, "layer_stats": layer_stats, "lines": lines,
         "polylines": polylines, "arcs": arcs, "circles": circles, "inserts": inserts,
-        "texts": texts, "furniture_hints": furniture_hints, "elevation_hints": elevation_hints,
+        "hatches": hatches, "texts": texts, "furniture_hints": furniture_hints, "elevation_hints": elevation_hints,
     }
     cand_path = out_dir / "candidates.json"
     cand_path.write_text(json.dumps(candidates, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -12,7 +12,7 @@ from hd.dwg.cad_svg import rasterize_svg_to_png
 from hd.spatial.geom import door_swing_polygon, item_polygon, wall_polygon
 from hd.spatial.solver import ResolvedScene
 
-SKIP_DIFF_TOKENS = ("标注", "DIM", "图框", "中心线", "AXIS", "FF-SUPPLY")
+SKIP_DIFF_TOKENS = ("标注", "DIM", "图框", "中心线", "AXIS")
 
 
 def _diff_stroke_color(layer: str) -> str:
@@ -31,6 +31,7 @@ def render_unmodeled_diff(geom: dict[str, object], scene: ResolvedScene, out_svg
     cov_parts.extend(
         box(o.center[0] - o.width_mm / 2.0, o.center[1] - o.depth_mm / 2.0, o.center[0] + o.width_mm / 2.0, o.center[1] + o.depth_mm / 2.0).buffer(8.0)
         for o in scene.base_shell.fixed_obstacles
+        if o.kind != "beam"
     )
     for op in scene.active_openings:
         w = wall_map.get(op.wall_id)

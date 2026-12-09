@@ -49,6 +49,7 @@ def extract_elevation_and_beam_hints(
     beam_soffits: list[float] = []
     window_sills: list[float] = []
     annotations: list[dict[str, object]] = []
+    block_attrib_hints: list[dict[str, object]] = []
     beam_layers: set[str] = set()
     beam_candidates: list[dict[str, object]] = []
     beam_seg_total = 0
@@ -59,6 +60,22 @@ def extract_elevation_and_beam_hints(
         dtype = ent.dxftype()
         layer = decode_cad_text(str(getattr(ent.dxf, "layer", "0") or "0"))
         ltype = str(getattr(ent.dxf, "linetype", "") or "")
+
+        if dtype == "INSERT":
+            attribs = [
+                {"tag": decode_cad_text(str(a.dxf.tag)), "text": decode_cad_text(str(a.dxf.text)).strip()}
+                for a in getattr(ent, "attribs", [])
+                if decode_cad_text(str(a.dxf.text)).strip()
+            ]
+            if attribs:
+                ins = getattr(ent.dxf, "insert", None)
+                pos_mm = (
+                    [round((float(ins.x) - ax) * scale, 1), round((float(ins.y) - ay) * scale, 1)]
+                    if ins is not None
+                    else [0.0, 0.0]
+                )
+                block_attrib_hints.append({"layer": layer, "pos_mm": pos_mm, "attribs": attribs})
+            continue
 
         if dtype in {"TEXT", "MTEXT"}:
             raw_txt = str(ent.dxf.text if dtype == "TEXT" else ent.plain_text())
@@ -74,19 +91,19 @@ def extract_elevation_and_beam_hints(
 
             for m in _CEIL_SLAB_RE.finditer(clean_txt):
                 val = _to_mm(m.group(1))
-                if 2400.0 <= val <= 4500.0:
+                if 2000.0 <= val <= 12000.0:
                     slab_ceilings.append(val)
                     annotations.append({"kind": "ceiling", "value_mm": val, "text": clean_txt, "layer": layer, "pos_mm": pos_mm})
 
             for m in _CEIL_CH_RE.finditer(clean_txt):
                 val = _to_mm(m.group(1))
-                if 2400.0 <= val <= 4500.0:
+                if 2000.0 <= val <= 12000.0:
                     ch_ceilings.append(val)
                     annotations.append({"kind": "ceiling_ch", "value_mm": val, "text": clean_txt, "layer": layer, "pos_mm": pos_mm})
 
             for m in _BEAM_SOFFIT_RE.finditer(clean_txt):
                 val = _to_mm(m.group(1))
-                if 2000.0 <= val <= 3800.0:
+                if 1800.0 <= val <= 10000.0:
                     beam_soffits.append(val)
                     annotations.append({"kind": "beam_soffit", "value_mm": val, "text": clean_txt, "layer": layer, "pos_mm": pos_mm})
 
@@ -138,6 +155,7 @@ def extract_elevation_and_beam_hints(
         "beam_soffits_mm": sorted(set(beam_soffits)),
         "window_sills_mm": sorted(set(window_sills)),
         "elevation_annotations": annotations,
+        "block_attrib_hints": block_attrib_hints,
         "beam_layers": sorted(beam_layers),
         "beam_segment_count": beam_seg_total,
         "beam_candidates": beam_candidates,

@@ -12,9 +12,9 @@ description: 非标 CAD 图纸（一图多稿、动态块、乱图层、异形�
 2. **`completeness_audit.fidelity_ok`**：确认 `missing_block_inserts == 0`（动态衣柜、洁具、窗帘块必须由 `ODAFileConverter` 完整展开）。
 
 ## 二、联合判读 `preview_1to1.png`、`annotated.png` 与 `candidates.json`
-- **`inserts[]`**：已过滤隐藏动态块状态并提取真实可见包围盒 `bbox_mm`、`size_mm` 与旋转角 `rot_deg`（含 `50mm+` 细窄窗帘块与墙装花洒五金块）。
-- **`polylines[]` & `lines[]`**：圆弧凸度已按 `12mm` 步长折线化；`furniture_hints[]` 同时收录闭合框（`"rect"` / `"circle"`）与长度 `>= 450mm` 的非闭合室内构件线（`"open_line"`）。
-- **`elevation_hints`**：自动提取原图层高、梁底与窗台标高标注及结构梁虚线候选框，直接对接 [elevation-and-3d-staging](../elevation-and-3d-staging/SKILL.md)。
+- **`inserts[]`**：已过滤隐藏动态块状态并提取真实可见包围盒 `bbox_mm`、`size_mm`、旋转角 `rot_deg` 以及块属性文字 `attribs[]`（门窗表、窗高块、标高块常通过 AutoCAD `ATTRIB` 存储数值，AI 须结合图面语境判读，不依赖硬编码缩写）。
+- **`polylines[]` & `lines[]` & `hatches[]`**：均保留原始 `color` 与 `linetype`（用于处理“全图元画在图层 `0` 靠颜色/虚线区分语义”的非标图）；`hatches[]` 展开并输出所有含块内嵌套的结构填充包围盒；圆弧凸度按 `12mm` 步长折线化。
+- **`elevation_hints`**：自动提取标高文本、结构梁虚线候选框及全部 `block_attrib_hints`（支持挑空/别墅高层高），直接对接 [elevation-and-3d-staging](../elevation-and-3d-staging/SKILL.md)。
 
 ## 三、五大高频 CAD 识图陷阱与标准消歧法则
 
@@ -41,6 +41,9 @@ description: 非标 CAD 图纸（一图多稿、动态块、乱图层、异形�
 - 底图完成后必跑 `hd overlay <raw.dwg|dxf> --sheet <id> --base base/base_shell.json [--gap 2000] -o base/overlay/` 核查四象限图（`wall_hatch_recall >= 0.98`）。
 - 方案完成后必跑 `hd overlay <raw.dwg|dxf> --sheet <id> --base base/base_shell.json --state variants/<v>/state.json [--gap 2000] -o variants/<v>/overlay/` 并按 [cad-visual-qa](../cad-visual-qa/SKILL.md) 核查 `unmodeled_diff.png`。
 
-## 五、尺寸链核对与不确定性显式沉淀（`dim_chains` & `uncertainties`）
+## 五、尺寸链核对、多层建筑物理交叉验证与不确定性沉淀（`dim_chains` & `uncertainties`）
 - **主干尺寸链录入**：将原图外围主干尺寸链写入 `BaseShell.dim_chains`（轴线尺寸标 `ref: "center"`，墙面/洞口净距标 `ref: "face"`），并在图上标注了房间面积时填写 `RoomPoly.expected_area_m2`。`hd solve-check` 会逐刻度对账并自动识别原图自身矛盾（`DIM_CHAIN_CONFLICT`）。
+- **多层建筑（别墅/复式）通用整理与物理交叉验证**：
+  - 每层独立存放 `base/<level>/base_shell.json` 并保留各自 `sheet` 归一化坐标（保证 `hd overlay` 1:1 锁定），另以 `base/building_levels.json` 汇总各层到统一建筑基准原点的偏移量、同层分区净高/坡屋顶/降板及跨层关系。
+  - 利用四项建筑物理不变量交叉核验识图准确性：① 承重柱网竖向对齐；② 电梯/管井贯通对齐；③ 楼梯踏步数与层高合理性反算；④ 上层降板（如卫浴沉箱）与下层顶板标高联动。
 - **不确定性显式打标**：图上无法 100% 确认的承重墙（如原图全墙涂黑）标 `Wall.bearing_source: "inferred"`，看不出窗台高/开向的洞口标 `Opening.unsure: true`，所有推断项与图纸自相矛盾项统一记录在 `BaseShell.uncertainties`，由 `hd bundle` 自动汇总进「待确认清单」。

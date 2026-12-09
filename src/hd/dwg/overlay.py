@@ -42,14 +42,17 @@ def _compute_metrics(
 ) -> dict[str, object]:
     clip_box = outer_poly.buffer(500.0)
     hatch_polys: list[Polygon] = []
+    tiny_symbol_hatches = 0
     for _, loops in geom["hatches"]:  # type: ignore[attr-defined]
         for pts in loops:
             if len(pts) >= 3:
                 p = Polygon(pts).buffer(0.0)
-                if not p.is_empty and p.area > 1.0:
+                if not p.is_empty and p.area >= 20_000.0:
                     hatch_polys.append(p)
+                elif not p.is_empty and p.area > 1.0:
+                    tiny_symbol_hatches += 1
     hatch_union = unary_union(hatch_polys).intersection(clip_box) if hatch_polys else Polygon()
-    obs_polys = [_obs_box(o) for o in obstacles]
+    obs_polys = [_obs_box(o) for o in obstacles if o.kind != "beam"]
     wall_polys = [wall_polygon(w) for w in walls]
     struct_union = unary_union(wall_polys + obs_polys).buffer(15.0) if (wall_polys or obs_polys) else Polygon()
 
@@ -58,7 +61,12 @@ def _compute_metrics(
     shell_parts = [Polygon(r.polygon).buffer(0.0) for r in rooms] + wall_polys + obs_polys
     shell_union = unary_union(shell_parts) if shell_parts else Polygon()
     coverage = round(shell_union.intersection(outer_poly).area / outer_poly.area, 4) if outer_poly.area > 1.0 else None
-    return {"cad_hatch_area_m2": cad_hatch_m2, "wall_hatch_recall": recall, "shell_coverage_ratio": coverage}
+    return {
+        "cad_hatch_area_m2": cad_hatch_m2,
+        "tiny_symbol_hatch_count": tiny_symbol_hatches,
+        "wall_hatch_recall": recall,
+        "shell_coverage_ratio": coverage,
+    }
 
 
 def _render_fused_overlay_windows(openings: list[Opening], wall_map: dict[str, Wall], sx, sy) -> list[str]:
@@ -163,7 +171,10 @@ def _render_overlay_svg(
 
     for obs in obstacles:
         ox, oy = sx(obs.center[0] - obs.width_mm / 2.0), sy(obs.center[1] + obs.depth_mm / 2.0)
-        out.append(f'<rect x="{ox:.1f}" y="{oy:.1f}" width="{obs.width_mm:.1f}" height="{obs.depth_mm:.1f}" fill="#A855F7" fill-opacity="0.45" stroke="#D8B4FE" stroke-width="18"/>')
+        if obs.kind == "beam":
+            out.append(f'<rect x="{ox:.1f}" y="{oy:.1f}" width="{obs.width_mm:.1f}" height="{obs.depth_mm:.1f}" fill="none" stroke="#C084FC" stroke-width="16" stroke-dasharray="140,90"/>')
+        else:
+            out.append(f'<rect x="{ox:.1f}" y="{oy:.1f}" width="{obs.width_mm:.1f}" height="{obs.depth_mm:.1f}" fill="#A855F7" fill-opacity="0.45" stroke="#D8B4FE" stroke-width="18"/>')
 
     if include_items:
         fused_paths, fused_ids = render_fused_countertops(items, set(), sy, sx=sx, overlay_mode=True)
