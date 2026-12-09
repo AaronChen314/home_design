@@ -1,0 +1,112 @@
+name: Release CLI
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0). Leave empty to use v<version> from pyproject.toml."
+        required: false
+        default: ""
+        type: string
+      prerelease:
+        description: "Mark this release as a prerelease"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, Test & Release (homedesign-kit / hd)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.11
+        run: uv python install 3.11
+
+      - name: Install dependencies
+        run: uv sync --locked --extra dev
+
+      - name: Run architecture guard
+        run: uv run python scripts/arch_guard.py
+
+      - name: Run test suite
+        run: uv run pytest -v
+
+      - name: Build wheel and sdist
+        run: |
+          rm -rf dist
+          uv build
+          cd dist
+          sha256sum *.whl *.tar.gz > SHA256SUMS.txt
+          ls -la
+
+      - name: Smoke-test built wheel CLI
+        run: |
+          WHEEL_PATH=$(ls dist/*.whl | head -n 1)
+          uv run --isolated --with "$WHEEL_PATH" hd --help
+          uv run --isolated --with "$WHEEL_PATH" hd doctor
+
+      - name: Resolve release metadata
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            TAG="${{ github.ref_name }}"
+          elif [[ -n "${{ inputs.tag }}" ]]; then
+            TAG="${{ inputs.tag }}"
+          else
+            VERSION=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+            TAG="v${VERSION}"
+          fi
+
+          PRERELEASE="false"
+          if [[ "${{ inputs.prerelease }}" == "true" || "$TAG" == *-* ]]; then
+            PRERELEASE="true"
+          fi
+
+          WHEEL_FILE=$(basename "$(ls dist/*.whl | head -n 1)")
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
+          echo "wheel_file=$WHEEL_FILE" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.tag }}
+          prerelease: ${{ steps.meta.outputs.prerelease }}
+          generate_release_notes: true
+          body: |
+            ### 安装 `hd` CLI (`homedesign-kit`)
+
+            **方式一：使用 `uv`（推荐）**
+            ```bash
+            uv tool install https://github.com/${{ github.repository }}/releases/download/${{ steps.meta.outputs.tag }}/${{ steps.meta.outputs.wheel_file }}
+            hd doctor
+            ```
+
+            **方式二：使用 `pipx` / `pip`**
+            ```bash
+            pip install https://github.com/${{ github.repository }}/releases/download/${{ steps.meta.outputs.tag }}/${{ steps.meta.outputs.wheel_file }}
+            hd doctor
+            ```
+
+            > 如需 `hd ingest`（图片/PDF 预处理），请额外安装 `[ingest]` 依赖：`uv tool install "homedesign-kit[ingest] @ https://github.com/${{ github.repository }}/releases/download/${{ steps.meta.outputs.tag }}/${{ steps.meta.outputs.wheel_file }}"`
+          files: |
+            dist/*.whl
+            dist/*.tar.gz
+            dist/SHA256SUMS.txt
