@@ -42,7 +42,7 @@ description: 室内 3D 建模总纲：参数化硬装与原生 .blend/.glb 高�
    ```bash
    hd render-suite variants/<v>/state.json --stage pbr --samples 64 -o variants/<v>/renders_pbr/
    ```
-   - 一键输出 `2560×1440` 棚拍灰底去顶鸟瞰、各房间 `1920×1080` 建筑摄影师 `26~32mm` 两点透视（紧凑卫浴/次卧自动启用**退墙近裁切 `clip_start`** 与卫浴 `shift_y = -0.08`）光追成片与 `suite_gallery.html` 画廊（局部补算加 `--rooms <r1,r2>`）。
+   - 一键输出 `2560×1440` 棚拍灰底去顶鸟瞰、各房间 `1920×1080` 建筑摄影师 `26~32mm` 两点透视（紧凑卫浴/次卧自动启用**退墙近裁切 `clip_start`** 与卫浴 `shift_y = -0.08`）光追成片与 `suite_gallery.html` 画廊（局部补算加 `--rooms <r1,r2>`；客户正式汇报级「大场景严格正视 + 45° 浅景深微距特写」分镜加 `--camera-style presentation --angles-per-room 2`，详见 [presentation-shot-camera](../presentation-shot-camera/SKILL.md)）。
 
 ---
 

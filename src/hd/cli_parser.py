@@ -102,7 +102,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_rs.add_argument("--stage", choices=["clay", "cutaway", "pbr", "both"], default="pbr")
     p_rs.add_argument("--rooms", default=None, help="Optional comma-separated room_ids")
     p_rs.add_argument("--samples", type=int, default=32)
-    p_rs.add_argument("--camera-style", choices=["auto", "diagonal", "axial", "reverse", "intimate"], default="auto")
+    p_rs.add_argument("--camera-style", choices=["auto", "diagonal", "axial", "reverse", "intimate", "presentation"], default="auto")
     p_rs.add_argument("--angles-per-room", type=int, default=1, help="Number of distinct camera angles per room (1..3)")
     p_rs.add_argument("--script-only", action="store_true")
 

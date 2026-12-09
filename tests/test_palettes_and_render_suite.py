@@ -361,3 +361,38 @@ def test_multi_angle_camera_styles_and_suite_angles_per_room(tmp_path: Path) -> 
     assert "V1 · DIAGONAL" in gal_txt
     assert "V2 · REVERSE" in gal_txt
     assert "pbr_01_r_living_v2.png" in gal_txt
+
+
+def test_presentation_camera_style_frontal_and_macro_dof(tmp_path: Path) -> None:
+    state_path = _make_sample_project(tmp_path)
+    out_dir = tmp_path / "suite_presentation"
+    res = run_render_suite(
+        state_path,
+        out_dir,
+        stage="pbr",
+        samples=32,
+        camera_style="presentation",
+        angles_per_room=2,
+        write_gallery=True,
+        script_only=True,
+    )
+    assert res["ok"] is True
+    assert res["camera_style"] == "presentation"
+    job = json.loads(Path(str(res["job_json"])).read_text(encoding="utf-8"))
+    views = job["views"]
+    frontals = [v for v in views if str(v.get("shot_role", "")).startswith("frontal_")]
+    macros = [v for v in views if v.get("shot_role") == "macro_45"]
+    assert len(frontals) >= 2
+    assert len(macros) >= 2
+    for v in frontals:
+        assert float(v["azimuth_deg"]) % 90.0 == pytest.approx(0.0)
+        assert v["two_point"] is True
+        assert v["eye_m"][2] == pytest.approx(v["target_m"][2])
+        assert 24.0 <= float(v["focal_mm"]) <= 28.0
+    for v in macros:
+        assert 48.0 <= float(v["focal_mm"]) <= 58.0
+        assert float(v["dof_fstop"]) == pytest.approx(3.2)
+        assert float(v["focus_distance_m"]) > 0.5
+    gal_txt = Path(str(res["gallery_html"])).read_text(encoding="utf-8")
+    assert "正视大场景" in gal_txt
+    assert "45° 微距 · f/3.2" in gal_txt

@@ -196,6 +196,11 @@ def _render_views_for_stage(scene, cam_obj, cam_data, views: list[dict[str, obje
         cam_data.clip_start, cam_data.clip_end = float(vcfg.get("clip_start", 0.12)), float(vcfg.get("clip_end", 200.0))  # type: ignore[arg-type]
         eye, tgt = Vector([float(x) for x in vcfg["eye_m"]]), Vector([float(x) for x in vcfg["target_m"]])  # type: ignore[union-attr]
         cam_obj.location, cam_obj.rotation_euler, scene.camera = eye, (tgt - eye).to_track_quat("-Z", "Y").to_euler(), cam_obj
+        dof_fstop = vcfg.get("dof_fstop")
+        cam_data.dof.use_dof = bool(dof_fstop is not None and float(dof_fstop) > 0.0)  # type: ignore[arg-type]
+        if cam_data.dof.use_dof:
+            cam_data.dof.aperture_fstop = float(dof_fstop)  # type: ignore[arg-type]
+            cam_data.dof.focus_distance = float(vcfg.get("focus_distance_m") or (tgt - eye).length)  # type: ignore[arg-type]
         scene.render.resolution_x, scene.render.resolution_y = (int(res_ovr[0]), int(res_ovr[1])) if (isinstance(res_ovr, list) and len(res_ovr) == 2) else ((2560, 1440) if is_bird else (1920, 1080))
         out_fp = Path(str(out_map[stage_key])); out_fp.parent.mkdir(parents=True, exist_ok=True)
         scene.render.filepath = str(out_fp); bpy.ops.render.render(write_still=True)

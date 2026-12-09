@@ -40,7 +40,7 @@ description: 全平层家装设计标准作业流与 `hd` CLI 工具编排总纲
      1. 先跑 `hd render-suite variants/<v>/state.json --stage clay` 与 `--stage cutaway`（10 秒出齐人视素白模与每间房正反双向俯视去顶剖切白模），零盲区核查吊顶压顶、柜体收口与台下盆开孔；
      2. 结合 `hd room-view` + `hd item-patch` 在白模阶段低成本闭环所有硬装几何调整；
      3. 通过 `hd palettes` 锚定风格色板（`old_money_emerald` / `french_cream` / `minimal_microcement` / `oriental_quiet_luxury` 或自定义色板 JSON）；
-     4. 运行 `hd render-suite variants/<v>/state.json --stage pbr [--samples 64]`（默认 `--samples 32`）自动挂载 `1.5~2.5mm` 硬装圆角倒角、`2.0mm` 柜门暗缝、**4K/3K 微观多通道 PBR（`Sheen`/`Coat`/手工釉面砖）**、`AgX` 胶片色调、三级 `2700K~2850K` `.ies` 扇形洗墙光域网、物理 `Translucent` 透光纱帘与窗外实景 HDRI，输出光追成片与 `suite_gallery.html` 画廊并逐张目视审片。
+     4. 运行 `hd render-suite variants/<v>/state.json --stage pbr [--samples 64]`（默认 `--samples 32`）自动挂载 `1.5~2.5mm` 硬装圆角倒角、`2.0mm` 柜门暗缝、**4K/3K 微观多通道 PBR（`Sheen`/`Coat`/手工釉面砖）**、`AgX` 胶片色调、三级 `2700K~2850K` `.ies` 扇形洗墙光域网、物理 `Translucent` 透光纱帘与窗外实景 HDRI；面向客户正式汇报时，阅读 [presentation-shot-camera](../presentation-shot-camera/SKILL.md) 并使用 `--camera-style presentation --angles-per-room 2` 输出「大场景严格正视角 + 45° 浅景深微距特写」成片与 `suite_gallery.html` 画廊并逐张目视审片。
 
 7. **独立单柜木作深化、上海三档全案报价、全套施工导出与零断链成品打包**
    - **独立单柜深化（可选按需）**：阅读 [millwork-studio](../millwork-studio/SKILL.md)，对重点定制柜运行 `hd millwork-studio --state variants/<v>/state.json -o variants/<v>/millwork_studio/`（全屋 LOD 200 与单柜 LOD 350 彻底解耦，产出独立三态棚拍、SketchUp 开关门双标签脚本、四合一木作总装 `.svg/.png/.dxf/.dwg` 与拆单 CSV，严守人工可复核交付边界）。

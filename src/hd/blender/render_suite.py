@@ -12,6 +12,7 @@ from shapely.ops import polylabel, unary_union
 
 from hd.assets.normalizer import find_blender_binary
 from hd.blender.auto_render import VALID_CAMERA_STYLES, compute_camera_pose, compute_room_camera_poses
+from hd.blender.presentation_shots import compute_presentation_views
 from hd.blender.build_floor import build_floor_via_blender
 from hd.blender.hardscape_prep import build_hardscape_data
 from hd.blender.palettes import resolve_palette_spec
@@ -224,21 +225,28 @@ def run_render_suite(state_path: Path, out_dir: Path, *, stage: str = "pbr", roo
             views.append({**pose, "index": idx, "outputs": {"cutaway": img_p}})
     else:
         stages = ["clay", "pbr"] if stage == "both" else [stage]
-        for idx, vid in enumerate(["birdseye", *target_rooms]):
-            if vid == "birdseye" or angles_per_room == 1:
-                pose = compute_camera_pose(scene, vid, angle=camera_style)
-                base_lbl = "Birdseye Overview" if vid == "birdseye" else f"{room_map[vid].name} ({vid})"
-                lbl = base_lbl if (vid == "birdseye" or camera_style == "auto") else f"{base_lbl} · {camera_style}"
-                badge = "OVERVIEW" if vid == "birdseye" else (camera_style.upper() if camera_style != "auto" else "")
-                outputs = {st: str((out_dir / f"{st}_{idx:02d}_{vid}.png").resolve()) for st in stages}
+        if camera_style == "presentation":
+            for k, pose in enumerate(compute_presentation_views(scene, target_rooms, angles_per_room=angles_per_room), start=1):
+                role = str(pose.get("shot_role", f"v{k}"))
+                outputs = {st: str((out_dir / f"{st}_{k:02d}_{pose['view']}_{role}.png").resolve()) for st in stages}
                 expected_images.extend(outputs.values())
-                views.append({**pose, "index": len(views), "label": lbl, "angle_badge": badge, "is_windowless_wet": (vid != "birdseye" and "卫" in room_map[vid].name), "outputs": outputs})
-            else:
-                for k, pose in enumerate(compute_room_camera_poses(scene, vid, count=angles_per_room, style=camera_style), start=1):
-                    pst = str(pose.get("camera_style", camera_style))
-                    outputs = {st: str((out_dir / f"{st}_{idx:02d}_{vid}_v{k}.png").resolve()) for st in stages}
+                views.append({**pose, "index": len(views), "is_windowless_wet": ("卫" in room_map[str(pose["view"])].name), "outputs": outputs})
+        else:
+            for idx, vid in enumerate(["birdseye", *target_rooms]):
+                if vid == "birdseye" or angles_per_room == 1:
+                    pose = compute_camera_pose(scene, vid, angle=camera_style)
+                    base_lbl = "Birdseye Overview" if vid == "birdseye" else f"{room_map[vid].name} ({vid})"
+                    lbl = base_lbl if (vid == "birdseye" or camera_style == "auto") else f"{base_lbl} · {camera_style}"
+                    badge = "OVERVIEW" if vid == "birdseye" else (camera_style.upper() if camera_style != "auto" else "")
+                    outputs = {st: str((out_dir / f"{st}_{idx:02d}_{vid}.png").resolve()) for st in stages}
                     expected_images.extend(outputs.values())
-                    views.append({**pose, "index": len(views), "angle_index": k, "label": f"{room_map[vid].name} ({vid}) · V{k}", "angle_badge": f"V{k} · {pst.upper()}", "is_windowless_wet": ("卫" in room_map[vid].name), "outputs": outputs})
+                    views.append({**pose, "index": len(views), "label": lbl, "angle_badge": badge, "is_windowless_wet": (vid != "birdseye" and "卫" in room_map[vid].name), "outputs": outputs})
+                else:
+                    for k, pose in enumerate(compute_room_camera_poses(scene, vid, count=angles_per_room, style=camera_style), start=1):
+                        pst = str(pose.get("camera_style", camera_style))
+                        outputs = {st: str((out_dir / f"{st}_{idx:02d}_{vid}_v{k}.png").resolve()) for st in stages}
+                        expected_images.extend(outputs.values())
+                        views.append({**pose, "index": len(views), "angle_index": k, "label": f"{room_map[vid].name} ({vid}) · V{k}", "angle_badge": f"V{k} · {pst.upper()}", "is_windowless_wet": ("卫" in room_map[vid].name), "outputs": outputs})
 
     portals, blend_path = compute_window_portals(scene, offset_mm=PORTAL_EXTERIOR_OFFSET_MM), out_dir / "scene.blend"
     cab_lights = _collect_cabinet_wash_lights_m(scene)

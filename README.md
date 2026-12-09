@@ -67,7 +67,7 @@ uv run hd doctor
 
 ### 4. 白模先行四阶渲染套件与无头 Blender 引擎
 - `hd palettes [--project <project_dir>]` — 列出四大内置设计师风格色板（`old_money_emerald`、`french_cream`、`minimal_microcement`、`oriental_quiet_luxury`）及项目 `<project>/assets/palettes/*.json` 自定义色板
-- `hd render-suite <state.json> [--stage <clay|cutaway|pbr|both>] [--rooms <r1,r2>] [--samples 32] [--camera-style <auto|diagonal|axial|reverse|intimate>] [--angles-per-room <1|2|3>] [--script-only] [-o <renders_dir>]` — 零脚本多房间多角度自动化渲染套件（默认 `--stage pbr`、`--samples 32`、`--camera-style auto`、`--angles-per-room 1`，成片常用 `--samples 64 --camera-style diagonal --angles-per-room 2`）：支持 10 秒极速建筑素白模（`clay`）、每间房正反双向俯视去顶剖切白模（`cutaway`）及挂载 `AgX` 胶片色调映射、`2700K–2850K` 真实 `IES` 射灯/柜内扇形洗墙光斑、真火壁炉火焰与 `2050K` 炉膛暖光、物理 `Translucent` 透光纱帘、`650mm` 外偏窗户补光板、共享 4K PBR（含一体成型 `CounterMono_*` 无缝 L/U 石材台面、`ShaderNodeBevel` 与 `1.5~2.5mm` 实体倒角 / `2.0mm` 柜门工艺暗缝）与窗外 HDRI 的 Cycles GPU 光追成片（`pbr`）与 `suite_gallery.html` 画廊
+- `hd render-suite <state.json> [--stage <clay|cutaway|pbr|both>] [--rooms <r1,r2>] [--samples 32] [--camera-style <auto|diagonal|axial|reverse|intimate|presentation>] [--angles-per-room <1|2|3>] [--script-only] [-o <renders_dir>]` — 零脚本多房间多角度自动化渲染套件（默认 `--stage pbr`、`--samples 32`、`--camera-style auto`、`--angles-per-room 1`，客户汇报成片推荐 `--samples 64 --camera-style presentation --angles-per-room 2` 输出「大场景严格水平正视 + 45° 长焦浅景深微距特写」）：支持 10 秒极速建筑素白模（`clay`）、每间房正反双向俯视去顶剖切白模（`cutaway`）及挂载 `AgX` 胶片色调映射、`2700K–2850K` 真实 `IES` 射灯/柜内扇形洗墙光斑、物理景深 `DOF`、物理 `Translucent` 透光纱帘、`650mm` 外偏窗户补光板、共享 4K PBR（含一体成型 `CounterMono_*` 无缝 L/U 石材台面、`ShaderNodeBevel` 与 `1.5~2.5mm` 实体倒角 / `2.0mm` 柜门工艺暗缝）与窗外 HDRI 的 Cycles GPU 光追成片（`pbr`）与 `suite_gallery.html` 画廊
 - `hd blender-build <state.json> -o <scene.blend> [--script-only]` — Shapely 2.5D Z-band 切洞 + 无头 Blender 全平层 LOD 200 建模
 - `hd blender-render <scene.blend> --resolved <resolved.json> [--view <room_id|birdseye>] [--angle <auto|diagonal|axial|reverse|intimate>] [--mode <draft|final>] [--script-only] -o <out.png>` — 单视角多风格防穿模两点透视相机定位与 Cycles GPU 补拍渲染（默认 `--view birdseye`、`--angle auto`、`--mode draft`）
 
@@ -90,6 +90,7 @@ uv run hd doctor
 - [`skills/furniture-3d-assets`](skills/furniture-3d-assets/SKILL.md) — 共享双格式白名单库 `assets_library/`（41 件 `.blend/.glb`）零拷贝回退、布料/绿植高模生成（`scripts/build_soft_assets.py`）、毛发/黑块自动净化与四向朝向核验规范
 - [`skills/elevation-and-3d-staging`](skills/elevation-and-3d-staging/SKILL.md) — 原图 `elevation_hints` 提取、3D 前置双立面确认门禁、风格色板与多房间渲染套件编排规范
 - [`skills/clay-first-pbr-staging`](skills/clay-first-pbr-staging/SKILL.md)（附深度工艺参数手册 [`photoreal_3d_craft.md`](skills/clay-first-pbr-staging/photoreal_3d_craft.md)） — **室内 3D 建模总纲：参数化硬装×高模软装分工、白模先行四阶工作流，以及硬装 `1.5~2.5mm` 倒角/`2mm` 柜门暗缝、4K 微观 PBR（手工釉面砖/`Sheen`/`Coat`）、`AgX` + 三级 `.ies` 光域网扇形洗墙与物理透光纱帘工程规范**
+- [`skills/presentation-shot-camera`](skills/presentation-shot-camera/SKILL.md) — **设计师客户汇报级 3D 分镜与机位摄影规范：大场景严格水平正视角（`0°/90°/180°/270°` + 退墙精确 `clip_start`）+ 小局部 45° 长焦浅景深（`f/3.0~3.5`）微距特写与 6 项审片红线**
 - [`skills/millwork-studio`](skills/millwork-studio/SKILL.md) — **独立单柜 LOD 350 木作深化工作台与人工可复核交付边界规范**
 - [`skills/sketchup-export-preview`](skills/sketchup-export-preview/SKILL.md) — 6 大设计师图层 SketchUp 自动唤起、语义材质去重、5 图施工 CAD、报价级 BOM、上海三档全案报价工作台（`hd quote`）与 `hd bundle` 交付指南
 

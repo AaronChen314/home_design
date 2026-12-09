@@ -10,7 +10,7 @@ from hd.spatial.geom import item_polygon, wall_polygon, wall_unit_vectors
 from hd.spatial.solver import ResolvedScene
 
 BPY_RUNNER_PATH = Path(__file__).resolve().parent / "bpy_runner.py"
-VALID_CAMERA_STYLES = ("auto", "diagonal", "axial", "reverse", "intimate")
+VALID_CAMERA_STYLES = ("auto", "diagonal", "axial", "reverse", "intimate", "presentation")
 _MULTI_ROLES = {"auto": ("auto", "diagonal", "intimate"), "diagonal": ("diagonal", "reverse", "intimate"), "axial": ("axial", "reverse", "diagonal"), "reverse": ("reverse", "diagonal", "intimate"), "intimate": ("intimate", "diagonal", "reverse")}
 
 def _ang_diff(a: float, b: float) -> float: return abs((a - b + math.pi) % (2.0 * math.pi) - math.pi)
