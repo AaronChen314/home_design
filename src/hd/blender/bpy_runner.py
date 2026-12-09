@@ -150,7 +150,8 @@ def _build_rooms_and_walls(data: dict[str, object], mats: dict[str, object]) -> 
         build_hardscape_3d(data, mats, add_prim)
     for obs in data.get("base_shell", {}).get("fixed_obstacles", []):  # type: ignore[attr-defined]
         w_m, d_m, h_m = obs["width_mm"] / 1000.0, obs["depth_mm"] / 1000.0, obs.get("height_mm", 2800.0) / 1000.0
-        add_prim(f"Obs_{obs['id']}", (obs["center"][0] / 1000.0, obs["center"][1] / 1000.0, h_m / 2.0), (w_m, d_m, h_m), 0.0, mats["obstacle"])
+        z_bot = (obs["soffit_z_mm"] / 1000.0) if (obs.get("kind") == "beam" and obs.get("soffit_z_mm") is not None) else 0.0
+        add_prim(f"Obs_{obs['id']}", (obs["center"][0] / 1000.0, obs["center"][1] / 1000.0, z_bot + h_m / 2.0), (w_m, d_m, h_m), 0.0, mats["obstacle"])
 
 
 def run_build(resolved_json: Path, out_blend: Path) -> None:

@@ -111,7 +111,10 @@ def check_wall_and_boundary_collisions(scene: ResolvedScene) -> list[DiagnosticI
                     )
                 )
 
+        item_top_z = (item.computed_transform.z_mm if item.computed_transform else 0.0) + float(item.size_mm[2])
         for obs in scene.base_shell.fixed_obstacles:
+            if obs.kind == "beam" and obs.soffit_z_mm is not None and item_top_z <= float(obs.soffit_z_mm):
+                continue
             obs_poly = box(
                 obs.center[0] - obs.width_mm / 2.0,
                 obs.center[1] - obs.depth_mm / 2.0,

@@ -282,3 +282,82 @@ def test_group_id_clearance_and_chair_tuck_exemptions(tmp_path: Path) -> None:
     bad_sp.write_text(json.dumps(bad_niche), encoding="utf-8")
     bad_rep = run_solve_check(bad_sp)
     assert not bad_rep.ok and any(i.code == "WALL_COLLISION" for i in bad_rep.issues)
+
+
+def test_overhead_beam_3d_z_clearance_and_dashed_svg(tmp_path: Path) -> None:
+    """Overhead beam (kind='beam' with soffit_z_mm) must render dashed and only collide when item_top_z > soffit_z_mm."""
+    proj_dir = tmp_path / "beam_case"
+    (proj_dir / "base").mkdir(parents=True)
+    (proj_dir / "variants" / "v1").mkdir(parents=True)
+    base = {
+        "schema_version": "1.0",
+        "unit": "mm",
+        "ceiling_height_mm": 2700.0,
+        "outer_boundary": [[0.0, 0.0], [5000.0, 0.0], [5000.0, 5000.0], [0.0, 5000.0]],
+        "walls": [
+            {"id": "w_s", "start": [100.0, 100.0], "end": [4900.0, 100.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_e", "start": [4900.0, 100.0], "end": [4900.0, 4900.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_n", "start": [4900.0, 4900.0], "end": [100.0, 4900.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_w", "start": [100.0, 4900.0], "end": [100.0, 100.0], "thickness_mm": 200.0, "load_bearing": True},
+        ],
+        "openings": [],
+        "fixed_obstacles": [
+            {
+                "id": "obs_beam_01",
+                "kind": "beam",
+                "room_id": "r1",
+                "center": [2500.0, 2500.0],
+                "width_mm": 240.0,
+                "depth_mm": 4000.0,
+                "height_mm": 310.0,
+                "soffit_z_mm": 2390.0,
+            }
+        ],
+        "rooms": [{"id": "r1", "name": "客厅", "polygon": [[200.0, 200.0], [4800.0, 200.0], [4800.0, 4800.0], [200.0, 4800.0]]}],
+    }
+    (proj_dir / "base" / "base_shell.json").write_text(json.dumps(base), encoding="utf-8")
+
+    # 1. Sofa under beam (top 820 <= 2390) passes and beam renders as dashed outline (fill="none")
+    ok_state = {
+        "schema_version": "1.0",
+        "variant_id": "v1",
+        "base_shell_path": "../../base/base_shell.json",
+        "items": [
+            {
+                "id": "sofa_under_beam",
+                "name": "沙发",
+                "category": "sofa",
+                "room_id": "r1",
+                "size_mm": [2000.0, 900.0, 820.0],
+                "placement": {"mode": "center"},
+            }
+        ],
+    }
+    sp_ok = proj_dir / "variants" / "v1" / "state.json"
+    sp_ok.write_text(json.dumps(ok_state), encoding="utf-8")
+    rep_ok = run_solve_check(sp_ok)
+    assert rep_ok.ok, f"Unexpected beam issues: {[i.model_dump() for i in rep_ok.issues]}"
+    svg_text = Path(rep_ok.layout_svg_path).read_text(encoding="utf-8")
+    assert 'id="obs_beam_01"' in svg_text
+    assert 'fill="none" stroke="#94A3B8"' in svg_text
+
+    # 2. Tall cabinet penetrating beam soffit (top 2500 > 2390) fails OBSTACLE_COLLISION
+    bad_state = {
+        "schema_version": "1.0",
+        "variant_id": "v1",
+        "base_shell_path": "../../base/base_shell.json",
+        "items": [
+            {
+                "id": "tall_hit_beam",
+                "name": "通顶高柜",
+                "category": "cabinet",
+                "room_id": "r1",
+                "size_mm": [1000.0, 600.0, 2500.0],
+                "placement": {"mode": "center"},
+            }
+        ],
+    }
+    sp_bad = proj_dir / "variants" / "v1" / "bad_state.json"
+    sp_bad.write_text(json.dumps(bad_state), encoding="utf-8")
+    rep_bad = run_solve_check(sp_bad)
+    assert not rep_bad.ok and any(i.code == "OBSTACLE_COLLISION" for i in rep_bad.issues)

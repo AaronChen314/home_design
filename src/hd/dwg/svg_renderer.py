@@ -154,6 +154,8 @@ def _build_occupied_union(scene: ResolvedScene):
             if sp is not None:
                 geoms.append(sp)
     for obs in scene.base_shell.fixed_obstacles:
+        if obs.kind == "beam":
+            continue
         geoms.append(
             box(
                 obs.center[0] - obs.width_mm / 2.0,
@@ -223,9 +225,15 @@ def render_layout_2d_svg(
         if wall is not None:
             parts.extend(_render_opening(op, wall, error_ids, sy))
 
-    # 5. Fixed obstacles
+    # 5. Fixed obstacles (overhead beams as light dashed outlines; shafts/pipes as solid blocks)
     for obs in scene.base_shell.fixed_obstacles:
         ox, oy = obs.center[0] - obs.width_mm / 2.0, sy(obs.center[1] + obs.depth_mm / 2.0)
+        if obs.kind == "beam":
+            parts.append(
+                f'<rect id="{obs.id}" x="{ox:.1f}" y="{oy:.1f}" width="{obs.width_mm:.1f}" height="{obs.depth_mm:.1f}" '
+                f'fill="none" stroke="#94A3B8" stroke-width="18" stroke-dasharray="160,100"/>'
+            )
+            continue
         parts.append(
             f'<rect id="{obs.id}" x="{ox:.1f}" y="{oy:.1f}" width="{obs.width_mm:.1f}" height="{obs.depth_mm:.1f}" '
             f'fill="#475569" stroke="#0F172A" stroke-width="20"/>'
