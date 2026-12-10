@@ -119,3 +119,51 @@ def test_snapshot_count_drop_warning(tmp_path: Path) -> None:
     _write_state(sp, two_items[:1])
     rep2 = run_solve_check(sp)
     assert any(iss.code == "COUNT_DROP_WARNING" for iss in rep2.issues)
+
+
+def test_waist_high_counter_under_sealed_balcony_low_sill_allowed(tmp_path: Path) -> None:
+    sp = _build_base(
+        tmp_path,
+        openings=[
+            {"id": "win_bal", "kind": "window", "wall_id": "w_w", "offset_mm": 600.0, "width_mm": 1200.0, "height_mm": 2060.0, "sill_mm": 310.0},
+        ],
+    )
+    _write_state(
+        sp,
+        [
+            {
+                "id": "kit_u_west",
+                "name": "西侧地柜",
+                "category": "cabinet",
+                "room_id": "r1",
+                "size_mm": [1000.0, 550.0, 830.0],
+                "placement": {"mode": "absolute", "position_mm": [480.0, 1200.0, 0.0], "rot_deg": 270.0},
+            }
+        ],
+    )
+    rep = run_solve_check(sp)
+    assert not any(iss.code == "TALL_ITEM_BLOCKS_WINDOW" for iss in rep.issues)
+
+
+def test_corner_bay_bookcase_on_low_sill_window_allowed(tmp_path: Path) -> None:
+    sp = _build_base(
+        tmp_path,
+        openings=[
+            {"id": "win_bay", "kind": "window", "wall_id": "w_n", "offset_mm": 0.0, "width_mm": 1500.0, "height_mm": 1900.0, "sill_mm": 420.0},
+        ],
+    )
+    _write_state(
+        sp,
+        [
+            {
+                "id": "bay_bookcase",
+                "name": "飘窗到顶书架",
+                "category": "cabinet",
+                "room_id": "r1",
+                "size_mm": [380.0, 580.0, 2400.0],
+                "placement": {"mode": "absolute", "position_mm": [395.0, 2905.0, 0.0], "rot_deg": 180.0},
+            }
+        ],
+    )
+    rep = run_solve_check(sp)
+    assert not any(iss.code == "TALL_ITEM_BLOCKS_WINDOW" for iss in rep.issues)

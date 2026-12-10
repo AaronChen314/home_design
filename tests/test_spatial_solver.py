@@ -270,3 +270,35 @@ def test_in_opening_placement_and_fail_loud(tmp_path: Path) -> None:
     }), encoding="utf-8")
     with pytest.raises(ValueError, match="no_such_op"):
         solve_scene(load_scene(bad_sp))
+
+
+def test_full_repartition_merges_base_rooms(tmp_path: Path) -> None:
+    proj = tmp_path / "merge_proj"
+    (proj / "base").mkdir(parents=True)
+    (proj / "variants" / "v1").mkdir(parents=True)
+    base = {
+        "schema_version": "1.0", "unit": "mm",
+        "outer_boundary": [[0.0, 0.0], [4000.0, 0.0], [4000.0, 3000.0], [0.0, 3000.0]],
+        "walls": [
+            {"id": "w_s", "start": [100.0, 100.0], "end": [3900.0, 100.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_e", "start": [3900.0, 100.0], "end": [3900.0, 2900.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_n", "start": [3900.0, 2900.0], "end": [100.0, 2900.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_w", "start": [100.0, 2900.0], "end": [100.0, 100.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_mid", "start": [2000.0, 200.0], "end": [2000.0, 2800.0], "thickness_mm": 120.0, "load_bearing": False},
+        ],
+        "rooms": [
+            {"id": "r_a", "name": "厨房", "polygon": [[200.0, 200.0], [1940.0, 200.0], [1940.0, 2800.0], [200.0, 2800.0]]},
+            {"id": "r_b", "name": "生活阳台", "polygon": [[2060.0, 200.0], [3800.0, 200.0], [3800.0, 2800.0], [2060.0, 2800.0]]},
+        ],
+    }
+    (proj / "base" / "base_shell.json").write_text(json.dumps(base), encoding="utf-8")
+    sp = proj / "variants" / "v1" / "state.json"
+    sp.write_text(json.dumps({
+        "schema_version": "1.0", "variant_id": "v1", "base_shell_path": "../../base/base_shell.json",
+        "demolished_wall_ids": ["w_mid"],
+        "rooms": [{"id": "r_a", "name": "合并大厨房", "polygon": [[200.0, 200.0], [3800.0, 200.0], [3800.0, 2800.0], [200.0, 2800.0]]}],
+    }), encoding="utf-8")
+    scene = load_scene(sp)
+    assert [r.id for r in scene.rooms] == ["r_a"]
+    assert scene.rooms[0].name == "合并大厨房"
+

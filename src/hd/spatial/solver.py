@@ -92,9 +92,22 @@ def load_scene(state_path: Path) -> ResolvedScene:
                 f"{state_path}:new_openings['{op.id}'] references inactive wall_id '{op.wall_id}'"
             )
 
-    room_map: dict[str, RoomPoly] = {r.id: r.model_copy(deep=True) for r in base.rooms}
-    for r in variant.rooms:
-        room_map[r.id] = r.model_copy(deep=True)
+    from shapely.ops import unary_union
+    from hd.spatial.geom import wall_polygon
+
+    full_repartition = False
+    if variant.rooms and len(base.outer_boundary) >= 3:
+        outer_p = Polygon(base.outer_boundary)
+        if outer_p.area > 1.0:
+            v_cov = unary_union([Polygon(r.polygon) for r in variant.rooms] + [wall_polygon(w) for w in active_walls])
+            full_repartition = (v_cov.intersection(outer_p).area / outer_p.area) >= 0.85
+
+    if full_repartition:
+        room_map: dict[str, RoomPoly] = {r.id: r.model_copy(deep=True) for r in variant.rooms}
+    else:
+        room_map = {r.id: r.model_copy(deep=True) for r in base.rooms}
+        for r in variant.rooms:
+            room_map[r.id] = r.model_copy(deep=True)
     for rid, new_name in variant.room_overrides.items():
         if rid not in room_map:
             raise ValueError(

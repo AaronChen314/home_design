@@ -60,7 +60,7 @@ def check_tall_items_block_window(scene: ResolvedScene) -> list[DiagnosticIssue]
         for op, wall, seg, ux, uy in wins:
             if top_z <= op.sill_mm + 40.0 or z0 >= op.sill_mm + op.height_mm - 40.0:
                 continue
-            if op.sill_mm <= 200.0 and top_z <= 920.0:
+            if op.sill_mm <= 450.0 and top_z <= 920.0 and (op.sill_mm + op.height_mm) >= 1800.0:
                 continue
             win_box = seg.buffer(wall.thickness_mm / 2.0, cap_style=2)
             dist = it_poly.distance(win_box)
@@ -69,8 +69,12 @@ def check_tall_items_block_window(scene: ResolvedScene) -> list[DiagnosticIssue]
             if dist >= 180.0 and any(cp.distance(win_box) < dist and cp.distance(it_poly) < 120.0 for cp in curt_polys):
                 continue
             us = [(vx - wall.start[0]) * ux + (vy - wall.start[1]) * uy for vx, vy in it_poly.exterior.coords]
-            h_ov = min(max(us), op.offset_mm + op.width_mm) - max(min(us), op.offset_mm)
+            ov_a, ov_b = max(min(us), op.offset_mm), min(max(us), op.offset_mm + op.width_mm)
+            h_ov = ov_b - ov_a
             if h_ov <= 60.0:
+                continue
+            at_corner = (ov_a <= op.offset_mm + 25.0) or (ov_b >= op.offset_mm + op.width_mm - 25.0)
+            if op.sill_mm <= 450.0 and at_corner and h_ov <= 660.0 and (op.width_mm - h_ov) >= 700.0:
                 continue
             issues.append(
                 DiagnosticIssue(
