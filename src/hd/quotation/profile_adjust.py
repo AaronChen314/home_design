@@ -97,9 +97,13 @@ def _emit_archway_and_window_casings(scene: ResolvedScene, card: dict[str, RateE
                 adj = sorted([r.id for r in scene.rooms if _opening_boxes(op, wmap[op.wall_id])[1].distance(rpolys[r.id]) <= 100.0])
                 if len(adj) >= 2:
                     door_pairs.add((adj[0], adj[1]))
+        util_tokens = ("设备", "gear", "储", "storage", "洗", "laundry", "宠", "pet", "衣帽", "walkin")
         for i, r1 in enumerate(scene.rooms):
             for r2 in scene.rooms[i + 1:]:
                 if tuple(sorted((r1.id, r2.id))) in door_pairs:
+                    continue
+                n1, n2 = r1.name.lower(), r2.name.lower()
+                if (any(k in n1 for k in util_tokens) and any(k in n2 for k in util_tokens)) or any(k in n1 + n2 for k in ("衣帽", "walkin")):
                     continue
                 portal = rpolys[r1.id].buffer(140.0).intersection(rpolys[r2.id].buffer(140.0)).difference(wall_u)  # type: ignore[arg-type]
                 if portal.area >= 120_000.0:
