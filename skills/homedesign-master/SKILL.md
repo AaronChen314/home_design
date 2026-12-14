@@ -37,7 +37,7 @@ description: 全平层家装设计标准作业流与 `hd` CLI 工具编排总纲
 
 6. **白模先行四阶 3D 光追审片（门禁四：先锁白模几何、后上照片级 4K PBR 与 AgX/IES 光影）**
    - 阅读 [clay-first-pbr-staging](../clay-first-pbr-staging/SKILL.md) 及深度工艺参数速查手册 [photoreal_3d_craft.md](../clay-first-pbr-staging/photoreal_3d_craft.md)，严格按四阶递进执行白模与光追审片：
-     1. 先用 `hd clay-build`（Sculta 4s 秒级体块核验与 SU 速导）再用 `hd render-suite variants/<v>/state.json --stage diorama`（以及按需 `--stage section`，Blender Workbench ~14s 一次出齐全屋 4 刀东西/南北贯通大剖面 + 每房独立隔离的双向盒中盒平视与 45° 双向斜角 + 四面正交 3D 剖切立面），**并在会话中直接以 Markdown 表格列出全部可点击 `file://` 原图链接**供用户逐张审片（禁止只给 HTML），零盲区核查狭小空间、吊顶压顶、柜体收口与台下盆开孔；
+     1. 先用 `hd clay-build`（Sculta 4s 秒级体块核验与 SU 速导）再用 `hd render-suite variants/<v>/state.json --stage inroom`（默认首选：人在房间内满屏平视 + 射线自动隐背墙/邻房遮挡物，零切面/零白边）配合按需 `--stage diorama`（全屋 4 刀大剖面 + 每房独立隔离盒中盒与 45° 斜角）及 `--stage section`（四面正交 3D 剖切立面），**并在会话中直接以 Markdown 表格列出全部可点击 `file://` 原图链接**供用户逐张审片（禁止只给 HTML），零盲区核查狭小空间、吊顶压顶、柜体收口与台下盆开孔；
      2. 结合 `hd room-view` + `hd item-patch` 在白模阶段低成本闭环所有硬装几何调整；
      3. 通过 `hd palettes` 锚定风格色板（`old_money_emerald` / `french_cream` / `minimal_microcement` / `oriental_quiet_luxury` 或自定义色板 JSON）；
      4. 运行 `hd render-suite variants/<v>/state.json --stage pbr [--samples 64]`（默认 `--samples 32`）自动挂载 `1.5~2.5mm` 硬装圆角倒角、`2.0mm` 柜门暗缝、**4K/3K 微观多通道 PBR（`Sheen`/`Coat`/手工釉面砖）**、`AgX` 胶片色调、三级 `2700K~2850K` `.ies` 扇形洗墙光域网、物理 `Translucent` 透光纱帘与窗外实景 HDRI；面向客户正式汇报时，阅读 [presentation-shot-camera](../presentation-shot-camera/SKILL.md) 并使用 `--camera-style presentation --angles-per-room 2` 输出「大场景严格正视角 + 45° 浅景深微距特写」成片与 `suite_gallery.html` 画廊并逐张目视审片。

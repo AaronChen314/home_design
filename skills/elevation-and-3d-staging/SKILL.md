@@ -44,7 +44,8 @@ description: 原始 CAD 标高/梁线自动提取（`elevation_hints`）、3D �
        # 1. 秒级体块核验（Sculta ~4s，零 GPU，适合 Stage 0/1 体块与 SU 分组导出）
        hd clay-build variants/<v>/state.json -o variants/<v>/clay_sculta/
 
-       # 2. 室内无死角白模审片（Blender Workbench ~12s，自动出全屋 4 刀大剖面 + 45° 斜切 + 每房双向盒中盒平视 + 45° 双向斜角；按需补 --stage section 四面正交 3D 剖切立面）
+       # 2. 室内无死角白模审片（Blender Workbench：默认首选 --stage inroom 人在屋内满屏平视 + 自动隐藏背后遮挡墙，按需补 --stage diorama 全屋大剖面/单房斜角 与 --stage section 四面正交立面）
+       hd render-suite variants/<v>/state.json --stage inroom -o variants/<v>/renders_inroom/
        hd render-suite variants/<v>/state.json --stage diorama -o variants/<v>/renders_diorama/
        hd render-suite variants/<v>/state.json --stage section -o variants/<v>/renders_sections/
 

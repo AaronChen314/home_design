@@ -387,9 +387,17 @@ def test_workbench_diorama_and_section_stages(tmp_path: Path) -> None:
     sec_job = json.loads(Path(str(sec_res["job_json"])).read_text(encoding="utf-8"))
     assert all(v["cam_type"] == "ORTHO" and v["ortho_scale"] > 2.0 for v in sec_job["views"])
 
-    # 3. Enforces Sculta vs Workbench boundary loudly
+    # 3. In-room full-frame eye-level stage (2 natural human eye-level shots per room with raycast back-wall hiding)
+    inr_res = run_render_suite(state_path, tmp_path / "inr_out", stage="inroom", script_only=True)
+    assert inr_res["ok"] is True and inr_res["engine"] == "blender_workbench" and inr_res["view_count"] == 4
+    inr_job = json.loads(Path(str(inr_res["job_json"])).read_text(encoding="utf-8"))
+    assert all(v["kind"] == "inroom" and 18.0 <= v["lens_mm"] <= 24.0 and len(v["room_poly_m"]) >= 3 for v in inr_job["views"])
+
+    # 4. Enforces Sculta vs Workbench boundary loudly
     with pytest.raises(ValueError, match="Blender Workbench"):
         run_render_suite(state_path, tmp_path / "bad_dio", stage="diorama", engine="sculta")
+    with pytest.raises(ValueError, match="Blender Workbench"):
+        run_render_suite(state_path, tmp_path / "bad_inr", stage="inroom", engine="sculta")
 
 
 
