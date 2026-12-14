@@ -44,7 +44,9 @@ jobs:
         run: uv run python scripts/arch_guard.py
 
       - name: Run test suite
-        run: uv run pytest -v
+        run: |
+          # Exclude tests requiring gitignored local workspaces/assets (projects/, assets_library/, textures_library/)
+          uv run pytest -v -k "not (test_repo_verified_assets_library_portable_and_complete or test_photorealism_4_pillars_bevel_pbr_agx_ies_and_asset_fallback or test_living_presets_compile_and_fit_envelope or test_zero_rectilinear_joinery_board_overlap or test_clear_openings_mep_and_hardware_accuracy or test_only_living_room_used_and_validation_errors or test_export_cutlist_csv_utf8_sig_and_grain_sorting or test_project_01_millwork_takeoff_scope_addons_and_lod350_factory_audit or test_l_and_arc_shower_unfolding_and_skirting_waste_on_project_01 or test_decoupled_profile_and_external_rate_card_cli or test_takeoff_project_01_v1_default_invariants or test_existing_project_backward_compatible or test_shared_textures_and_hdri_auto_fallback or test_cutaway_stage_bidirectional_views_and_live_workbench or test_build_pbr_maps_cli_script_only_and_live_synthesis or test_project_01_v1_default_zero_errors)"
 
       - name: Build wheel, sdist, and skills/scripts bundle
         run: |
