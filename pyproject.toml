@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=69"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
 
 [project]
 name = "homedesign-kit"
-version = "0.1.1"
+version = "0.1.2"
 description = "Deterministic full-floor home design CLI toolkit for AI harnesses"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -26,8 +26,20 @@ ingest = [
 [project.scripts]
 hd = "hd.cli:main"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.hatch.build.targets.wheel]
+packages = ["src/hd"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"skills" = "hd/_bundled/skills"
+"scripts" = "hd/_bundled/scripts"
+"AGENTS.md" = "hd/_bundled/AGENTS.md"
+
+[tool.hatch.build]
+exclude = [
+  "**/__pycache__",
+  "**/*.pyc",
+  "**/.DS_Store",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

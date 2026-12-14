@@ -63,10 +63,29 @@ def _cmd_doctor() -> int:
     return 0 if payload["ok"] else 1
 
 
+def _bundled_kit_root() -> Path | None:
+    """Locate bundled skills/scripts/AGENTS.md from installed package data or repo checkout."""
+    for cand in (Path(__file__).resolve().parent / "_bundled", Path(__file__).resolve().parents[2]):
+        if (cand / "skills").is_dir() and (cand / "scripts").is_dir():
+            return cand
+    return None
+
+
 def _cmd_init(project_dir: Path) -> int:
     for sub in ("inputs", "base", "variants/v1_default/exports", "assets", ".hd_logs"):
         (project_dir / sub).mkdir(parents=True, exist_ok=True)
-    _emit({"ok": True, "project_dir": str(project_dir.resolve()), "created": ["inputs", "base", "variants/v1_default", "assets"]})
+    copied: list[str] = []
+    if (kit_root := _bundled_kit_root()) is not None:
+        for name in ("skills", "scripts", "AGENTS.md"):
+            src, dst = kit_root / name, project_dir / name
+            if not src.exists() or src.resolve() == dst.resolve():
+                continue
+            if src.is_dir():
+                shutil.copytree(src, dst, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"))
+            else:
+                shutil.copy2(src, dst)
+            copied.append(name)
+    _emit({"ok": True, "project_dir": str(project_dir.resolve()), "created": ["inputs", "base", "variants/v1_default", "assets"], "bundled_copied": copied})
     return 0
 
 

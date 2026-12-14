@@ -213,3 +213,13 @@ def test_new_cli_subcommands_end_to_end(tmp_path: Path, capsys: pytest.CaptureFi
     ver = _run_cli_json(capsys, ["bundle", "--verify-only", str(bun_dir)])
     assert ver["ok"] is True
     assert ver["broken_links"] == []
+
+
+def test_init_copies_bundled_skills_scripts_and_agents_md(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    proj = tmp_path / "fresh_ws"
+    res = _run_cli_json(capsys, ["init", str(proj)])
+    assert res["ok"] is True
+    assert set(["skills", "scripts", "AGENTS.md"]).issubset(set(res["bundled_copied"]))  # type: ignore[arg-type]
+    assert (proj / "skills" / "homedesign-master" / "SKILL.md").is_file()
+    assert (proj / "scripts" / "arch_guard.py").is_file()
+    assert (proj / "AGENTS.md").is_file()

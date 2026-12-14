@@ -61,8 +61,12 @@ jobs:
       - name: Smoke-test built wheel CLI
         run: |
           WHEEL_PATH=$(ls dist/*.whl | head -n 1)
-          uv run --isolated --with "$WHEEL_PATH" hd --help
-          uv run --isolated --with "$WHEEL_PATH" hd doctor
+          uv run --isolated --no-project --with "$WHEEL_PATH" hd --help
+          uv run --isolated --no-project --with "$WHEEL_PATH" hd doctor
+          uv run --isolated --no-project --with "$WHEEL_PATH" hd init /tmp/smoke_ws
+          test -f /tmp/smoke_ws/skills/homedesign-master/SKILL.md
+          test -f /tmp/smoke_ws/scripts/arch_guard.py
+          test -f /tmp/smoke_ws/AGENTS.md
 
       - name: Resolve release metadata
         id: meta
@@ -112,7 +116,8 @@ jobs:
             > 如需 `hd ingest`（图片/PDF 预处理），请额外安装 `[ingest]` 依赖：`uv tool install "homedesign-kit[ingest] @ https://github.com/${{ github.repository }}/releases/download/${{ steps.meta.outputs.tag }}/${{ steps.meta.outputs.wheel_file }}"`
 
             ### 配套 `skills/` 与 `scripts/`
-            - 下载附件 `homedesign-skills-and-scripts.tar.gz` 并解压到工作目录即可获得全套领域 Skill 与资产/校验脚本。
+            - 已内置在 `.whl` 安装包中：执行 `hd init <工作目录>` 即可自动释放 `skills/`、`scripts/` 与 `AGENTS.md`。
+            - 亦可通过附件 `homedesign-skills-and-scripts.tar.gz` 单独下载。
           files: |
             dist/*.whl
             dist/*.tar.gz
