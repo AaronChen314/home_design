@@ -22,6 +22,7 @@ from hd.dwg.millwork_elevation_svg import render_millwork_elevations
 from hd.dwg.overlay import render_alpha_overlay
 from hd.dwg.parser import parse_dwg_sheet
 from hd.dwg.splitter import inspect_dwg
+from hd.exporters.sculta_dae import build_floor_clay_workbench
 from hd.exporters.to_bom import export_bom
 from hd.exporters.to_bundle import export_project_bundle, verify_bundle_integrity
 from hd.exporters.to_dwg import export_layered_dxf
@@ -125,6 +126,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "asset-prep":
         _emit(prep_asset(args.source_path, args.asset_id, parse_size_mm(args.size), args.out_dir, args.align_front, preserve_xy_aspect=args.preserve_xy_aspect))
         return 0
+    if args.cmd == "clay-build":
+        out_dir = args.out_dir or (args.input_path.parent / "clay_3d")
+        rooms = [r.strip() for r in args.rooms.split(",") if r.strip()] if args.rooms else None
+        _emit(build_floor_clay_workbench(args.input_path, out_dir, rooms=rooms, include_ceilings=(not args.no_ceilings), open_skp=args.open_skp, script_only=args.script_only))
+        return 0
     if args.cmd == "blender-build":
         _emit(build_floor_via_blender(args.state_path, args.out_blend, script_only=args.script_only))
         return 0
@@ -138,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
         if "dwg" in fmts:
             out["dwg"] = export_layered_dxf(scene, out_dir)
         if "skp" in fmts:
-            out["skp"] = export_skp_bridge(scene, out_dir, open_skp=args.open_skp)
+            out["skp"] = export_skp_bridge(scene, out_dir, open_skp=args.open_skp, engine=args.engine)
         if "bom" in fmts:
             out["bom"] = export_bom(scene, out_dir)
         if "quote" in fmts:
@@ -164,7 +170,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "render-suite":
         out_dir = args.out_dir or (args.state_path.parent / f"renders_{args.stage}")
         rooms = [r.strip() for r in args.rooms.split(",") if r.strip()] if args.rooms else None
-        _emit(run_render_suite(args.state_path, out_dir, stage=args.stage, rooms=rooms, samples=args.samples, camera_style=args.camera_style, angles_per_room=args.angles_per_room, script_only=args.script_only))
+        _emit(run_render_suite(args.state_path, out_dir, stage=args.stage, rooms=rooms, samples=args.samples, camera_style=args.camera_style, angles_per_room=args.angles_per_room, script_only=args.script_only, engine=args.engine))
         return 0
     if args.cmd == "asset-library":
         if args.action == "list":

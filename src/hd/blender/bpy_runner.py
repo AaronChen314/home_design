@@ -119,7 +119,7 @@ def _build_opening_trims(data: dict[str, object], mats: dict[str, object]) -> No
             add_prim(f"Obs_GridV_{oid}", (cx, cy, osill + oh / 2.0), (0.022, 0.026, oh - 0.04), rz, mats["dark_metal"])
         elif kind == "door":
             # Stepped double-sided architectural door casing (jamb liner + proud architrave trim)
-            add_prim(f"Obs_DoorHead_{oid}", (cx, cy, osill + oh + 0.022), (ow + 0.11, wt + 0.034, 0.064), rz, mats["walnut"])
+            add_prim(f"Obs_DoorHead_{oid}", (cx, cy, osill + oh + 0.022), (ow + 0.11, wt + 0.038, 0.064), rz, mats["walnut"])
             for sgn, tag in ((-1.0, "L"), (1.0, "R")):
                 off = sgn * (ow / 2.0 + 0.018)
                 add_prim(f"Obs_DoorJamb{tag}_{oid}", (cx + ux * off, cy + uy * off, osill + (oh + 0.05) / 2.0), (0.064, wt + 0.034, oh + 0.05), rz, mats["walnut"])

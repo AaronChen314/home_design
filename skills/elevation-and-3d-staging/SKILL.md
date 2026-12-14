@@ -41,9 +41,12 @@ description: 原始 CAD 标高/梁线自动提取（`elevation_hints`）、3D �
 2. **零脚本多房间白模先行与光追套件（`hd render-suite`）**：
      - 完整四阶递进法、四大照片级工程支柱与数值速查表详见 [clay-first-pbr-staging](../clay-first-pbr-staging/SKILL.md) 及 [photoreal_3d_craft.md](../clay-first-pbr-staging/photoreal_3d_craft.md)（高模 `.blend/.glb` 软装资产复用详见 [furniture-3d-assets](../furniture-3d-assets/SKILL.md)）：
        ```bash
-       # 1. 10秒极速素白模 + 每间房正反双向去顶剖切白模，零盲区锁死硬装与柜体几何
-       hd render-suite variants/<v>/state.json --stage clay -o variants/<v>/renders_clay/
-       hd render-suite variants/<v>/state.json --stage cutaway -o variants/<v>/renders_cutaway/
+       # 1. 秒级 Sculta 素白模与分房剖切（零 Blender/GPU，~4s 出 1400px 四视图白模 + .glb + SketchUp 4 级分组 .dae；也支持直接传 base/base_shell.json）
+       hd clay-build variants/<v>/state.json -o variants/<v>/clay_sculta/
+       hd render-suite variants/<v>/state.json --stage clay --engine sculta -o variants/<v>/renders_clay/
+
+       # 可选：需连同高模软装一起做 Blender 去顶剖切复核时再切 --engine blender
+       hd render-suite variants/<v>/state.json --stage cutaway --engine blender -o variants/<v>/renders_cutaway/
 
        # 2. 硬装锁定后，一键跑全屋鸟瞰 + 各房间 4K 微观 PBR + AgX + 三级 IES 扇形洗墙光追成片（默认 --samples 32，成片推荐 64；可用 --camera-style <auto|diagonal|axial|reverse|intimate> 与 --angles-per-room <1|2|3> 一键产出多角度杂志漫游大片）
        hd render-suite variants/<v>/state.json --stage pbr --samples 64 -o variants/<v>/renders_pbr/

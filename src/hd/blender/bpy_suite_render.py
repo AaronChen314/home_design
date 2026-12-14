@@ -169,17 +169,21 @@ CUTAWAY_CLAY_COLORS: dict[str, tuple[float, float, float, float]] = {
     "WallCapMat": (0.28, 0.29, 0.32, 1.0), "OakParquet": (0.88, 0.86, 0.83, 1.0), "TravertineTile": (0.89, 0.88, 0.85, 1.0),
     "WindowGlass": (0.88, 0.91, 0.94, 0.18), "IvorySheer": (0.97, 0.97, 0.96, 0.38), "SmokedWalnut": (0.86, 0.84, 0.81, 1.0), "DarkBronze": (0.44, 0.44, 0.45, 1.0),
 }
+PURE_CLAY_COLORS: dict[str, tuple[float, float, float, float]] = {
+    "WallCapMat": (0.42, 0.43, 0.45, 1.0), "WindowGlass": (0.90, 0.93, 0.96, 0.14), "IvorySheer": (0.97, 0.97, 0.96, 0.44),
+}
 
-def _configure_workbench_cutaway(scene) -> list[tuple[object, tuple[float, ...], float, float]]:
+def _configure_workbench_cutaway(scene, *, pure_clay: bool = False) -> list[tuple[object, tuple[float, ...], float, float]]:
     _configure_compositor_glare(scene, enabled=False)
     scene.render.engine, scene.render.image_settings.file_format = "BLENDER_WORKBENCH", "PNG"
-    scene.view_settings.view_transform, scene.view_settings.exposure = "Standard", 0.30
+    scene.view_settings.view_transform, scene.view_settings.exposure = "Standard", (0.04 if pure_clay else 0.30)
     scene.world = scene.world or bpy.data.worlds.new("CutawayWorld"); scene.world.color = (0.96, 0.97, 0.98)
-    sh = scene.display.shading; sh.light, sh.color_type, sh.show_cavity = "STUDIO", "MATERIAL", True
-    for k, v in (("cavity_type", "BOTH"), ("cavity_ridge_factor", 1.55), ("cavity_valley_factor", 1.45), ("show_object_outline", True), ("object_outline_color", (0.17, 0.20, 0.24)), ("show_shadows", True), ("shadow_intensity", 0.16)):
+    sh = scene.display.shading; sh.light, sh.color_type, sh.show_cavity = ("FLAT" if pure_clay else "STUDIO"), "MATERIAL", True
+    for k, v in (("cavity_type", "BOTH"), ("cavity_ridge_factor", 1.25 if pure_clay else 1.55), ("cavity_valley_factor", 1.85 if pure_clay else 1.45), ("curvature_ridge_factor", 1.10), ("curvature_valley_factor", 1.35), ("show_object_outline", not pure_clay), ("object_outline_color", (0.17, 0.20, 0.24)), ("show_shadows", not pure_clay), ("shadow_intensity", 0.16)):
         if hasattr(sh, k): setattr(sh, k, v)
+    cmap, base_col = (PURE_CLAY_COLORS, (0.95, 0.94, 0.92, 1.0)) if pure_clay else (CUTAWAY_CLAY_COLORS, (0.94, 0.93, 0.91, 1.0))
     saved = [(m, tuple(m.diffuse_color), m.roughness, m.metallic) for m in bpy.data.materials]
-    for m in bpy.data.materials: m.diffuse_color, m.roughness, m.metallic = CUTAWAY_CLAY_COLORS.get(m.name.split(".")[0], (0.94, 0.93, 0.91, 1.0)), 0.82, 0.0
+    for m in bpy.data.materials: m.diffuse_color, m.roughness, m.metallic = cmap.get(m.name.split(".")[0], base_col), 0.82, 0.0
     return saved
 
 def _render_views_for_stage(scene, cam_obj, cam_data, views: list[dict[str, object]], stage_key: str, bg_node, bird_bg: float, room_bg: float, res_ovr: list[int] | None = None) -> None:
@@ -219,22 +223,26 @@ def run_suite_render(job_path: Path) -> None:
         for m, dc, rgh, met in saved_mats: m.diffuse_color, m.roughness, m.metallic = dc, rgh, met
         return
 
-    _configure_cycles_gpu_and_agx(scene, samples)
     if stage in {"clay", "both"}:
-        _configure_compositor_glare(scene, enabled=False); col = _reset_light_collection(scene)
-        _configure_cycles_gpu_and_agx(scene, max(16, min(samples, 28)))
-        bg = _setup_world(scene, hdri_path=None, strength=1.15, warm_rgba=(0.95, 0.94, 0.91, 1.0))
-        sun_o, sun_d = _add_light(col, "ClaySun", "SUN", (0.0, 0.0, 9.0))
-        sun_o.rotation_euler, sun_d.energy, sun_d.angle, sun_d.color = (math.radians(46.0), math.radians(12.0), math.radians(-36.0)), 2.0, math.radians(16.0), (1.0, 0.98, 0.94)
-        _spawn_window_portals(col, portals)
-        for idx, (rx, ry) in enumerate(room_centers):  # type: ignore[arg-type]
-            ao_obj, ao_data = _add_light(col, f"ClayFill_{idx}", "AREA", (float(rx), float(ry), 2.35))
-            ao_data.size, ao_data.energy, ao_data.color = 1.8, 75.0, (0.98, 0.97, 0.95); _hide_emitter_rays(ao_obj)
         saved_glass = [(o, o.hide_render) for o in bpy.data.objects if "Glass" in o.name or "ShowerDoor" in o.name]
         for o, _ in saved_glass: o.hide_render = True
-        bpy.context.view_layer.material_override = _build_clay_material()
-        _render_views_for_stage(scene, cam_obj, cam_data, views, "clay", bg, 1.25, 0.95, job.get("resolution"))
-        bpy.context.view_layer.material_override = None
+        if str(job.get("clay_engine", "workbench")) == "cycles":
+            _configure_compositor_glare(scene, enabled=False); col = _reset_light_collection(scene)
+            _configure_cycles_gpu_and_agx(scene, max(16, min(samples, 28)))
+            bg = _setup_world(scene, hdri_path=None, strength=1.15, warm_rgba=(0.95, 0.94, 0.91, 1.0))
+            sun_o, sun_d = _add_light(col, "ClaySun", "SUN", (0.0, 0.0, 9.0))
+            sun_o.rotation_euler, sun_d.energy, sun_d.angle, sun_d.color = (math.radians(46.0), math.radians(12.0), math.radians(-36.0)), 2.0, math.radians(16.0), (1.0, 0.98, 0.94)
+            _spawn_window_portals(col, portals)
+            for idx, (rx, ry) in enumerate(room_centers):  # type: ignore[arg-type]
+                ao_obj, ao_data = _add_light(col, f"ClayFill_{idx}", "AREA", (float(rx), float(ry), 2.35))
+                ao_data.size, ao_data.energy, ao_data.color = 1.8, 75.0, (0.98, 0.97, 0.95); _hide_emitter_rays(ao_obj)
+            bpy.context.view_layer.material_override = _build_clay_material()
+            _render_views_for_stage(scene, cam_obj, cam_data, views, "clay", bg, 1.25, 0.95, job.get("resolution"))
+            bpy.context.view_layer.material_override = None
+        else:
+            saved_mats = _configure_workbench_cutaway(scene, pure_clay=True)
+            _render_views_for_stage(scene, cam_obj, cam_data, views, "clay", None, 1.0, 1.0, job.get("resolution"))
+            for m, dc, rgh, met in saved_mats: m.diffuse_color, m.roughness, m.metallic = dc, rgh, met
         for o, prev_h in saved_glass: o.hide_render = prev_h
 
     if stage in {"pbr", "both"}:

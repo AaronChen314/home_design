@@ -9,7 +9,7 @@ from shapely.ops import clip_by_rect, linemerge, substring, unary_union
 
 from hd.blender.build_floor import _extract_polygons
 from hd.blender.hardscape_tile_light import compute_room_downlights, compute_room_tile_layout
-from hd.spatial.geom import item_polygon, wall_unit_vectors
+from hd.spatial.geom import item_polygon, wall_polygon, wall_unit_vectors
 from hd.spatial.solver import ResolvedScene
 
 WET_KEYS, BATH_KEYS, NO_CURT_KEYS = ("卫", "厨", "洗", "宠", "设备", "阳台"), ("卫",), ("卫", "厨", "洗", "宠", "设备")
@@ -106,7 +106,7 @@ def _inscribed_clean_coffer(eroded: Polygon) -> Polygon | None:
 def _collect_window_curtain_spans(scene: ResolvedScene) -> tuple[list[Polygon], list[dict[str, object]]]:
     ceil_top, wmap = float(scene.base_shell.ceiling_height_mm), {w.id: w for w in scene.active_walls}
     room_polys = [(r, Polygon(r.polygon)) for r in scene.rooms]
-    sill_benches = [(item_polygon(it), float(it.size_mm[2])) for it in scene.items if it.symbol in {"sill", "tatami"} and min(it.size_mm[0], it.size_mm[1]) >= 340.0 and it.size_mm[2] >= 320.0]
+    sill_benches = [(item_polygon(it), float(it.size_mm[2])) for it in scene.items if ((it.symbol in {"sill", "tatami"} and min(it.size_mm[0], it.size_mm[1]) >= 340.0 and it.size_mm[2] >= 320.0) or (it.category in {"cabinet", "sanitary"} and (float(it.computed_transform.z_mm) if it.computed_transform else 0.0) < 80.0 and 650.0 <= float(it.size_mm[2]) <= 1150.0))]
     tall_clip_by_room: dict[str, list[Polygon]] = {}
     for it in scene.items:
         if (float(it.computed_transform.z_mm) if it.computed_transform else 0.0) + float(it.size_mm[2]) >= 2350.0 and it.category in {"cabinet", "wardrobe", "appliance"}:
@@ -218,6 +218,7 @@ def build_hardscape_data(scene: ResolvedScene) -> dict[str, object]:
             thresholds.extend(_hole_free_rings(seg.buffer(w.thickness_mm / 2.0 - 4.0, cap_style=2, join_style=2)))
 
     ceilings, skirtings, bath_walls, floor_panels, rugs = [], [], [], [], []
+    wall_near_u = unary_union([wall_polygon(w).buffer(32.0, join_style=2) for w in scene.active_walls]) if scene.active_walls else Polygon()
     blocker_u, rmap = (unary_union(floor_blockers + op_blockers) if (floor_blockers or op_blockers) else Polygon()), {r.id: Polygon(r.polygon) for r in scene.rooms}
     for r in scene.rooms:
         rpoly, rname = rmap[r.id], r.name
@@ -261,7 +262,7 @@ def build_hardscape_data(scene: ResolvedScene) -> dict[str, object]:
         if is_bath:
             bath_walls.append({"room_id": r.id, "h_mm": ceil_top - 288.0, "rings": _hole_free_rings(rpoly.difference(rpoly.buffer(-4.0, join_style=2)).difference(unary_union(op_blockers) if op_blockers else Polygon()))})
         if not is_wet and isinstance(inset_ring := rpoly.buffer(-6.0, join_style=2), Polygon) and not inset_ring.is_empty:
-            free_line = inset_ring.exterior.difference(blocker_u)
+            free_line = inset_ring.exterior.intersection(wall_near_u).difference(blocker_u)
             for sg in ([free_line] if free_line.geom_type == "LineString" else [g for g in getattr(free_line, "geoms", []) if g.geom_type == "LineString"]):
                 if sg.length >= 120.0: skirtings.extend({"room_id": r.id, "ring": rg} for rg in _hole_free_rings(sg.buffer(6.0, cap_style=2, join_style=2)))
 

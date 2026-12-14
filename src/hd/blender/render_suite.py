@@ -16,6 +16,7 @@ from hd.blender.presentation_shots import compute_presentation_views
 from hd.blender.build_floor import build_floor_via_blender
 from hd.blender.hardscape_prep import build_hardscape_data
 from hd.blender.palettes import resolve_palette_spec
+from hd.blender.sculta_floor import run_sculta_floor_clay
 from hd.spatial.geom import wall_unit_vectors
 from hd.spatial.solver import ResolvedScene, load_scene, solve_scene
 
@@ -201,9 +202,11 @@ def _write_suite_gallery_html(gallery_path: Path, job: dict[str, object]) -> Non
     gallery_path.write_text(doc, encoding="utf-8")
 
 
-def run_render_suite(state_path: Path, out_dir: Path, *, stage: str = "pbr", rooms: list[str] | None = None, samples: int = 32, camera_style: str = "auto", angles_per_room: int = 1, write_gallery: bool = True, script_only: bool = False) -> dict[str, object]:
-    """Generate `render_suite_job.json`, build `scene.blend` if needed, render views, and emit `suite_gallery.html`."""
+def run_render_suite(state_path: Path, out_dir: Path, *, stage: str = "pbr", rooms: list[str] | None = None, samples: int = 32, camera_style: str = "auto", angles_per_room: int = 1, write_gallery: bool = True, script_only: bool = False, engine: str = "auto") -> dict[str, object]:
+    """Generate `render_suite_job.json`, build Sculta white-model or `scene.blend`, render views, and emit gallery."""
     if stage not in VALID_STAGES: raise ValueError(f"Invalid render-suite stage '{stage}'; expected one of {sorted(VALID_STAGES)}")
+    if engine not in {"auto", "sculta", "blender"}: raise ValueError(f"Invalid engine '{engine}'; expected 'auto', 'sculta', or 'blender'")
+    if engine == "sculta" and stage not in {"clay", "cutaway"}: raise ValueError(f"Sculta engine supports early white-model stages ('clay'/'cutaway'), got stage='{stage}'; use engine='blender' for PBR")
     if camera_style not in VALID_CAMERA_STYLES: raise ValueError(f"Invalid camera_style '{camera_style}'; expected one of {list(VALID_CAMERA_STYLES)}")
     if not (1 <= angles_per_room <= 3): raise ValueError(f"angles_per_room must be in 1..3, got {angles_per_room}")
     if samples < 1: raise ValueError(f"samples must be >= 1, got {samples}")
@@ -266,7 +269,10 @@ def run_render_suite(state_path: Path, out_dir: Path, *, stage: str = "pbr", roo
     if gallery_path is not None: _write_suite_gallery_html(gallery_path, job)
 
     blender_bin = find_blender_binary()
-    summary: dict[str, object] = {"ok": True, "blender_executed": False, "stage": stage, "camera_style": camera_style, "angles_per_room": angles_per_room, "palette_name": palette_spec["name"], "view_count": len(views), "portal_count": len(portals), "fireplace_light_count": len(fireplace_lights), "job_json": str(job_path), "gallery_html": str(gallery_path) if gallery_path else None, "output_images": expected_images}
+    summary: dict[str, object] = {"ok": True, "engine": engine, "blender_executed": False, "stage": stage, "camera_style": camera_style, "angles_per_room": angles_per_room, "palette_name": palette_spec["name"], "view_count": len(views), "portal_count": len(portals), "fireplace_light_count": len(fireplace_lights), "job_json": str(job_path), "gallery_html": str(gallery_path) if gallery_path else None, "output_images": expected_images}
+    if engine == "sculta":
+        _, _, sc_res = run_sculta_floor_clay(state_path, out_dir, rooms=target_rooms, include_ceilings=False, script_only=script_only)
+        return {**summary, "sculta_executed": sc_res["sculta_executed"], "floor_sculta": sc_res["floor_sculta"], "room_sculta_scripts": sc_res["room_sculta_scripts"], "glb_path": sc_res["glb_path"], "output_images": sc_res["output_images"], "commands": sc_res["commands"]}
     if script_only or blender_bin is None:
         build_floor_via_blender(state_path, blend_path, script_only=True)
         return {**summary, "command": f"blender -b {blend_path} -P {BPY_SUITE_RENDER_PATH} -- {job_path}"}

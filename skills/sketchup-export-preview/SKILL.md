@@ -21,8 +21,9 @@ hd quote variants/<variant_id>/state.json [--profile <quote_profile.json>] [--ra
 # 或随 hd export 逗号组合同步导出报价套件至 <exports_dir>/quotation/
 hd export variants/<variant_id>/state.json --format dwg,skp,bom,quote --open-skp -o variants/<variant_id>/exports/
 
-# 仅导出 SketchUp 并自动打开客户端预览
+# 仅导出 SketchUp 并自动打开客户端预览（前期白模速出可加 --engine sculta 零 Blender 秒出 4 级分组 .dae/.glb/.rb）
 hd export variants/<variant_id>/state.json --format skp --open-skp -o variants/<variant_id>/exports/
+hd export variants/<variant_id>/state.json --format skp --engine sculta -o variants/<variant_id>/exports_clay/
 
 # 收尾归集零断链自包含成品交付包（亦支持 --verify-only <bundle_dir> 独立复检）
 hd bundle variants/<variant_id>/state.json -o variants/<variant_id>/bundle/

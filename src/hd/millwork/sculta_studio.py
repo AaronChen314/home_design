@@ -33,13 +33,14 @@ def _ident(raw: str) -> str:
 
 
 def find_sculta_binary() -> str | None:
-    """Locate `sculta` native CLI binary across `HD_SCULTA_BIN`, PATH, Cargo, and Homebrew."""
+    """Locate `sculta` / `sculta-3d` CLI binary across `HD_SCULTA_BIN`, PATH, Cargo, and Homebrew."""
     env_bin = os.environ.get("HD_SCULTA_BIN")
     if env_bin and Path(env_bin).is_file():
         return str(Path(env_bin).resolve())
-    found = shutil.which("sculta")
-    if found:
-        return found
+    for exe in ("sculta", "sculta-3d"):
+        found = shutil.which(exe)
+        if found:
+            return found
     for cand in (
         Path.home() / ".cargo" / "bin" / "sculta",
         Path("/opt/homebrew/bin/sculta"),
@@ -52,7 +53,7 @@ def find_sculta_binary() -> str | None:
 
 def sculta_install_hint() -> str:
     """Return cross-platform installation hint for the `sculta` CLI geometry kernel."""
-    return "Install Sculta (~1.7MB Rust geometry kernel): `cargo install sculta` or download from https://github.com/wrong-nebula/sculta/releases"
+    return "Install Sculta (~1.7MB Rust / ~0.8MB WASM geometry kernel): `npm i -g sculta-3d` or `cargo install sculta` (https://github.com/wrong-nebula/sculta)"
 
 
 def compute_panel_explosion_offset_mm(part: PanelPart, overall_mm: tuple[float, float, float]) -> tuple[float, float, float]:
@@ -100,7 +101,7 @@ def _cabinet_part_group_path(part: PanelPart) -> tuple[list[str], str]:
 def _emit_sculta_script(compiled: CompiledMillwork, *, exploded: bool) -> str:
     leds = [p for p in compiled.parts if p.role == "led_channel"]
     lines = [
-        f'// Auto-generated deterministic Sculta-Pipe script for {compiled.spec.unit_id} ({"exploded" if exploded else "assembled"})',
+        f'# Auto-generated deterministic Sculta-Pipe script for {compiled.spec.unit_id} ({"exploded" if exploded else "assembled"})',
         'units("mm")',
         "",
     ]
@@ -114,14 +115,15 @@ def _emit_sculta_script(compiled: CompiledMillwork, *, exploded: bool) -> str:
             cx, cy, cz = cx + ox, cy + oy, cz + oz
 
         (r, g, b), met, rough = _SCULTA_MATS.get(part.material, _SCULTA_MATS["walnut"])
-        mat_expr = f'mat("{_ident(part.material)}", color=({r:.3f}, {g:.3f}, {b:.3f}), metallic={met:.2f}, roughness={rough:.2f})'
+        alpha_kw = ", alpha=0.28" if part.material == "glass" else ""
+        mat_expr = f'mat("{_ident(part.material)}", color=({r:.3f}, {g:.3f}, {b:.3f}), metallic={met:.2f}, roughness={rough:.2f}{alpha_kw})'
 
         if part.cyl_axis == "Z":
             rad = round(min(sx, sy) * 0.5, 2)
             geom = f"cyl({rad}, {sz:.2f}, segs=24)"
         elif part.cyl_axis == "X":
             rad = round(min(sy, sz) * 0.5, 2)
-            geom = f"cyl({rad}, {sx:.2f}, segs=24) | rotate(90, axis=y)"
+            geom = f"cyl({rad}, {sx:.2f}, segs=24) | rot(0, 90, 0)"
         else:
             bev = min(1.5, round(min(sx, sy, sz) * 0.18, 2))
             geom = f"box({sx:.2f}, {sy:.2f}, {sz:.2f})"
@@ -195,8 +197,8 @@ def run_sculta_cabinet_build(
         "clay_closed_png": str(clay_closed),
         "exploded_clay_png": str(clay_exploded),
         "commands": [
-            f"sculta eval --strict --scene --out {asm_glb} --render {clay_closed} {artifacts['assembled_sculta']}",
-            f"sculta eval --strict --scene --out {exp_glb} --render {clay_exploded} {artifacts['exploded_sculta']}",
+            f"sculta eval --strict --scene --size 1400 --out {asm_glb} --render {clay_closed} {artifacts['assembled_sculta']}",
+            f"sculta eval --strict --scene --size 1400 --out {exp_glb} --render {clay_exploded} {artifacts['exploded_sculta']}",
         ],
     }
     if script_only or sculta_bin is None:
@@ -206,8 +208,8 @@ def run_sculta_cabinet_build(
     log_dir.mkdir(parents=True, exist_ok=True)
     logs: list[str] = []
     for label, cmd in (
-        ("assembled_glb", [sculta_bin, "eval", "--strict", "--scene", "--out", str(asm_glb), "--render", str(clay_closed), str(artifacts["assembled_sculta"])]),
-        ("exploded_glb", [sculta_bin, "eval", "--strict", "--scene", "--out", str(exp_glb), "--render", str(clay_exploded), str(artifacts["exploded_sculta"])]),
+        ("assembled_glb", [sculta_bin, "eval", "--strict", "--scene", "--size", "1400", "--out", str(asm_glb), "--render", str(clay_closed), str(artifacts["assembled_sculta"])]),
+        ("exploded_glb", [sculta_bin, "eval", "--strict", "--scene", "--size", "1400", "--out", str(exp_glb), "--render", str(clay_exploded), str(artifacts["exploded_sculta"])]),
     ):
         proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
         logs.append(f"[{label}] rc={proc.returncode}\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}\n")

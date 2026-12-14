@@ -130,6 +130,8 @@ def _wall_back_candidates(room_name: str, room_poly: Polygon, scene: ResolvedSce
     inner_rp, d_union, wmap = room_poly.buffer(-18.0, join_style=2), _door_leaf_union(scene), {w.id: w for w in scene.active_walls}
     if inner_rp.is_empty: return []
     op_pts = [(w.start[0] + ux * (op.offset_mm + op.width_mm / 2.0), w.start[1] + uy * (op.offset_mm + op.width_mm / 2.0)) for op in scene.active_openings if (w := wmap.get(op.wall_id)) is not None and op.kind in {"door", "arch", "sliding_door"} for _, ux, uy, _, _ in (wall_unit_vectors(w),)]
+    curt_gs = [LineString([(w.start[0] + ux * op.offset_mm, w.start[1] + uy * op.offset_mm), (w.start[0] + ux * (op.offset_mm + op.width_mm), w.start[1] + uy * (op.offset_mm + op.width_mm))]).buffer(w.thickness_mm / 2.0 + 180.0) for op in scene.active_openings if (w := wmap.get(op.wall_id)) is not None and op.kind in {"window", "sliding_door"} and op.width_mm >= 280.0 for _, ux, uy, _, _ in (wall_unit_vectors(w),)] + [item_polygon(it).buffer(80.0) for it in ritems if str(it.symbol or "") in {"curtain", "sheer"}]
+    curt_u = unary_union(curt_gs) if curt_gs else Polygon()
     coords = list(room_poly.simplify(60.0, preserve_topology=True).exterior.coords)
     max_el, step_s = max([950.0, *(math.hypot(coords[k + 1][0] - coords[k][0], coords[k + 1][1] - coords[k][1]) for k in range(len(coords) - 1))]), (140.0 if multi else (70.0 if is_bath else 160.0))
     backs = (900.0, 1180.0, 1480.0, 1780.0) if multi else ((900.0, 1040.0, 1180.0, 1320.0, 1480.0, 1780.0, 2080.0) if is_bath else (900.0, 1180.0, 1480.0, 1780.0, 2080.0))
@@ -142,6 +144,7 @@ def _wall_back_candidates(room_name: str, room_poly: Polygon, scene: ResolvedSce
         in_ang, n_st = math.atan2(-ny, -nx), max(1, int((elen - 360.0) // step_s) + 1)
         s_vals = ([elen * 0.5] if elen < 1050.0 else [180.0 + k * (elen - 360.0) / max(1, n_st - 1) for k in range(n_st)]) + [proj for ox, oy in op_pts if abs((ox - x0) * nx + (oy - y0) * ny) < 260.0 and 150.0 <= (proj := (ox - x0) * ux + (oy - y0) * uy) <= elen - 150.0]
         for s in s_vals:
+            if not curt_u.is_empty and LineString([(x0 + ux * s, y0 + uy * s), (x0 + ux * s - nx * 240.0, y0 + uy * s - ny * 240.0)]).intersects(curt_u): continue
             for back in backs:
                 ex, ey = x0 + ux * s + nx * back, y0 + uy * s + ny * back
                 if room_poly.contains(e_pt := Point(ex, ey)) or room_poly.distance(e_pt) < 740.0: continue
@@ -163,6 +166,7 @@ def _wall_back_candidates(room_name: str, room_poly: Polygon, scene: ResolvedSce
                     clip_m = round((max_rz + 55.0) / 1000.0, 3)
                     sz, hw, fhw = clip_m * 1000.0 + 15.0, (clip_m * 1000.0 + 15.0) * tan_h, 9000.0 * tan_h
                     p_l, p_r = (ex + sz * fx - hw * fy, ey + sz * fy + hw * fx), (ex + sz * fx + hw * fy, ey + sz * fy - hw * fx)
+                    if not (room_poly.contains(Point(p_l)) and room_poly.contains(Point(p_r))): continue
                     if any(ip.intersection(Polygon([(ex, ey), p_l, p_r]).intersection(room_poly)).area > 120.0 for ip in solid_items): continue
                     frust = Polygon([p_l, p_r, (ex + 9000.0 * fx + fhw * fy, ey + 9000.0 * fy - fhw * fx), (ex + 9000.0 * fx - fhw * fy, ey + 9000.0 * fy + fhw * fx)]).intersection(room_poly)
                     vis_w, vis_cnt = 0.0, 0
@@ -180,11 +184,13 @@ def _wall_back_candidates(room_name: str, room_poly: Polygon, scene: ResolvedSce
 
 def _build_candidates(scene: ResolvedScene, room, room_poly: Polygon, tall_occ, win_avoid, wpts: list[tuple[float, float]], style: str, *, multi: bool) -> list[dict[str, object]]:
     rx0, ry0, rx1, ry1 = room_poly.bounds
-    is_compact = (room_poly.area < 14_500_000.0) or (min(rx1 - rx0, ry1 - ry0) < 3400.0)
+    rw, rh = rx1 - rx0, ry1 - ry0
+    is_narrow = max(rw, rh) >= max(2400.0, min(rw, rh) * 2.2)
+    is_compact = (room_poly.area < 14_500_000.0) or (min(rw, rh) < 3400.0)
     ritems = [it for it in scene.items if it.computed_transform is not None and (it.room_id == room.id or room_poly.intersects(item_polygon(it)))]
     targets, weighted = _room_target_candidates(room.id, room_poly, scene, tall_occ, extra=multi)
     total_hw = sum(w for _, _, w in weighted) or 1.0
-    if not multi and is_compact and room_poly.area >= 2_200_000.0:
+    if not multi and is_compact and not is_narrow and room_poly.area >= 2_200_000.0:
         wb_f = _style_lens_and_eye(scene, room.id, room.name, room_poly.area, "auto", wall_back=True)[0]
         wbs = _wall_back_candidates(room.name, room_poly, scene, ritems, weighted, tall_occ, wpts, wb_f, multi=False) or (_wall_back_candidates(room.name, room_poly, scene, ritems, weighted, tall_occ, wpts, (29.0 if "卫" in room.name else (32.0 if room_poly.area < 8_000_000.0 else 29.0)), multi=False) if wb_f < 28.0 else [])
         if wbs: return wbs[:1]
@@ -208,7 +214,8 @@ def _build_candidates(scene: ResolvedScene, room, room_poly: Polygon, tall_occ, 
             vis_w = sum(w for it, _, w in weighted if math.hypot(it.computed_transform.x_mm - ex, it.computed_transform.y_mm - ey) >= (480.0 if multi else 500.0) and _ang_diff(math.atan2(it.computed_transform.y_mm - ey, it.computed_transform.x_mm - ex), th) <= hfov_half)  # type: ignore[union-attr]
             sees_w = (not wpts) or any(_ang_diff(math.atan2(wy - ey, wx - ex), th) <= hfov_half * 1.12 for wx, wy in wpts)
             sh_pen = ((65.0 if LineString([(ex, ey), (tx, ty)]).intersects(sh_core) else 0.0) + sum(55.0 * hw_i / total_hw for it, _, hw_i in weighted if not (str(it.symbol or "").startswith("shower") or "淋浴" in it.name) and LineString([(ex, ey), (it.computed_transform.x_mm, it.computed_transform.y_mm)]).intersects(sh_core))) if not sh_core.is_empty else 0.0  # type: ignore[union-attr]
-            auto_k = (occ < 1000.0 and dist >= 900.0, occ < 1000.0, sliv < 450.0, sees_w, vis_w * 1e-6 + dist / 3500.0 - (0.45 * abs(math.sin(2.0 * th)) if has_pull else 0.0) - occ * 1e-4 - sliv * 3e-5)
+            ax_ok = (not is_narrow) or ((abs(math.cos(th)) if rw >= rh else abs(math.sin(th))) >= 0.78)
+            auto_k = (occ < 1000.0 and dist >= 900.0 and ax_ok, occ < 1000.0 and ax_ok, occ < 1000.0, sliv < 450.0, sees_w, vis_w * 1e-6 + dist / 3500.0 - (0.45 * abs(math.sin(2.0 * th)) if has_pull else 0.0) - occ * 1e-4 - sliv * 3e-5)
             pool.append({"kind": "in", "auto_k": auto_k, "cov_f": vis_w / total_hw if weighted else 1.0, "ex": ex, "ey": ey, "tx": tx, "ty": ty, "th": th, "dist": dist, "focal": in_f, "clip_m": 0.12, "occ": occ, "sliv": sliv, "sh_pen": sh_pen, "sees_w": sees_w})
     return pool
 

@@ -59,6 +59,14 @@ def build_parser() -> argparse.ArgumentParser:
         pa.add_argument("--align-front", type=float, default=0.0)
         pa.add_argument("--preserve-xy-aspect", action="store_true")
 
+    p_cb = sub.add_parser("clay-build", help="Fast early-stage floorplan 3D white-model via Sculta + 4-level SketchUp bridge (accepts base_shell.json or state.json)")
+    p_cb.add_argument("input_path", type=Path, help="Path to base/base_shell.json or variants/<v>/state.json")
+    p_cb.add_argument("-o", "--out-dir", type=Path, default=None)
+    p_cb.add_argument("--rooms", default=None, help="Optional comma-separated room_ids for per-room cutaway scripts")
+    p_cb.add_argument("--no-ceilings", action="store_true", help="Omit ceiling slabs from exported DAE/SKP white-model")
+    p_cb.add_argument("--open-skp", action="store_true", help="Auto-launch SketchUp Desktop with 4-level groups")
+    p_cb.add_argument("--script-only", action="store_true")
+
     p_bb = sub.add_parser("blender-build", help="Build full-floor .blend scene headlessly")
     p_bb.add_argument("state_path", type=Path)
     p_bb.add_argument("-o", "--out-blend", type=Path, required=True)
@@ -77,6 +85,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_exp.add_argument("state_path", type=Path)
     p_exp.add_argument("--format", default="all", help="Comma-separated: dwg,skp,bom,quote or all")
     p_exp.add_argument("-o", "--out-dir", type=Path, default=None)
+    p_exp.add_argument("--engine", choices=["auto", "sculta", "blender"], default="auto", help="SKP 3D engine: sculta (instant white-model) or blender (textured PBR)")
     p_exp.add_argument("--open-skp", action="store_true", help="Auto-launch SketchUp Desktop if installed")
 
     p_rv = sub.add_parser("room-view", help="Inspect compact single-room walls, soffit, items, and diagnostics")
@@ -104,6 +113,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_rs.add_argument("--samples", type=int, default=32)
     p_rs.add_argument("--camera-style", choices=["auto", "diagonal", "axial", "reverse", "intimate", "presentation"], default="auto")
     p_rs.add_argument("--angles-per-room", type=int, default=1, help="Number of distinct camera angles per room (1..3)")
+    p_rs.add_argument("--engine", choices=["auto", "sculta", "blender"], default="auto", help="Engine: sculta (fast clay/cutaway white-model) or blender (Cycles PBR)")
     p_rs.add_argument("--script-only", action="store_true")
 
     p_lib = sub.add_parser("asset-library", help="Manage cross-project verified 3D asset whitelist library")

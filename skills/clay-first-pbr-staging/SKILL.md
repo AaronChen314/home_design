@@ -23,10 +23,17 @@ description: 室内 3D 建模总纲：参数化硬装与原生 .blend/.glb 高�
 
 ## 二、白模先行四阶递进法（先锁几何、后上光影）
 
-1. **阶段一：10 秒素白模 + 正反双向去顶剖切白模排雷（`clay` + `cutaway`）**
+1. **阶段一：秒级 Sculta 素白模 / 分房剖切白模排雷（优先 `clay-build` / `--engine sculta`，深度核验可切 Blender `cutaway`）**
    ```bash
-   hd render-suite variants/<v>/state.json --stage clay -o variants/<v>/renders_clay/
-   hd render-suite variants/<v>/state.json --stage cutaway -o variants/<v>/renders_cutaway/
+   # 极速默认（~4s，零 Blender/GPU）：一键出全屋 + 分房间 1400px 四视图白模、水密 .glb 与 4 级分组 SketchUp .dae/.rb
+   # 也支持在 Stage 0 直接输入 base/base_shell.json 审毛坯体块
+   hd clay-build variants/<v>/state.json -o variants/<v>/clay_sculta/
+
+   # 或通过 render-suite 走 Sculta 白模引擎（--engine auto|sculta|blender，白模默认优先 Sculta）
+   hd render-suite variants/<v>/state.json --stage clay --engine sculta -o variants/<v>/renders_clay/
+
+   # 需要连同高模软装一起做 Blender Workbench 去顶剖切复检时：
+   hd render-suite variants/<v>/state.json --stage cutaway --engine blender -o variants/<v>/renders_cutaway/
    ```
    - 剥离贴图与色彩干扰，零盲区核查：① 吊顶跌级是否压窗洞或挡柜门；② 高柜是否严丝合缝齐平边吊 `SOFFIT`（零积灰缝）；③ 厨/卫/书房是否漏建顶吊柜、烟机柜或镜柜；④ 水槽与台下盆是否真实开孔下沉 `175mm`；⑤ 飘窗石、门套与斜墙封板是否严密收口。
 2. **阶段二：低上下文毫秒级硬装微调闭环（`room-view` + `item-patch` + `millwork-elevations`）**

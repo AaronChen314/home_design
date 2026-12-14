@@ -823,3 +823,58 @@ print("ROUND2_PROBE=" + json.dumps({{
     assert info["gobo_count"] >= 2
     assert info["gobo_shadow_only"] is True
 
+
+def test_fast_workbench_clay_and_anticurtain_narrow_cameras(tmp_path: Path) -> None:
+    import math
+
+    suite_src = (REPO_ROOT / "src" / "hd" / "blender" / "bpy_suite_render.py").read_text(encoding="utf-8")
+    assert "PURE_CLAY_COLORS" in suite_src
+    assert 'job.get("clay_engine", "workbench")' in suite_src
+    assert "_configure_workbench_cutaway(scene, pure_clay=True)" in suite_src
+
+    base_dir, var_dir = tmp_path / "base", tmp_path / "variants" / "v1"
+    base_dir.mkdir(parents=True)
+    var_dir.mkdir(parents=True)
+    base = {
+        "schema_version": "1.0",
+        "unit": "mm",
+        "outer_boundary": [[0.0, 0.0], [5000.0, 0.0], [5000.0, 4200.0], [0.0, 4200.0]],
+        "walls": [
+            {"id": "w_s", "start": [100.0, 100.0], "end": [4900.0, 100.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_e", "start": [4900.0, 100.0], "end": [4900.0, 4100.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_n", "start": [4900.0, 4100.0], "end": [100.0, 4100.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_w", "start": [100.0, 4100.0], "end": [100.0, 100.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_mid", "start": [100.0, 1500.0], "end": [4900.0, 1500.0], "thickness_mm": 120.0, "load_bearing": False},
+        ],
+        "openings": [
+            {"id": "win_s", "kind": "window", "wall_id": "w_s", "offset_mm": 400.0, "width_mm": 3800.0, "height_mm": 1800.0, "sill_mm": 400.0},
+            {"id": "sd_mid", "kind": "sliding_door", "wall_id": "w_mid", "offset_mm": 800.0, "width_mm": 2600.0, "height_mm": 2200.0, "sill_mm": 0.0},
+        ],
+        "rooms": [
+            {"id": "r_balc", "name": "南阳台", "polygon": [[200.0, 200.0], [4800.0, 200.0], [4800.0, 1440.0], [200.0, 1440.0]]},
+            {"id": "r_bed", "name": "次卧", "polygon": [[200.0, 1560.0], [4800.0, 1560.0], [4800.0, 4000.0], [200.0, 4000.0]]},
+        ],
+    }
+    (base_dir / "base_shell.json").write_text(json.dumps(base), encoding="utf-8")
+    sp = var_dir / "state.json"
+    sp.write_text(json.dumps({
+        "schema_version": "1.0",
+        "variant_id": "v1",
+        "base_shell_path": "../../base/base_shell.json",
+        "items": [
+            {"id": "laundry_cab", "name": "阳台洗烘柜", "category": "cabinet", "room_id": "r_balc", "size_mm": [1100.0, 620.0, 2400.0], "placement": {"mode": "against_wall", "wall_id": "w_w", "align": "start", "offset_mm": 200.0}},
+            {"id": "bed_01", "name": "1.5m床", "category": "bed", "room_id": "r_bed", "size_mm": [1500.0, 2000.0, 900.0], "placement": {"mode": "against_wall", "wall_id": "w_n", "align": "center"}},
+            {"id": "curt_s", "name": "窗帘", "category": "other", "symbol": "curtain", "room_id": "r_bed", "size_mm": [2600.0, 150.0, 2600.0], "placement": {"mode": "against_wall", "wall_id": "w_mid", "align": "center"}},
+        ],
+    }), encoding="utf-8")
+
+    scene = solve_scene(load_scene(sp))
+    # 1. Elongated narrow balcony must aim along its long X-axis
+    p_balc = compute_camera_pose(scene, "r_balc")
+    assert abs(math.cos(math.radians(float(p_balc["azimuth_deg"])))) >= 0.70
+
+    # 2. Bedroom camera must NOT back outside the south sliding-door / curtain wall (y < 1560)
+    p_bed = compute_camera_pose(scene, "r_bed")
+    assert float(p_bed["eye_m"][1]) * 1000.0 >= 1560.0
+
+
