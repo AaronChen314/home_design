@@ -56,3 +56,4 @@ description: 原始 CAD 标高/梁线自动提取（`elevation_hints`）、3D �
 3. **底层单图精细补拍（按需使用）**：
    - 当仅需单独重建 `.blend` 或针对某单一视角/风格（`--angle <auto|diagonal|axial|reverse|intimate>`）微调采样补拍时，仍可直接调用 `hd blender-build <state.json> -o scene.blend` 与 `hd blender-render <scene.blend> --resolved <resolved.json> --view <room_id|birdseye> --angle diagonal --mode <draft|final> -o <out.png>`。
    - 每次渲染完成后必须逐张目视审片，确认无窗帘过曝条纹、无共面 Z-Fighting 黑斑、无镜头贴墙遮挡后再交付。
+   - **3D 建模与白模审片统一切图与交付规范**：除常规人视镜头外，所有 3D 建模/白模阶段产物均须按 [clay-first-pbr-staging](../clay-first-pbr-staging/SKILL.md) 的**「全屋 4 刀贯通大剖面 + 全屋/单房 45° 双向斜角 + 单房去前墙盒中盒平视（保留吊顶）+ 按需四面正交 3D 剖切立面」**方案用 Blender Workbench 极速出图，并在会话中**直接以 Markdown 表格 + 可点击 `file://` 链接**呈现，禁止仅交付单个 HTML 文件。
