@@ -1,20 +1,24 @@
-"""Pure Blender (`bpy`/`bmesh`) headless exporter producing textured COLLADA (.dae) + GLB (.glb).
+"""Pure Blender (`bpy`/`bmesh`) headless exporter producing 4-level grouped DAE + GLB + hierarchy JSON.
 
-ONLY imports Python stdlib and Blender built-ins; NEVER imports `hd` or third-party `.venv` packages.
+ONLY imports Python stdlib, `bpy_groups`, and Blender built-ins; NEVER imports `hd` or `.venv` packages.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import sys
 from html import escape
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 import bmesh  # type: ignore[import-not-found]
 import bpy  # type: ignore[import-not-found]
+from bpy_groups import CAT_CEIL, CAT_DECOR, CAT_FLOOR, CAT_FURN, CAT_MILL, CAT_WALL, build_group_context, classify_scene_object  # type: ignore[import-not-found]
 
-_STRUCT_NAMES = {"WallShell", "WindowGlass"}
+_CAT_ORDER = (CAT_CEIL, CAT_WALL, CAT_FLOOR, CAT_MILL, CAT_FURN, CAT_DECOR)
 
 
 def _safe_id(raw: str) -> str:
@@ -44,24 +48,51 @@ def _mat_info(mat) -> tuple[tuple[float, float, float, float], Path | None]:
     return rgba, tex_file
 
 
-def _match_group(obj_name: str, item_ids: list[str]) -> tuple[str, str]:
-    if obj_name.startswith("Ceiling_"):
-        return ("Ceilings", "Ceilings")
-    if obj_name.startswith("Floor_"):
-        return ("Floors", "Floors")
-    if obj_name in _STRUCT_NAMES or obj_name.startswith("Obs_"):
-        return ("Structure", "Structure")
-    for iid in item_ids:
-        if obj_name.endswith(f"_{iid}"):
-            return (f"Item_{iid}", iid)
-    if "_" in obj_name:
-        tail = obj_name.split("_")[-1]
-        if tail:
-            return (f"Item_{tail}", tail)
-    return ("Structure", "Structure")
+def _resolve_obj_group(obj, ctx: dict[str, object]) -> tuple[list[str], str]:
+    raw_gp = obj.get("hd_group_path")
+    if isinstance(raw_gp, str) and raw_gp.startswith("["):
+        parsed = json.loads(raw_gp)
+        if isinstance(parsed, list) and parsed:
+            gpath = [str(x) for x in parsed]
+            return gpath, str(obj.get("hd_skp_tag") or gpath[0])
+    return classify_scene_object(obj.name, ctx)
 
 
-def _export_collada(mesh_objs: list[object], out_dae: Path, item_ids: list[str]) -> int:
+def _dae_node_label(seg: str, sorted_ids: list[str]) -> str:
+    for iid in sorted_ids:
+        if seg.startswith(f"Item_{iid}_"):
+            return f"Item_{iid}"
+    return seg
+
+
+def _render_tree_xml(tree: dict[str, object], prefix_id: str, indent: str, sorted_ids: list[str]) -> list[str]:
+    out: list[str] = []
+    leaves: list[tuple[str, str, list[tuple[str, str, bool]]]] = tree.get("__leaves__", [])  # type: ignore[assignment]
+    for k, sub in tree.items():
+        if k == "__leaves__" or not isinstance(sub, dict):
+            continue
+        nid = f"{prefix_id}_{_safe_id(k)}"
+        dlabel = _dae_node_label(k, sorted_ids)
+        inner = _render_tree_xml(sub, nid, indent + "  ", sorted_ids)
+        out.append(f'{indent}<node id="{nid}" name="{escape(dlabel)}">\n' + "\n".join(inner) + f"\n{indent}</node>")
+    for leaf_key, gid, bindings in leaves:
+        bind_str = "".join(
+            f'<instance_material symbol="{sym}" target="#{mid}">'
+            + ('<bind_vertex_input semantic="UV0" input_semantic="TEXCOORD" input_set="0"/>' if htex else "")
+            + "</instance_material>"
+            for sym, mid, htex in bindings
+        )
+        out.append(
+            f'{indent}<node id="node_{_safe_id(leaf_key)}" name="{escape(leaf_key)}">'
+            f'<instance_geometry url="#{gid}"><bind_material><technique_common>{bind_str}</technique_common></bind_material></instance_geometry>'
+            f"</node>"
+        )
+    return out
+
+
+def _export_collada_and_manifest(
+    mesh_objs: list[object], out_dae: Path, hier_path: Path, ctx: dict[str, object],
+) -> int:
     used_mats: dict[str, object] = {}
     for obj in mesh_objs:
         for slot_m in obj.data.materials:  # type: ignore[attr-defined]
@@ -72,19 +103,16 @@ def _export_collada(mesh_objs: list[object], out_dae: Path, item_ids: list[str])
 
     out_dae.parent.mkdir(parents=True, exist_ok=True)
     tex_out_dir = out_dae.parent / "textures"
-    images_xml: list[str] = []
+    images_xml, effects_xml, mats_xml = [], [], []
     copied_imgs: dict[str, str] = {}
-    effects_xml: list[str] = []
-    mats_xml: list[str] = []
     mat_syms: dict[str, tuple[str, str, bool]] = {}
 
     for mname, mat in used_mats.items():
         sid = _safe_id(mname)
         fx_id, mat_id, sym = f"fx_{sid}", f"mat_{sid}", f"msym_{sid}"
         (r, g, b, a), tex_fp = _mat_info(mat)
-        has_tex = False
+        has_tex = tex_fp is not None
         if tex_fp is not None:
-            has_tex = True
             tex_out_dir.mkdir(parents=True, exist_ok=True)
             if tex_fp.name not in copied_imgs:
                 img_id = f"img_{_safe_id(tex_fp.stem)}"
@@ -98,17 +126,16 @@ def _export_collada(mesh_objs: list[object], out_dae: Path, item_ids: list[str])
             )
             diff_xml = f'<diffuse><texture texture="{sid}_samp" texcoord="UV0"/></diffuse>'
         else:
-            newparams = ""
-            diff_xml = f"<diffuse><color>{r:.3f} {g:.3f} {b:.3f} 1</color></diffuse>"
-
+            newparams, diff_xml = "", f"<diffuse><color>{r:.3f} {g:.3f} {b:.3f} 1</color></diffuse>"
         mat_syms[mname] = (mat_id, sym, has_tex)
         trans_xml = f'<transparent opaque="A_ONE"><color>1 1 1 1</color></transparent><transparency><float>{a:.3f}</float></transparency>' if a < 0.98 else ""
         effects_xml.append(f'    <effect id="{fx_id}"><profile_COMMON>{newparams}<technique sid="common"><lambert>{diff_xml}{trans_xml}</lambert></technique></profile_COMMON></effect>')
         mats_xml.append(f'    <material id="{mat_id}" name="{escape(mname)}"><instance_effect url="#{fx_id}"/></material>')
 
     geoms_xml: list[str] = []
-    grouped: dict[str, list[tuple[str, str, list[tuple[str, str, bool]]]]] = {}
-    sorted_ids = sorted(item_ids, key=len, reverse=True)
+    root_tree: dict[str, dict[str, object]] = {cat: {} for cat in _CAT_ORDER}
+    manifest_leaves: dict[str, dict[str, object]] = {}
+    sorted_ids: list[str] = ctx["sorted_iids"]  # type: ignore[assignment]
     node_count = 0
 
     for obj in mesh_objs:
@@ -129,12 +156,13 @@ def _export_collada(mesh_objs: list[object], out_dae: Path, item_ids: list[str])
         pos_str = " ".join(f"{v.co.x * 1000.0:.2f} {v.co.y * 1000.0:.2f} {v.co.z * 1000.0:.2f}" for v in verts)
         uv_lay = bm.loops.layers.uv.active
         uv_vals: list[str] = []
-
         by_mat: dict[int, list] = {}
         for f in faces:
             by_mat.setdefault(int(f.material_index), []).append(f)
 
-        gid = f"geo_{_safe_id(obj.name)}"  # type: ignore[attr-defined]
+        node_count += 1
+        leaf_key = f"HDLEAF_{node_count:04d}__{_safe_id(obj.name)}"  # type: ignore[attr-defined]
+        gid = f"geo_{leaf_key}"
         polys_xml: list[str] = []
         bindings: list[tuple[str, str, bool]] = []
         obj_mats = obj.data.materials  # type: ignore[attr-defined]
@@ -167,81 +195,102 @@ def _export_collada(mesh_objs: list[object], out_dae: Path, item_ids: list[str])
             f'      <source id="{gid}-uv"><float_array id="{gid}-uv-arr" count="{len(uv_vals) * 2}">{" ".join(uv_vals)}</float_array>'
             f'<technique_common><accessor source="#{gid}-uv-arr" count="{len(uv_vals)}" stride="2">'
             f'<param name="S" type="float"/><param name="T" type="float"/></accessor></technique_common></source>\n'
-            if uv_lay is not None
-            else ""
+            if uv_lay is not None else ""
         )
         geoms_xml.append(
-            f'    <geometry id="{gid}" name="{escape(obj.name)}"><mesh>\n'  # type: ignore[attr-defined]
+            f'    <geometry id="{gid}" name="{escape(leaf_key)}"><mesh>\n'
             f'      <source id="{gid}-pos"><float_array id="{gid}-pos-arr" count="{len(verts) * 3}">{pos_str}</float_array>'
             f'<technique_common><accessor source="#{gid}-pos-arr" count="{len(verts)}" stride="3">'
             f'<param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>\n'
-            + uv_src_xml
-            + f'      <vertices id="{gid}-vtx"><input semantic="POSITION" source="#{gid}-pos"/></vertices>\n'
-            + "\n".join(polys_xml)
-            + "\n    </mesh></geometry>"
+            + uv_src_xml + f'      <vertices id="{gid}-vtx"><input semantic="POSITION" source="#{gid}-pos"/></vertices>\n'
+            + "\n".join(polys_xml) + "\n    </mesh></geometry>"
         )
         bm.free()
-        grp_name, _ = _match_group(obj.name, sorted_ids)  # type: ignore[attr-defined]
-        grouped.setdefault(grp_name, []).append((obj.name, gid, bindings))  # type: ignore[attr-defined]
-        node_count += 1
+        gpath, skp_tag = _resolve_obj_group(obj, ctx)
+        cursor = root_tree.setdefault(gpath[0], {})
+        for seg in gpath[1:]:
+            cursor = cursor.setdefault(seg, {})  # type: ignore[assignment]
+        cursor.setdefault("__leaves__", []).append((leaf_key, gid, bindings))  # type: ignore[attr-defined]
+        manifest_leaves[f"HDLEAF_{node_count:04d}"] = {"leaf_key": leaf_key, "display_name": str(obj.name), "group_path": gpath, "skp_tag": skp_tag}  # type: ignore[attr-defined]
 
     nodes_xml: list[str] = []
-    for grp_name, entries in grouped.items():
-        children: list[str] = []
-        for oname, gid, bindings in entries:
-            bind_str = "".join(
-                f'<instance_material symbol="{sym}" target="#{mid}">'
-                + ('<bind_vertex_input semantic="UV0" input_semantic="TEXCOORD" input_set="0"/>' if htex else "")
-                + "</instance_material>"
-                for sym, mid, htex in bindings
-            )
-            children.append(
-                f'        <node id="node_{_safe_id(oname)}" name="{escape(oname)}">'
-                f'<instance_geometry url="#{gid}"><bind_material><technique_common>{bind_str}</technique_common></bind_material></instance_geometry>'
-                f"</node>"
-            )
-        nodes_xml.append(f'      <node id="grp_{_safe_id(grp_name)}" name="{escape(grp_name)}">\n' + "\n".join(children) + "\n      </node>")
+    for cat in _CAT_ORDER:
+        if root_tree.get(cat) and (inner := _render_tree_xml(root_tree[cat], f"cat_{_safe_id(cat[:2])}", "        ", sorted_ids)):
+            nodes_xml.append(f'      <node id="cat_{_safe_id(cat)}" name="{escape(cat)}">\n' + "\n".join(inner) + "\n      </node>")
 
     img_lib = ["  <library_images>", *images_xml, "  </library_images>"] if images_xml else []
-    dae_text = "\n".join([
+    dae_lines = [
         '<?xml version="1.0" encoding="utf-8"?>',
         '<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">',
-        '  <asset><unit name="millimeter" meter="0.001"/><up_axis>Z_UP</up_axis></asset>',
-        *img_lib,
+        '  <asset><unit name="millimeter" meter="0.001"/><up_axis>Z_UP</up_axis></asset>', *img_lib,
         "  <library_effects>", *effects_xml, "  </library_effects>",
         "  <library_materials>", *mats_xml, "  </library_materials>",
         "  <library_geometries>", *geoms_xml, "  </library_geometries>",
         '  <library_visual_scenes><visual_scene id="Scene" name="Scene">', *nodes_xml, "  </visual_scene></library_visual_scenes>",
-        '  <scene><instance_visual_scene url="#Scene"/></scene>',
-        "</COLLADA>",
-    ])
-    out_dae.write_text(dae_text, encoding="utf-8")
+        '  <scene><instance_visual_scene url="#Scene"/></scene>', "</COLLADA>",
+    ]
+    out_dae.write_text("\n".join(dae_lines), encoding="utf-8")
+    hier_path.write_text(json.dumps({"schema": "hd_skp_hierarchy_v1", "leaf_count": node_count, "leaves": manifest_leaves}, ensure_ascii=False, indent=2), encoding="utf-8")
     return node_count
 
 
-def run_skp_export(out_dae: Path, out_glb: Path, item_ids: list[str]) -> None:
-    """Export open-top textured .glb (Finder QuickLook) and full layered textured .dae (for SU)."""
-    dae_objs: list[object] = []
+def _attach_glb_hierarchy(glb_objs: list[object], ctx: dict[str, object]) -> None:
+    """Parent selected GLB meshes under full 4-level Empty hierarchy."""
+    col = bpy.context.scene.collection
+    empties: dict[tuple[str, ...], object] = {}
+
+    def _ensure_empty(path_t: tuple[str, ...]):
+        if path_t in empties:
+            return empties[path_t]
+        parent = None if len(path_t) == 1 else _ensure_empty(path_t[:-1])
+        e = bpy.data.objects.new(path_t[-1], None)
+        col.objects.link(e)
+        if parent is not None:
+            e.parent = parent
+        e.select_set(True)
+        empties[path_t] = e
+        return e
+
+    for obj in glb_objs:
+        gpath, _ = _resolve_obj_group(obj, ctx)
+        pe = _ensure_empty(tuple(gpath))
+        mw = obj.matrix_world.copy()  # type: ignore[attr-defined]
+        obj.parent, obj.matrix_world = pe, mw  # type: ignore[attr-defined]
+
+
+def run_skp_export(
+    out_dae: Path, out_glb: Path, item_ids: list[str], mw_ids: set[str] | None = None, dc_ids: set[str] | None = None, hier_out: Path | None = None,
+) -> None:
+    """Export 4-level grouped open-top .glb, full .dae, and sidecar `skp_hierarchy.json`."""
+    res_cand = Path(bpy.data.filepath).with_suffix(".resolved.json") if bpy.data.filepath else None
+    data = json.loads(res_cand.read_text(encoding="utf-8")) if (res_cand and res_cand.is_file()) else None
+    ctx = build_group_context(data, item_ids, mw_ids, dc_ids)
+
+    dae_objs, glb_objs = [], []
     bpy.ops.object.select_all(action="DESELECT")
     for obj in bpy.data.objects:
         if obj.type != "MESH" or not obj.users_collection or obj.name.startswith("_Tpl_"):
             continue
         dae_objs.append(obj)
-        if obj.name.startswith("Ceiling_"):
+        if obj.name.startswith("Ceiling_") and not obj.name.startswith("Ceiling_Ch"):
             obj.hide_viewport, obj.hide_render = True, True
             obj.select_set(False)
         else:
             obj.select_set(True)
+            glb_objs.append(obj)
 
     out_glb.parent.mkdir(parents=True, exist_ok=True)
-    if dae_objs:
+    if dae_objs and glb_objs:
+        _attach_glb_hierarchy(glb_objs, ctx)
         bpy.ops.export_scene.gltf(filepath=str(out_glb.resolve()), export_format="GLB", use_selection=True)
-    _export_collada(dae_objs, out_dae, item_ids)
+    target_hier = hier_out or out_dae.with_name(out_dae.stem.replace("_model", "") + "_hierarchy.json")
+    _export_collada_and_manifest(dae_objs, out_dae, target_hier, ctx)
 
 
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     if len(args) < 2:
-        raise SystemExit("Usage: blender -b <scene.blend> -P bpy_skp.py -- <out.dae> <out.glb> [item_ids_csv]")
-    ids = [s for s in (args[2].split(",") if len(args) >= 3 and args[2] else []) if s]
-    run_skp_export(Path(args[0]), Path(args[1]), ids)
+        raise SystemExit("Usage: blender -b <scene.blend> -P bpy_skp.py -- <out.dae> <out.glb> [item_ids] [mw_ids] [dc_ids] [hier.json]")
+    _csv = lambda idx: [s for s in (args[idx].split(",") if len(args) > idx and args[idx] else []) if s]
+    h_arg = Path(args[5]) if len(args) > 5 and args[5] else None
+    run_skp_export(Path(args[0]), Path(args[1]), _csv(2), set(_csv(3)), set(_csv(4)), h_arg)

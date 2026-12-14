@@ -132,11 +132,17 @@ def _collect_opening_cuts_and_glass(
     return cuts, glass_shells
 
 
+def _is_exterior_wall(wall, outer_ring) -> bool:
+    if outer_ring is None:
+        return bool(wall.load_bearing)
+    return float(wall_polygon(wall).centroid.distance(outer_ring)) <= float(wall.thickness_mm) + 160.0
+
+
 def build_fused_wall_data(
     scene: ResolvedScene,
     strip_mm: float = 1500.0,
 ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
-    """Compute 2.5D Z-band hole-free wall shells (Shapely-cut) and continuous glass shells."""
+    """Compute 2.5D Z-band hole-free wall shells partitioned per `wall_id` and continuous glass shells."""
     if not scene.active_walls:
         return [], []
     cuts, glass_shells = _collect_opening_cuts_and_glass(scene, strip_mm=strip_mm)
@@ -147,21 +153,43 @@ def build_fused_wall_data(
             *(round(z, 1) for z0, z1, _ in cuts for z in (z0, z1)),
         }
     )
-
-    wall_polys = [(round(w.height_mm, 1), wall_polygon(w).buffer(2.0, join_style=2)) for w in scene.active_walls]
+    ob = scene.base_shell.outer_boundary
+    outer_ring = Polygon(ob).exterior if len(ob) >= 3 else None
+    wall_entries = sorted(
+        [
+            (w.id, _is_exterior_wall(w, outer_ring), round(w.height_mm, 1), wall_polygon(w))
+            for w in scene.active_walls
+        ],
+        key=lambda t: (0 if t[1] else 1, t[0]),
+    )
     shells: list[dict[str, object]] = []
     for za, zb in zip(z_breaks, z_breaks[1:]):
         if zb - za <= 0.5:
             continue
-        active_w = [p for h_mm, p in wall_polys if h_mm > za + 0.5]
-        if not active_w:
+        band_walls = [(wid, is_ext, wp) for wid, is_ext, h_mm, wp in wall_entries if h_mm > za + 0.5]
+        if not band_walls:
             continue
-        fused = unary_union(active_w).buffer(-2.0, join_style=2)
+        fused = unary_union([wp.buffer(2.0, join_style=2) for _, _, wp in band_walls]).buffer(-2.0, join_style=2)
         band_cuts = [cp for z0, z1, cp in cuts if z0 <= za + 0.5 and z1 >= zb - 0.5]
         if band_cuts:
             fused = fused.difference(unary_union(band_cuts))
-        for poly in _extract_polygons(fused):
-            shells.extend(_slice_poly_to_shells(poly, za, zb - za, strip_mm))
+        rem = fused
+        for wid, is_ext, wp in band_walls:
+            if rem.is_empty or rem.area <= 1.0:
+                break
+            terr = wp.buffer(8.0, join_style=2)
+            piece = rem.intersection(terr)
+            rem = rem.difference(terr)
+            for poly in _extract_polygons(piece):
+                for sh in _slice_poly_to_shells(poly, za, zb - za, strip_mm):
+                    sh["wall_id"], sh["is_exterior"] = wid, is_ext
+                    shells.append(sh)
+        for poly in _extract_polygons(rem):
+            if poly.area > 1.0:
+                wid0, ext0, _ = min(band_walls, key=lambda t: poly.distance(t[2]))
+                for sh in _slice_poly_to_shells(poly, za, zb - za, strip_mm):
+                    sh["wall_id"], sh["is_exterior"] = wid0, ext0
+                    shells.append(sh)
     return shells, glass_shells
 
 

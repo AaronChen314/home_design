@@ -1,4 +1,4 @@
-"""Pure Blender (`bpy`/`mathutils`) cached `.blend` + `.glb` 3D furniture asset loader.
+"""Pure Blender (`bpy`/`mathutils`) cached `.blend` + `.glb` 3D furniture & multi-part Sculta asset loader.
 
 ONLY imports Python stdlib, `bpy`, and `mathutils`; NEVER imports `hd` or `.venv` packages.
 """
@@ -12,6 +12,7 @@ import bpy  # type: ignore[import-not-found]
 from mathutils import Vector  # type: ignore[import-not-found]
 
 _TEMPLATE_CACHE: dict[str, tuple[object, float, float, float]] = {}
+_MULTIPART_CACHE: dict[str, tuple[list[tuple[str, object]], float, float, float]] = {}
 _MAT_MESH_CACHE: dict[tuple[str, str], object] = {}
 _PROJECT_ASSET_DIRS: list[Path] = []
 _SHARED_LIB_DIR = Path(__file__).resolve().parents[3] / "assets_library"
@@ -20,11 +21,16 @@ _ORGANIC_TOKENS = (
     "olive", "floral", "vase", "sconce", "chandelier", "lamp", "bottle",
     "tray", "faucet", "toilet", "shower",
 )
+_SEMANTIC_PART_PREFIXES = (
+    "carcass_", "fronts_", "front_", "door_", "pull_", "hardware_",
+    "led_", "counter_", "vignette_", "shelf_", "part_", "sculta_",
+)
 
 
 def reset_asset_cache(resolved_json: Path | None = None, state_path_str: str | None = None) -> None:
     """Clear cached mesh templates and locate `<project>/assets` roots at the start of `run_build`."""
     _TEMPLATE_CACHE.clear()
+    _MULTIPART_CACHE.clear()
     _MAT_MESH_CACHE.clear()
     _PROJECT_ASSET_DIRS.clear()
     probes = ([Path(state_path_str).resolve()] if state_path_str else []) + (
@@ -81,6 +87,12 @@ def _import_asset_meshes(p: Path) -> list[object]:
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=str(p))
         added = list(set(bpy.data.objects) - before)
+        bpy.context.view_layer.update()
+        for obj in added:
+            if obj.type == "MESH" and obj.parent is not None:
+                mw = obj.matrix_world.copy()
+                obj.parent = None
+                obj.matrix_world = mw
 
     meshes = [
         o for o in added
@@ -95,6 +107,60 @@ def _import_asset_meshes(p: Path) -> list[object]:
     return meshes
 
 
+def _is_semantic_multipart(meshes: list[object], stem_low: str) -> bool:
+    if len(meshes) <= 1 or any(tok in stem_low for tok in _ORGANIC_TOKENS):
+        return False
+    return any(str(m.name).lower().startswith(_SEMANTIC_PART_PREFIXES) for m in meshes)  # type: ignore[attr-defined]
+
+
+def _normalize_part_tag(raw_name: str) -> str:
+    low = raw_name.lower()
+    if low.startswith(("fronts_", "front_", "door_")):
+        return f"Door_{raw_name}"
+    if low.startswith(("pull_", "hardware_", "led_")):
+        return f"Pull_{raw_name}"
+    if low.startswith("vignette_"):
+        return f"Bk_{raw_name}"
+    return f"Carcass_{raw_name}"
+
+
+def _cache_multipart(cache_key: str, meshes: list[object], stem: str) -> tuple[list[tuple[str, object]], float, float, float]:
+    bpy.ops.object.select_all(action="DESELECT")
+    for m in meshes:
+        m.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    bpy.ops.object.make_single_user(object=True, obdata=True)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+    xs, ys, zs = [], [], []
+    for m in meshes:
+        for c in m.bound_box:  # type: ignore[attr-defined]
+            xs.append(float(c[0]))
+            ys.append(float(c[1]))
+            zs.append(float(c[2]))
+    tw, td, th = max(1e-4, max(xs) - min(xs)), max(1e-4, max(ys) - min(ys)), max(1e-4, max(zs) - min(zs))
+    cx, cy, mz = (min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0, min(zs)
+
+    parts: list[tuple[str, object]] = []
+    for idx, m in enumerate(meshes):
+        raw_nm = str(m.name).split(".")[0]  # type: ignore[attr-defined]
+        ptag = _normalize_part_tag(raw_nm)
+        if abs(cx) > 1e-4 or abs(cy) > 1e-4 or abs(mz) > 1e-4:
+            m.location = (-cx, -cy, -mz)  # type: ignore[attr-defined]
+            bpy.ops.object.select_all(action="DESELECT")
+            m.select_set(True)  # type: ignore[attr-defined]
+            bpy.context.view_layer.objects.active = m
+            bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
+        m.name = f"_Tpl_{stem}_{idx}_{raw_nm}"  # type: ignore[attr-defined]
+        for col in list(m.users_collection):  # type: ignore[attr-defined]
+            col.objects.unlink(m)
+        parts.append((ptag, m))
+
+    entry = (parts, tw, td, th)
+    _MULTIPART_CACHE[cache_key] = entry
+    return entry
+
+
 def _load_template(asset_path: str) -> tuple[object, float, float, float] | None:
     p = Path(asset_path)
     if not p.is_file():
@@ -105,6 +171,10 @@ def _load_template(asset_path: str) -> tuple[object, float, float, float] | None
 
     meshes = _import_asset_meshes(p.resolve())
     if not meshes:
+        return None
+    stem_low = p.stem.lower()
+    if _is_semantic_multipart(meshes, stem_low):
+        _cache_multipart(cache_key, meshes, p.stem)
         return None
 
     bpy.ops.object.select_all(action="DESELECT")
@@ -117,7 +187,6 @@ def _load_template(asset_path: str) -> tuple[object, float, float, float] | None
     tmpl = bpy.context.view_layer.objects.active
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
-    stem_low = p.stem.lower()
     if len(tmpl.data.vertices) >= 400 or any(tok in stem_low for tok in _ORGANIC_TOKENS):
         if hasattr(bpy.ops.object, "shade_smooth_by_angle") and not tmpl.data.has_custom_normals:
             bpy.ops.object.shade_smooth_by_angle(angle=math.radians(46.0), keep_sharp_edges=True)
@@ -129,9 +198,7 @@ def _load_template(asset_path: str) -> tuple[object, float, float, float] | None
     tw = max(1e-4, max(v.x for v in bb) - min(v.x for v in bb))
     td = max(1e-4, max(v.y for v in bb) - min(v.y for v in bb))
     th = max(1e-4, max(v.z for v in bb) - min(v.z for v in bb))
-    cx = (min(v.x for v in bb) + max(v.x for v in bb)) / 2.0
-    cy = (min(v.y for v in bb) + max(v.y for v in bb)) / 2.0
-    mz = min(v.z for v in bb)
+    cx, cy, mz = (min(v.x for v in bb) + max(v.x for v in bb)) / 2.0, (min(v.y for v in bb) + max(v.y for v in bb)) / 2.0, min(v.z for v in bb)
     if abs(cx) > 1e-4 or abs(cy) > 1e-4 or abs(mz) > 1e-4:
         tmpl.location = (-cx, -cy, -mz)
         bpy.ops.object.select_all(action="DESELECT")
@@ -147,53 +214,53 @@ def _load_template(asset_path: str) -> tuple[object, float, float, float] | None
     return entry
 
 
+def _compute_inst_scale(shape: str, w: float, d: float, h: float, tw: float, td: float, th: float) -> tuple[float, float, float]:
+    sx, sy, sz = w / tw, d / td, h / th
+    if abs(min(sx, sy) - 1.0) < 0.04 and abs(sz - 1.0) < 0.04 and max(sx, sy) >= 1.0:
+        return (1.0, 1.0, 1.0)
+    if shape == "circle":
+        s_xy = min(sx, sy)
+        return (s_xy, s_xy, sz)
+    return (sx, sy, sz)
+
+
 def place_asset_glb(
-    item: dict[str, object],
-    px: float,
-    py: float,
-    pz: float,
-    rz: float,
-    w: float,
-    d: float,
-    h: float,
+    item: dict[str, object], px: float, py: float, pz: float, rz: float, w: float, d: float, h: float,
 ) -> bool:
-    """Place a normalized `.blend` or `.glb` furniture mesh instance from `<project>/assets/` or `assets_library/`."""
+    """Place a normalized `.blend`/`.glb` (preserving multi-part Sculta sub-components when present)."""
     raw_path = str(item.get("asset_glb_path") or "").strip()
     aid = str(item.get("asset_id") or "").strip()
     resolved = _resolve_asset_file(aid, raw_path)
     if resolved is None:
         return False
-    loaded = _load_template(str(resolved))
+    ckey = str(resolved.resolve())
+    loaded = _load_template(ckey) if ckey not in _MULTIPART_CACHE else None
+    iid, shape = str(item["id"]), str(item.get("shape", "rect"))
+
+    if ckey in _MULTIPART_CACHE:
+        parts, tw, td, th = _MULTIPART_CACHE[ckey]
+        sc = _compute_inst_scale(shape, w, d, h, tw, td, th)
+        for ptag, p_tmpl in parts:
+            inst = bpy.data.objects.new(f"{ptag}_{iid}", p_tmpl.data)  # type: ignore[attr-defined]
+            bpy.context.collection.objects.link(inst)
+            inst.scale, inst.location = sc, (px, py, pz)
+            inst.rotation_mode, inst.rotation_euler = "XYZ", (0.0, 0.0, rz)
+        return True
+
     if loaded is None:
         return False
     tmpl, tw, td, th = loaded
-    iid = str(item["id"])
     inst = bpy.data.objects.new(f"Asset_{iid}", tmpl.data)  # type: ignore[attr-defined]
     bpy.context.collection.objects.link(inst)
-
-    sx, sy, sz = w / tw, d / td, h / th
-    if abs(min(sx, sy) - 1.0) < 0.04 and abs(sz - 1.0) < 0.04 and max(sx, sy) >= 1.0:
-        inst.scale = (1.0, 1.0, 1.0)
-    elif str(item.get("shape", "rect")) == "circle":
-        s_xy = min(sx, sy)
-        inst.scale = (s_xy, s_xy, sz)
-    else:
-        inst.scale = (sx, sy, sz)
+    inst.scale = _compute_inst_scale(shape, w, d, h, tw, td, th)
     inst.location = (px, py, pz)
-    inst.rotation_mode = "XYZ"
-    inst.rotation_euler = (0.0, 0.0, rz)
+    inst.rotation_mode, inst.rotation_euler = "XYZ", (0.0, 0.0, rz)
     return True
 
 
 def place_sub_asset(
-    tag_name: str,
-    asset_id: str,
-    loc_bottom: tuple[float, float, float],
-    rot_z: float,
-    size_m: tuple[float, float, float],
-    *,
-    mat_override=None,
-    keep_xy: bool = True,
+    tag_name: str, asset_id: str, loc_bottom: tuple[float, float, float], rot_z: float, size_m: tuple[float, float, float],
+    *, mat_override=None, keep_xy: bool = True,
 ) -> bool:
     """Instance a normalized sub-asset (`.blend` or `.glb`, `z` = bottom resting plane) from `assets/` or `assets_library/`."""
     cand = _resolve_asset_file(asset_id)
@@ -216,12 +283,7 @@ def place_sub_asset(
     inst = bpy.data.objects.new(f"Asset_{tag_name}", mesh_data)
     bpy.context.collection.objects.link(inst)
     sx, sy, sz = size_m[0] / tw, size_m[1] / td, size_m[2] / th
-    if keep_xy:
-        s_xy = min(sx, sy)
-        inst.scale = (s_xy, s_xy, sz)
-    else:
-        inst.scale = (sx, sy, sz)
+    inst.scale = (min(sx, sy), min(sx, sy), sz) if keep_xy else (sx, sy, sz)
     inst.location = loc_bottom
-    inst.rotation_mode = "XYZ"
-    inst.rotation_euler = (0.0, 0.0, rot_z)
+    inst.rotation_mode, inst.rotation_euler = "XYZ", (0.0, 0.0, rot_z)
     return True

@@ -200,7 +200,9 @@ def test_exporters_dxf_bom_skp(tmp_path: Path) -> None:
         assert "<library_effects>" in dae_text and "<library_materials>" in dae_text
         assert 'name="Item_sofa_01"' in dae_text and 'name="Item_bookwall_01"' in dae_text
         assert 'name="Floors"' in dae_text and 'name="Structure"' in dae_text and 'name="Ceilings"' in dae_text
-        assert "01_吊顶系统_Ceilings" in rb_text
+        assert 'name="01_吊顶系统_Ceilings"' in dae_text and 'name="04_定制木作_Custom_Millwork"' in dae_text
+        assert 'name="05_活动家具_Loose_Furniture"' in dae_text
+        assert "01_吊顶系统_Ceilings" in rb_text and "new_top[0].explode" in rb_text
 
 
 def test_circle_extraction_and_furniture_hints_dedup_labels(tmp_path: Path) -> None:

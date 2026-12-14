@@ -1,32 +1,35 @@
-"""SketchUp bridge exporter: full 3D Blender DAE+GLB (or pure-Python quad fallback) + Ruby pages."""
+"""SketchUp bridge exporter: 4-level grouped Blender DAE+GLB (or pure-Python quad fallback) + Ruby hierarchy."""
 
 from __future__ import annotations
 
-import math
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 from html import escape
 from pathlib import Path
 
+from shapely.geometry import Polygon
+
 from hd.assets.normalizer import find_blender_binary
-from hd.blender.auto_render import compute_camera_pose
 from hd.blender.build_floor import build_floor_via_blender
+from hd.exporters.skp_ruby import DESIGNER_SKP_LAYERS, write_skp_ruby_bridge
 from hd.spatial.geom import item_polygon, wall_polygon
 from hd.spatial.solver import ResolvedScene
 
 BPY_SKP_PATH = Path(__file__).resolve().parent.parent / "blender" / "bpy_skp.py"
 QUAD_FACE_INDEX_SETS = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
-DESIGNER_SKP_LAYERS = (
-    "01_吊顶系统_Ceilings", "02_墙体门窗_Walls_Openings", "03_地面铺装_Floors_Rugs",
-    "04_定制木作_Custom_Millwork", "05_活动家具_Loose_Furniture", "06_灯具五金软装_Fixtures_Decor",
-)
 _MILLWORK_SYMS = {
     "feature_wall", "sill", "sink_cabinet", "cooktop_cabinet", "fireplace", "screen",
     "tatami", "open_shelf", "wall_cabinet", "hood_wall_cab", "study_wall_cab",
     "tatami_wardrobe", "integrated_study_desk",
 }
+
+
+def _clean(raw: str) -> str:
+    return re.sub(r"[\s/\\:|]+", "_", raw.strip()).strip("_") or "Unassigned"
 
 
 def _quad_prism_geom_xml(geom_id: str, corners_xy: list[tuple[float, float]], z0: float, z1: float) -> str:
@@ -46,21 +49,44 @@ def _quad_prism_geom_xml(geom_id: str, corners_xy: list[tuple[float, float]], z0
     )
 
 
-def _export_fallback_dae(scene: ResolvedScene, dae_path: Path) -> int:
+def _export_fallback_dae(
+    scene: ResolvedScene, dae_path: Path, hier_path: Path, mw_set: set[str], dc_set: set[str],
+) -> int:
     geoms, nodes = [], []
+    leaves: dict[str, dict[str, object]] = {}
+    ob = scene.base_shell.outer_boundary
+    outer_ring = Polygon(ob).exterior if len(ob) >= 3 else None
+    rooms = {r.id: f"Room_{r.id}_{_clean(r.name or r.id)}" for r in scene.rooms}
+    seq = 0
+
     for wall in scene.active_walls:
         coords = list(wall_polygon(wall).exterior.coords)[:-1]
         if len(coords) >= 4:
-            gid = f"Wall_{wall.id}"
+            seq += 1
+            is_ext = bool(wall.load_bearing) if outer_ring is None else (float(wall_polygon(wall).centroid.distance(outer_ring)) <= wall.thickness_mm + 160.0)
+            leaf_id = f"HDLEAF_{seq:04d}"
+            gid = f"{leaf_id}__Wall_{wall.id}"
             geoms.append(_quad_prism_geom_xml(gid, coords, 0.0, wall.height_mm))
             nodes.append(f'      <node id="{escape(gid)}" name="{escape(gid)}"><instance_geometry url="#{escape(gid)}"/></node>')
+            sub = "01_外围承重墙_Exterior_Walls" if is_ext else "02_室内隔墙_Interior_Walls"
+            tag = "02a_外围承重墙_Exterior_Walls" if is_ext else "02b_室内隔墙_Interior_Walls"
+            leaves[leaf_id] = {"leaf_key": gid, "display_name": f"Wall_{wall.id}", "group_path": ["02_墙体门窗_Walls_Openings", sub, f"Wall_{wall.id}"], "skp_tag": tag}
+
     for item in scene.items:
         coords = list(item_polygon(item).exterior.coords)[:-1]
         if len(coords) >= 4:
-            gid = f"Item_{item.id}"
+            seq += 1
+            leaf_id = f"HDLEAF_{seq:04d}"
+            gid = f"{leaf_id}__Item_{item.id}"
             z0 = item.computed_transform.z_mm if item.computed_transform else 0.0
             geoms.append(_quad_prism_geom_xml(gid, coords, z0, z0 + item.size_mm[2]))
             nodes.append(f'      <node id="{escape(gid)}" name="{escape(gid)}"><instance_geometry url="#{escape(gid)}"/></node>')
+            rlbl = rooms.get(item.room_id or "", f"Room_{item.room_id or 'global'}")
+            ulbl = f"Item_{item.id}_{_clean(item.name or item.id)}"
+            cat = "06_灯具五金软装_Fixtures_Decor" if item.id in dc_set else ("04_定制木作_Custom_Millwork" if item.id in mw_set else "05_活动家具_Loose_Furniture")
+            tag = "06a_窗帘布艺_Curtains" if item.id in dc_set else ("04a_木作柜体骨架_Carcass" if item.id in mw_set else cat)
+            leaves[leaf_id] = {"leaf_key": gid, "display_name": f"Item_{item.id}", "group_path": [cat, rlbl, ulbl], "skp_tag": tag}
+
     dae_xml = "\n".join([
         '<?xml version="1.0" encoding="utf-8"?>',
         '<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">',
@@ -70,37 +96,8 @@ def _export_fallback_dae(scene: ResolvedScene, dae_path: Path) -> int:
         '  <scene><instance_visual_scene url="#Scene"/></scene>\n</COLLADA>',
     ])
     dae_path.write_text(dae_xml, encoding="utf-8")
+    hier_path.write_text(json.dumps({"schema": "hd_skp_hierarchy_v1", "leaf_count": seq, "leaves": leaves}, ensure_ascii=False, indent=2), encoding="utf-8")
     return len(nodes)
-
-
-def _camera_pages_ruby(scene: ResolvedScene) -> tuple[list[str], int]:
-    views = [("00_全屋鸟瞰", "birdseye")] + [(r.name, r.id) for r in scene.rooms]
-    lines: list[str] = []
-    for label, view_id in views:
-        pose = compute_camera_pose(scene, view_id)
-        ex, ey, ez = (round(float(v) * 1000.0, 1) for v in pose["eye_m"])  # type: ignore[attr-defined]
-        tx, ty, tz = (round(float(v) * 1000.0, 1) for v in pose["target_m"])  # type: ignore[attr-defined]
-        if math.hypot(tx - ex, ty - ey, tz - ez) < 100.0:
-            if view_id != "birdseye":
-                continue
-            ez += 5000.0
-        idx = len(lines)
-        up_vec = "Geom::Vector3d.new(0, 1, 0)" if math.hypot(tx - ex, ty - ey) < 1.0 else "Geom::Vector3d.new(0, 0, 1)"
-        fov = round(2.0 * math.degrees(math.atan(12.0 / float(pose["focal_mm"]))), 1)
-        safe_lbl = label.replace('"', "")
-        ceil_vis = "false" if view_id == "birdseye" else "true"
-        lines.append(
-            f"ceil_layer.visible = {ceil_vis} if ceil_layer\n"
-            f'cam_{idx} = Sketchup::Camera.new(Geom::Point3d.new({ex}.mm, {ey}.mm, {ez}.mm), '
-            f'Geom::Point3d.new({tx}.mm, {ty}.mm, {tz}.mm), {up_vec})\n'
-            f'cam_{idx}.fov = {fov}\n'
-            f'model.active_view.camera = cam_{idx}\n'
-            f'pg_{idx} = model.pages["{safe_lbl}"] || model.pages.add("{safe_lbl}")\n'
-            f'pg_{idx}.transition_time = 0.8\n'
-            f"pg_{idx}.use_hidden_layers = true\n"
-            f"pg_{idx}.update(33)"
-        )
-    return lines, len(lines)
 
 
 def find_sketchup_binary() -> str | None:
@@ -146,12 +143,17 @@ def launch_sketchup(skp_bin: str, rb_path: Path, skp_path: Path, state_path: Pat
 
 
 def export_skp_bridge(scene: ResolvedScene, out_dir: Path, *, prefer_blender: bool = True, open_skp: bool = False) -> dict[str, object]:
-    """Export full 3D .dae/.glb via Blender (or quad fallback) + multi-page SketchUp Ruby bridge."""
+    """Export 4-level grouped .dae/.glb + `skp_hierarchy.json` + native SketchUp Group Ruby bridge."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    dae_path = out_dir / f"{scene.variant.variant_id}_model.dae"
-    glb_path = out_dir / f"{scene.variant.variant_id}_model.glb"
-    skp_path = out_dir / f"{scene.variant.variant_id}_model.skp"
+    vid = scene.variant.variant_id
+    dae_path = out_dir / f"{vid}_model.dae"
+    glb_path = out_dir / f"{vid}_model.glb"
+    hier_path = out_dir / f"{vid}_hierarchy.json"
+    skp_path = out_dir / f"{vid}_model.skp"
     rb_path = out_dir / "import_to_skp.rb"
+
+    millwork_ids = [it.id for it in scene.items if it.category in {"wardrobe", "cabinet"} or it.lod200 is not None or it.symbol in _MILLWORK_SYMS]
+    decor_ids = [it.id for it in scene.items if it.symbol in {"curtain", "sheer"}]
 
     blender_bin = find_blender_binary() if prefer_blender else None
     full_3d = False
@@ -160,8 +162,9 @@ def export_skp_bridge(scene: ResolvedScene, out_dir: Path, *, prefer_blender: bo
         if not blend_path.exists() or blend_path.stat().st_mtime < scene.state_path.stat().st_mtime:
             build_floor_via_blender(scene.state_path, blend_path)
         item_ids = ",".join(it.id for it in scene.items)
+        mw_csv, dc_csv = ",".join(millwork_ids), ",".join(decor_ids)
         proc = subprocess.run(
-            [blender_bin, "-b", "--python-exit-code", "1", str(blend_path), "-P", str(BPY_SKP_PATH), "--", str(dae_path), str(glb_path), item_ids],
+            [blender_bin, "-b", "--python-exit-code", "1", str(blend_path), "-P", str(BPY_SKP_PATH), "--", str(dae_path), str(glb_path), item_ids, mw_csv, dc_csv, str(hier_path)],
             capture_output=True, text=True, encoding="utf-8", errors="replace",
         )
         log_dir = out_dir / ".hd_logs"
@@ -172,79 +175,15 @@ def export_skp_bridge(scene: ResolvedScene, out_dir: Path, *, prefer_blender: bo
         full_3d = True
         comp_count = dae_path.read_text(encoding="utf-8").count("<instance_geometry ")
     else:
-        comp_count = _export_fallback_dae(scene, dae_path)
+        comp_count = _export_fallback_dae(scene, dae_path, hier_path, set(millwork_ids), set(decor_ids))
 
-    millwork_tags = [f"Item_{it.id}" for it in scene.items if it.category in {"wardrobe", "cabinet"} or it.lod200 is not None or it.symbol in _MILLWORK_SYMS]
-    decor_tags = [f"Item_{it.id}" for it in scene.items if it.symbol in {"curtain", "sheer"}]
-    mw_rb = "[" + ", ".join(f'"{t}"' for t in millwork_tags) + "]"
-    dc_rb = "[" + ", ".join(f'"{t}"' for t in decor_tags) + "]"
-    lay_rb = "[" + ", ".join(f'"{ln}"' for ln in DESIGNER_SKP_LAYERS) + "]"
-
-    cam_blocks, cam_cnt = _camera_pages_ruby(scene)
-    body_lines = [
-        "  model = Sketchup.active_model\n  ents_before = model.entities.to_a\n  defs_before = model.definitions.to_a",
-        f'  dae_file = "{dae_path.resolve()}"',
-        "  begin\n    model.import(dae_file, { :merge_coplanar_faces => true, :show_summary => false })\n  rescue TypeError\n    model.import(dae_file, false)\n  end",
-        "  if (model.entities.to_a - ents_before).empty?\n    new_defs = (model.definitions.to_a - defs_before).reject { |d| d.group? || d.image? }\n    root_def = new_defs.find { |d| d.instances.empty? } || new_defs.last\n    model.entities.add_instance(root_def, Geom::Transformation.new) if root_def\n  end",
-        '  Sketchup.send_action("selectSelectionTool:")\n  canon_mats = {}\n  strip_re = /(?:\\.\\d{3}|#\\d+)$/',
-        "  model.materials.to_a.sort_by { |m| m.name.length }.each do |m|\n    base = m.name.sub(strip_re, '')\n    m.name = base if m.name != base && model.materials[base].nil?\n    canon_mats[base] ||= m\n  end",
-        "  remap_ents = lambda do |ents|\n    ents.each do |e|\n      e.material = canon_mats[e.material.name.sub(strip_re, '')] if e.respond_to?(:material) && e.material\n      e.back_material = canon_mats[e.back_material.name.sub(strip_re, '')] if e.is_a?(Sketchup::Face) && e.back_material\n    end\n  end",
-        "  remap_ents.call(model.entities)\n  model.definitions.each { |d| remap_ents.call(d.entities) }\n  model.materials.purge_unused if model.materials.respond_to?(:purge_unused)",
-        f"  sys_layers = {lay_rb}.each_with_object({{}}) {{ |nm, h| h[nm] = model.layers[nm] || model.layers.add(nm) }}",
-        '  ceil_layer = sys_layers["01_吊顶系统_Ceilings"]',
-        f"  mw_tags, dc_tags = {mw_rb}, {dc_rb}",
-        "  route_ci = lambda do |ci|",
-        '    tag = "#{ci.definition.name}|#{ci.name}"',
-        '    if tag =~ /(?:^|\\|)(?:Ceilings|Ceiling_)/',
-        '      ci.layer = sys_layers["01_吊顶系统_Ceilings"]',
-        '    elsif dc_tags.any? { |t| tag.include?(t) } || tag =~ /(?:Obs_Sc|Obs_Gal|GalleryCanvas_|Chand_|DeskLamp_|SbLamp_|Obs_FullSheer|Obs_SideDrape|CurtainWave_|Obs_Switch|DinTray_|DinVase_|CofTray_|CofBooks_|TeaVase_)/',
-        '      ci.layer = sys_layers["06_灯具五金软装_Fixtures_Decor"]',
-        '    elsif tag =~ /(?:^|\\|)(?:Floors|Floor_)|(?:Obs_Rug|Obs_Threshold|Obs_Skirt|Obs_BathTile)/',
-        '      ci.layer = sys_layers["03_地面铺装_Floors_Rugs"]',
-        '    elsif tag =~ /(?:^|\\|)(?:Walls|Wall_|WallShell|WindowGlass)|(?:Obs_Door|Obs_DrRos|Obs_DrLev|Obs_Win|Obs_Head_|Obs_Jamb|Obs_PartGlass|Obs_Grid)/',
-        '      ci.layer = sys_layers["02_墙体门窗_Walls_Openings"]',
-        "    elsif mw_tags.any? { |t| tag.include?(t) }",
-        '      ci.layer = sys_layers["04_定制木作_Custom_Millwork"]',
-        '    elsif tag.include?("Item_")',
-        '      ci.layer = sys_layers["05_活动家具_Loose_Furniture"]',
-        '    elsif tag.include?("Obs_")',
-        '      ci.layer = sys_layers["02_墙体门窗_Walls_Openings"]',
-        "    end",
-        "  end",
-        "  model.definitions.each { |d| d.entities.grep(Sketchup::ComponentInstance).each(&route_ci) }",
-        "  model.entities.grep(Sketchup::ComponentInstance).each(&route_ci)",
-        *(f"  {ln}" for blk in cam_blocks for ln in blk.splitlines()),
-        "  ceil_layer.visible = false",
-        "  model.pages.selected_page = model.pages[0] if model.pages.count > 0",
-        f'  model.save("{skp_path.resolve()}")',
-    ]
-    rb_lines = [
-        "# Run via SketchUp -RubyStartup OR Ruby Console: load '<path>/import_to_skp.rb'",
-        "hd_run_import = lambda do",
-        *body_lines,
-        "end",
-        "if Sketchup.active_model",
-        "  hd_run_import.call",
-        "else",
-        "  hd_tries = 0",
-        "  hd_tid = UI.start_timer(0.5, true) do",
-        "    hd_tries += 1",
-        "    if Sketchup.active_model",
-        "      UI.stop_timer(hd_tid)",
-        "      hd_run_import.call",
-        "    elsif hd_tries > 120",
-        "      UI.stop_timer(hd_tid)",
-        "    end",
-        "  end",
-        "end",
-    ]
-    rb_path.write_text("\n".join(rb_lines) + "\n", encoding="utf-8")
-
+    cam_cnt = write_skp_ruby_bridge(scene, dae_path, hier_path, skp_path, rb_path, millwork_ids, decor_ids)
     skp_bin = find_sketchup_binary()
     launch_mode = launch_sketchup(skp_bin, rb_path, skp_path, scene.state_path) if (open_skp and skp_bin) else None
     return {
         "dae_path": str(dae_path),
         "glb_path": str(glb_path) if (full_3d and glb_path.exists()) else None,
+        "hierarchy_json": str(hier_path),
         "skp_ruby_bridge": str(rb_path),
         "target_skp_path": str(skp_path),
         "full_3d_exported": full_3d,

@@ -117,7 +117,9 @@ def _collect_window_curtain_spans(scene: ResolvedScene) -> tuple[list[Polygon], 
         if op.kind != "window" or w is None or op.width_mm < 280.0 or (op.sill_mm + op.height_mm) < 2000.0: continue
         _, ux, uy, _, _ = wall_unit_vectors(w)
         seg = LineString([(w.start[0] + ux * op.offset_mm, w.start[1] + uy * op.offset_mm), (w.start[0] + ux * (op.offset_mm + op.width_mm), w.start[1] + uy * (op.offset_mm + op.width_mm))])
-        best_r = min(((rp.distance(seg), r) for r, rp in room_polys if not any(k in r.name for k in WET_KEYS)), default=(999.0, None))
+        min_d = min((rp.distance(seg) for _, rp in room_polys), default=999.0)
+        if min_d >= 420.0 or sum(1 for r, rp in room_polys if not any(k in r.name for k in ("阳台", "设备")) and rp.distance(seg) <= min_d + 25.0) >= 2: continue
+        best_r = min(((rp.distance(seg), r) for r, rp in room_polys if rp.distance(seg) <= min_d + 25.0 and not any(k in r.name for k in WET_KEYS)), key=lambda t: (t[0], t[1].id), default=(999.0, None))
         if best_r[0] < 420.0 and best_r[1] is not None:
             win_groups.setdefault(best_r[1].id, []).append((seg, op.sill_mm, w.thickness_mm / 2.0))
 

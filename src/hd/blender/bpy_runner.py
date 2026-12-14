@@ -17,6 +17,7 @@ import bpy  # type: ignore[import-not-found]
 import bpy_pbr  # type: ignore[import-not-found]
 from bpy_asset_loader import place_sub_asset  # type: ignore[import-not-found]
 from bpy_finishes import build_architectural_finishes_3d  # type: ignore[import-not-found]
+from bpy_groups import organize_blend_collections_and_tags  # type: ignore[import-not-found]
 from bpy_hardscape import build_hardscape_3d  # type: ignore[import-not-found]
 from bpy_items import add_prim, build_item_3d, reset_items_cache, set_no_shadow  # type: ignore[import-not-found]
 from bpy_pbr import apply_scene_world_uvs, build_pbr_materials  # type: ignore[import-not-found]
@@ -137,7 +138,13 @@ def _build_rooms_and_walls(data: dict[str, object], mats: dict[str, object]) -> 
     if shells:
         max_h_m = max([2.8, *((float(s.get("z_min_mm", 0.0)) + float(s["height_mm"])) / 1000.0 for s in shells)])  # type: ignore[attr-defined]
         top_m = float(data.get("base_shell", {}).get("ceiling_height_mm", max_h_m * 1000.0)) / 1000.0  # type: ignore[attr-defined]
-        _extrude_shells(shells, "WallShell", mats["wall"], cap_mat=mats["wall_cap"], cap_z_min=top_m - 0.012)  # type: ignore[arg-type]
+        by_wall: dict[str, list[dict[str, object]]] = {}
+        for sh in shells:  # type: ignore[union-attr]
+            wid = str(sh.get("wall_id") or "")
+            wname = f"Wall_{'Ext' if sh.get('is_exterior', True) else 'Int'}_{wid}" if wid else "WallShell"
+            by_wall.setdefault(wname, []).append(sh)
+        for wname, w_shells in by_wall.items():
+            _extrude_shells(w_shells, wname, mats["wall"], cap_mat=mats["wall_cap"], cap_z_min=top_m - 0.012)
     if len(ob := data.get("base_shell", {}).get("outer_boundary", [])) >= 3:  # type: ignore[attr-defined]
         _extrude_shells([{"outer": ob, "z_min_mm": -650.0, "height_mm": 648.0}], "FoundationPlinth", mats.get("stone_sill", mats["wall"]))
 
@@ -160,12 +167,12 @@ def run_build(resolved_json: Path, out_blend: Path) -> None:
     state_str = str(data.get("state_path") or "")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     reset_items_cache(resolved_json, state_str)
-    has_curtain_spans = bool((data.get("hardscape") or {}).get("curtain_spans"))  # type: ignore[union-attr]
+    curtain_rids = {str(sp.get("room_id", "")) for sp in ((data.get("hardscape") or {}).get("curtain_spans") or [])}  # type: ignore[union-attr]
     mats, repeat_by_name = build_pbr_materials(resolved_json, state_str)
     _build_rooms_and_walls(data, mats)
     for item in data.get("items", []):  # type: ignore[attr-defined]
         sym_s, nm_s = str(item.get("symbol") or ""), str(item.get("name") or "")
-        if has_curtain_spans and (sym_s in {"curtain", "sheer"} or "窗帘" in nm_s or "纱帘" in nm_s):
+        if str(item.get("room_id", "")) in curtain_rids and (sym_s in {"curtain", "sheer"} or "窗帘" in nm_s or "纱帘" in nm_s):
             continue
         build_item_3d(item, mats)
     build_architectural_finishes_3d(data, mats, add_prim, place_sub_asset)
@@ -173,6 +180,7 @@ def run_build(resolved_json: Path, out_blend: Path) -> None:
     upgrade_fn = getattr(bpy_pbr, "upgrade_imported_asset_materials", None)
     if callable(upgrade_fn):
         upgrade_fn(mats, resolved_json, state_str)
+    organize_blend_collections_and_tags(data)
     bpy.ops.wm.save_as_mainfile(filepath=str(out_blend.resolve()))
 
 
