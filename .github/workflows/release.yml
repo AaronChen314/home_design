@@ -46,10 +46,12 @@ jobs:
       - name: Run test suite
         run: uv run pytest -v
 
-      - name: Build wheel and sdist
+      - name: Build wheel, sdist, and skills/scripts bundle
         run: |
           rm -rf dist
           uv build
+          tar --exclude='__pycache__' --exclude='*.pyc' --exclude='.DS_Store' \
+            -czf dist/homedesign-skills-and-scripts.tar.gz skills scripts AGENTS.md README.md
           cd dist
           sha256sum *.whl *.tar.gz > SHA256SUMS.txt
           ls -la
@@ -106,6 +108,9 @@ jobs:
             ```
 
             > 如需 `hd ingest`（图片/PDF 预处理），请额外安装 `[ingest]` 依赖：`uv tool install "homedesign-kit[ingest] @ https://github.com/${{ github.repository }}/releases/download/${{ steps.meta.outputs.tag }}/${{ steps.meta.outputs.wheel_file }}"`
+
+            ### 配套 `skills/` 与 `scripts/`
+            - 下载附件 `homedesign-skills-and-scripts.tar.gz` 并解压到工作目录即可获得全套领域 Skill 与资产/校验脚本。
           files: |
             dist/*.whl
             dist/*.tar.gz

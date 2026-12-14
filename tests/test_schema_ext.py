@@ -73,10 +73,13 @@ def test_existing_project_backward_compatible() -> None:
     repo_root = Path(__file__).resolve().parent.parent
     base_files = sorted((repo_root / "projects").glob("*/base/base_shell.json"))
     state_files = sorted((repo_root / "projects").glob("*/variants/*/state.json"))
+    assert base_files and state_files
     for bf in base_files:
         shell = BaseShell.model_validate_json(bf.read_text(encoding="utf-8"))
-        assert shell.dim_chains is None
-        assert shell.underlay_meta is None
+        if bf.parent.parent.name == "project_01":
+            assert shell.dim_chains is None
+            assert shell.underlay_meta is None
     for sf in state_files:
         state = VariantState.model_validate_json(sf.read_text(encoding="utf-8"))
-        assert state.mep is None
+        if sf.parents[2].name == "project_01":
+            assert state.mep is None

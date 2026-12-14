@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "homedesign-kit"
-version = "0.1.0"
+version = "0.1.1"
 description = "Deterministic full-floor home design CLI toolkit for AI harnesses"
 readme = "README.md"
 requires-python = ">=3.11"
