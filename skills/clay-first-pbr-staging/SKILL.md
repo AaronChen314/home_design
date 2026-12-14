@@ -25,16 +25,18 @@ description: 室内 3D 建模总纲：参数化硬装与原生 .blend/.glb 高�
 
 1. **阶段一：秒级 Sculta 素白模 / 分房剖切白模排雷（优先 `clay-build` / `--engine sculta`，深度核验可切 Blender `cutaway`）**
    ```bash
-   # 极速默认（~4s，零 Blender/GPU）：一键出全屋 + 分房间 1400px 四视图白模、水密 .glb 与 4 级分组 SketchUp .dae/.rb
-   # 也支持在 Stage 0 直接输入 base/base_shell.json 审毛坯体块
+   # 极速体块核验（~4s，零 Blender/GPU）：Sculta 一键出全屋轴测 + 4 级分组 SketchUp .dae/.rb（也支持 Stage 0 直接输入 base/base_shell.json）
    hd clay-build variants/<v>/state.json -o variants/<v>/clay_sculta/
 
-   # 或通过 render-suite 走 Sculta 白模引擎（--engine auto|sculta|blender，白模默认优先 Sculta）
-   hd render-suite variants/<v>/state.json --stage clay --engine sculta -o variants/<v>/renders_clay/
-
-   # 需要连同高模软装一起做 Blender Workbench 去顶剖切复检时：
-   hd render-suite variants/<v>/state.json --stage cutaway --engine blender -o variants/<v>/renders_cutaway/
+   # 室内空间感与狭小空间无死角白模审片（~12s，Blender Workbench 保留吊顶 + 隐藏玻璃）：
+   # 1) 全屋 4 刀东西/南北贯通大剖面 + 全屋 45° 双向斜切 + 每房双向去前墙盒中盒平视 + 每房 45° 双向斜角
+   hd render-suite variants/<v>/state.json --stage diorama -o variants/<v>/renders_diorama/
+   # 2) 按需：每房四面正交 3D 剖切立面（N/S/E/W，0 畸变逐面核对柜体门洞）
+   hd render-suite variants/<v>/state.json --stage section -o variants/<v>/renders_sections/
    ```
+   - **Sculta 与 Blender Workbench 明确分工及 Sculta 避坑红线**：
+     - **能力边界**：Sculta 原生只支持外部正交/轴测视图（无室内透视相机、无任意平面剖切），因此 **Sculta 只用于 Stage 0/1 秒级体块核验、4 级分组 SketchUp `.dae` 速导与单柜拆板**；一旦要看**室内空间感、盒中盒平视、45° 斜角或全屋大剖面**，直接跑 `hd render-suite --stage diorama` / `--stage section`（自动复用已有 `scene.blend`），严禁用 Sculta 硬凑室内视角。
+     - **手写 `.sculta` 语法与环境红线**：① 注释符必须用 `#`（严禁 `//`）；② 旋转必须用位置参数 `rot(rx, ry, rz)`（严禁 `axis=` 关键字）；③ 多构件导出/渲染必带 `--scene`（否则只导出最后一个零件）；④ 玻璃材质加 `alpha=0.28`；⑤ macOS 无 GitHub 预编译原生二进制，优先用 `npm i -g sculta-3d` 安装跨平台 WASM CLI（`hd doctor` 已支持自动检测）。
    - 剥离贴图与色彩干扰，零盲区核查：① 吊顶跌级是否压窗洞或挡柜门；② 高柜是否严丝合缝齐平边吊 `SOFFIT`（零积灰缝）；③ 厨/卫/书房是否漏建顶吊柜、烟机柜或镜柜；④ 水槽与台下盆是否真实开孔下沉 `175mm`；⑤ 飘窗石、门套与斜墙封板是否严密收口。
    - **3D 建模与白模审片标准切图方案（解决玄关/卫浴/厨房等狭小空间室内机位撞墙死角，所有建模类任务统一按此产出并呈现）**：
      - 统一使用无头 Blender **`BLENDER_WORKBENCH`**（`STUDIO` 灯光 + `CAVITY(BOTH)` 折线 + 暖白单色覆写，**保留真实天花吊顶**并隐藏玻璃面片保持通透，单张 `~0.3s`，整套 50 张仅 `~20s`）：

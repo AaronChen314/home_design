@@ -14,6 +14,7 @@ from hd.assets.normalizer import find_blender_binary
 from hd.blender.auto_render import VALID_CAMERA_STYLES, compute_camera_pose, compute_room_camera_poses
 from hd.blender.presentation_shots import compute_presentation_views
 from hd.blender.build_floor import build_floor_via_blender
+from hd.blender.diorama_workbench import run_diorama_workbench_suite
 from hd.blender.hardscape_prep import build_hardscape_data
 from hd.blender.palettes import resolve_palette_spec
 from hd.blender.sculta_floor import run_sculta_floor_clay
@@ -22,7 +23,7 @@ from hd.spatial.solver import ResolvedScene, load_scene, solve_scene
 
 BPY_SUITE_RENDER_PATH = Path(__file__).resolve().parent / "bpy_suite_render.py"
 PORTAL_EXTERIOR_OFFSET_MM = 650.0
-VALID_STAGES = {"clay", "pbr", "both", "cutaway"}
+VALID_STAGES = {"clay", "pbr", "both", "cutaway", "diorama", "section"}
 
 
 def _asset_search_dirs(state_path: Path, sub: str) -> list[Path]:
@@ -206,6 +207,10 @@ def run_render_suite(state_path: Path, out_dir: Path, *, stage: str = "pbr", roo
     """Generate `render_suite_job.json`, build Sculta white-model or `scene.blend`, render views, and emit gallery."""
     if stage not in VALID_STAGES: raise ValueError(f"Invalid render-suite stage '{stage}'; expected one of {sorted(VALID_STAGES)}")
     if engine not in {"auto", "sculta", "blender"}: raise ValueError(f"Invalid engine '{engine}'; expected 'auto', 'sculta', or 'blender'")
+    if stage in {"diorama", "section"}:
+        if engine == "sculta":
+            raise ValueError(f"Stage '{stage}' requires Blender Workbench section-clipping cameras; use engine='auto' or 'blender'")
+        return run_diorama_workbench_suite(state_path, out_dir, stage=stage, rooms=rooms, script_only=script_only)
     if engine == "sculta" and stage not in {"clay", "cutaway"}: raise ValueError(f"Sculta engine supports early white-model stages ('clay'/'cutaway'), got stage='{stage}'; use engine='blender' for PBR")
     if camera_style not in VALID_CAMERA_STYLES: raise ValueError(f"Invalid camera_style '{camera_style}'; expected one of {list(VALID_CAMERA_STYLES)}")
     if not (1 <= angles_per_room <= 3): raise ValueError(f"angles_per_room must be in 1..3, got {angles_per_room}")

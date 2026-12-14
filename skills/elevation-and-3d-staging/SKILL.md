@@ -41,12 +41,12 @@ description: 原始 CAD 标高/梁线自动提取（`elevation_hints`）、3D �
 2. **零脚本多房间白模先行与光追套件（`hd render-suite`）**：
      - 完整四阶递进法、四大照片级工程支柱与数值速查表详见 [clay-first-pbr-staging](../clay-first-pbr-staging/SKILL.md) 及 [photoreal_3d_craft.md](../clay-first-pbr-staging/photoreal_3d_craft.md)（高模 `.blend/.glb` 软装资产复用详见 [furniture-3d-assets](../furniture-3d-assets/SKILL.md)）：
        ```bash
-       # 1. 秒级 Sculta 素白模与分房剖切（零 Blender/GPU，~4s 出 1400px 四视图白模 + .glb + SketchUp 4 级分组 .dae；也支持直接传 base/base_shell.json）
+       # 1. 秒级体块核验（Sculta ~4s，零 GPU，适合 Stage 0/1 体块与 SU 分组导出）
        hd clay-build variants/<v>/state.json -o variants/<v>/clay_sculta/
-       hd render-suite variants/<v>/state.json --stage clay --engine sculta -o variants/<v>/renders_clay/
 
-       # 可选：需连同高模软装一起做 Blender 去顶剖切复核时再切 --engine blender
-       hd render-suite variants/<v>/state.json --stage cutaway --engine blender -o variants/<v>/renders_cutaway/
+       # 2. 室内无死角白模审片（Blender Workbench ~12s，自动出全屋 4 刀大剖面 + 45° 斜切 + 每房双向盒中盒平视 + 45° 双向斜角；按需补 --stage section 四面正交 3D 剖切立面）
+       hd render-suite variants/<v>/state.json --stage diorama -o variants/<v>/renders_diorama/
+       hd render-suite variants/<v>/state.json --stage section -o variants/<v>/renders_sections/
 
        # 2. 硬装锁定后，一键跑全屋鸟瞰 + 各房间 4K 微观 PBR + AgX + 三级 IES 扇形洗墙光追成片（默认 --samples 32，成片推荐 64；可用 --camera-style <auto|diagonal|axial|reverse|intimate> 与 --angles-per-room <1|2|3> 一键产出多角度杂志漫游大片）
        hd render-suite variants/<v>/state.json --stage pbr --samples 64 -o variants/<v>/renders_pbr/

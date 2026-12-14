@@ -365,6 +365,30 @@ def test_sculta_lroom_notch_beam_hide_appliances_shelves_and_concave_dae(tmp_pat
         assert proc.returncode == 0, f"Live sculta syntax/manifold check failed:\n{proc.stderr}"
 
 
+def test_workbench_diorama_and_section_stages(tmp_path: Path) -> None:
+    state_path = _make_two_room_hierarchy_project(tmp_path)
+
+    # 1. Diorama stage: 4 cross-sections + 2 floor 45-deg diagonals + 2 rooms * (2 frontal + 2 diagonal) = 14 views
+    dio_res = run_render_suite(state_path, tmp_path / "dio_out", stage="diorama", script_only=True)
+    assert dio_res["ok"] is True and dio_res["engine"] == "blender_workbench"
+    assert dio_res["view_count"] == 14
+    dio_job = json.loads(Path(str(dio_res["job_json"])).read_text(encoding="utf-8"))
+    kinds = [v["kind"] for v in dio_job["views"]]
+    assert kinds.count("cross") == 4 and kinds.count("floor_diag") == 2 and kinds.count("box") == 4 and kinds.count("diag") == 4
+    assert all(v["clip_start"] > 0.5 for v in dio_job["views"])
+
+    # 2. Section stage: 2 rooms * 4 orthographic N/S/E/W section elevations = 8 views
+    sec_res = run_render_suite(state_path, tmp_path / "sec_out", stage="section", script_only=True)
+    assert sec_res["ok"] is True and sec_res["view_count"] == 8
+    sec_job = json.loads(Path(str(sec_res["job_json"])).read_text(encoding="utf-8"))
+    assert all(v["cam_type"] == "ORTHO" and v["ortho_scale"] > 2.0 for v in sec_job["views"])
+
+    # 3. Enforces Sculta vs Workbench boundary loudly
+    with pytest.raises(ValueError, match="Blender Workbench"):
+        run_render_suite(state_path, tmp_path / "bad_dio", stage="diorama", engine="sculta")
+
+
+
 
 def test_sculta_cutaway_keeps_obstacles_clips_windows_dwarfs_se_and_cuts_polygon_island(tmp_path: Path) -> None:
     from hd.blender.sculta_floor import compile_floor_clay_parts, emit_floor_sculta_script, filter_room_cutaway_parts
