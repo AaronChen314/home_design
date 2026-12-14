@@ -25,6 +25,7 @@ def run_millwork_unit_package(
     script_only: bool = False,
     drawings_only: bool = False,
     experimental_cnc_panels: bool = False,
+    engine: str = "auto",
 ) -> dict[str, object]:
     """Compile one standalone cabinet unit and generate its cutlist, 4-in-1 shop drawings, and Blender studio."""
     unit_dir = unit_dir.resolve()
@@ -77,9 +78,10 @@ def run_millwork_unit_package(
             compiled,
             unit_dir,
             textures_dir=textures_dir,
-            render_views=True,
+            render_views=(engine != "sculta"),
             samples=samples,
             script_only=script_only,
+            engine=engine,
         )
     return {
         "unit_id": uid,
@@ -193,6 +195,7 @@ def run_millwork_studio(
     script_only: bool = False,
     drawings_only: bool = False,
     experimental_cnc_panels: bool = False,
+    engine: str = "auto",
 ) -> dict[str, object]:
     """Run standalone millwork deepening studio for a custom unit_spec.json or Living-Room cabinet presets."""
     out_dir = out_dir.resolve()
@@ -219,6 +222,7 @@ def run_millwork_studio(
             script_only=script_only,
             drawings_only=drawings_only,
             experimental_cnc_panels=experimental_cnc_panels,
+            engine=engine,
         )
         for s in specs
     ]

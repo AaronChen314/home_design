@@ -124,6 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ms.add_argument("--spec", type=Path, default=None, help="Optional single unit_spec.json")
     p_ms.add_argument("--unit", default=None, help="Optional unit_id/title filter")
     p_ms.add_argument("--samples", type=int, default=28)
+    p_ms.add_argument("--engine", choices=["auto", "sculta", "blender"], default="auto", help="3D engine: sculta (fast white-model/breakdown), blender (PBR), or auto")
     p_ms.add_argument("--script-only", action="store_true")
     p_ms.add_argument("--drawings-only", action="store_true", help="Generate shop drawings only (<2s)")
     p_ms.add_argument("--experimental-cnc-panels", action="store_true", help="Opt-in experimental CNC drilling/nesting sheets")

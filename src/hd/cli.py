@@ -28,6 +28,7 @@ from hd.exporters.to_dwg import export_layered_dxf
 from hd.exporters.to_skp import export_skp_bridge, find_sketchup_binary
 from hd.ingest.prep import prep_non_cad_input
 from hd.millwork.pipeline import run_millwork_studio
+from hd.millwork.sculta_studio import find_sculta_binary, sculta_install_hint
 from hd.quotation.engine import run_shanghai_quotation
 from hd.spatial.room_slice import inspect_room_slice, patch_scene_item
 from hd.spatial.solver import load_scene, solve_scene
@@ -45,15 +46,17 @@ def _emit(payload: dict[str, object]) -> None:
 def _cmd_doctor() -> int:
     deps = {pkg: (importlib.util.find_spec(pkg) is not None) for pkg in ("pydantic", "shapely", "ezdxf")}
     opt_ingest = {pkg: (importlib.util.find_spec(pkg) is not None) for pkg in ("PIL", "fitz")}
-    oda_bin, blender_bin = find_oda_converter(), find_blender_binary()
+    oda_bin, blender_bin, sculta_bin = find_oda_converter(), find_blender_binary(), find_sculta_binary()
     hints: dict[str, str] = {}
     if oda_bin is None:
         hints["oda_converter"] = oda_install_hint()
     if blender_bin is None:
         hints["blender"] = blender_install_hint()
+    if sculta_bin is None:
+        hints["sculta"] = sculta_install_hint()
     payload: dict[str, object] = {
         "ok": all(deps.values()), "python": sys.version.split()[0], "packages": deps, "optional_ingest": opt_ingest,
-        "binaries": {"oda_converter": oda_bin, "dwg2dxf": shutil.which("dwg2dxf"), "rsvg_convert": shutil.which("rsvg-convert"), "blender": blender_bin, "sketchup": find_sketchup_binary()},
+        "binaries": {"oda_converter": oda_bin, "dwg2dxf": shutil.which("dwg2dxf"), "rsvg_convert": shutil.which("rsvg-convert"), "blender": blender_bin, "sculta": sculta_bin, "sketchup": find_sketchup_binary()},
         "install_hints": hints,
     }
     _emit(payload)
@@ -160,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
             _emit(use_verified_asset(args.asset_id, args.out_dir, size_mm=sz, library_dir=args.lib))
         return 0
     if args.cmd == "millwork-studio":
-        _emit(run_millwork_studio(args.out_dir, state_path=args.state, spec_path=args.spec, unit_filter=args.unit, samples=args.samples, script_only=args.script_only, drawings_only=args.drawings_only, experimental_cnc_panels=args.experimental_cnc_panels))
+        _emit(run_millwork_studio(args.out_dir, state_path=args.state, spec_path=args.spec, unit_filter=args.unit, samples=args.samples, script_only=args.script_only, drawings_only=args.drawings_only, experimental_cnc_panels=args.experimental_cnc_panels, engine=args.engine))
         return 0
     if args.cmd == "bundle":
         if args.verify_only is not None:
