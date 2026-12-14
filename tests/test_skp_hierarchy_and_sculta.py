@@ -368,18 +368,22 @@ def test_sculta_lroom_notch_beam_hide_appliances_shelves_and_concave_dae(tmp_pat
 def test_workbench_diorama_and_section_stages(tmp_path: Path) -> None:
     state_path = _make_two_room_hierarchy_project(tmp_path)
 
-    # 1. Diorama stage: 4 cross-sections + 2 floor 45-deg diagonals + 2 rooms * (2 frontal + 2 diagonal) = 14 views
+    # 1. Diorama stage: 4 whole-house cross-sections + 2 isolated rooms * (2 frontal + 2 45-deg diagonal) = 12 views
     dio_res = run_render_suite(state_path, tmp_path / "dio_out", stage="diorama", script_only=True)
     assert dio_res["ok"] is True and dio_res["engine"] == "blender_workbench"
-    assert dio_res["view_count"] == 14
+    assert dio_res["view_count"] == 12
+    dio_html = Path(str(dio_res["gallery_html"]))
+    assert dio_html.is_file() and "cross_01_south_to_north.png" in dio_html.read_text(encoding="utf-8")
     dio_job = json.loads(Path(str(dio_res["job_json"])).read_text(encoding="utf-8"))
     kinds = [v["kind"] for v in dio_job["views"]]
-    assert kinds.count("cross") == 4 and kinds.count("floor_diag") == 2 and kinds.count("box") == 4 and kinds.count("diag") == 4
+    assert kinds.count("cross") == 4 and kinds.count("box") == 4 and kinds.count("diag") == 4
     assert all(v["clip_start"] > 0.5 for v in dio_job["views"])
+    assert all("room_bbox_xy" in v for v in dio_job["views"] if v["kind"] in {"box", "diag"})
 
     # 2. Section stage: 2 rooms * 4 orthographic N/S/E/W section elevations = 8 views
     sec_res = run_render_suite(state_path, tmp_path / "sec_out", stage="section", script_only=True)
     assert sec_res["ok"] is True and sec_res["view_count"] == 8
+    assert Path(str(sec_res["gallery_html"])).is_file()
     sec_job = json.loads(Path(str(sec_res["job_json"])).read_text(encoding="utf-8"))
     assert all(v["cam_type"] == "ORTHO" and v["ortho_scale"] > 2.0 for v in sec_job["views"])
 
@@ -398,10 +402,10 @@ def test_sculta_cutaway_keeps_obstacles_clips_windows_dwarfs_se_and_cuts_polygon
     var_dir.mkdir(parents=True)
     base = {
         "schema_version": "1.0", "unit": "mm", "ceiling_height_mm": 2700.0,
-        "outer_boundary": [[0.0, 0.0], [4200.0, 0.0], [4200.0, 3200.0], [0.0, 3200.0]],
+        "outer_boundary": [[0.0, 0.0], [4200.0, 0.0], [4200.0, 9200.0], [0.0, 9200.0]],
         "walls": [
             {"id": "w_s", "start": [100.0, 100.0], "end": [4100.0, 100.0], "thickness_mm": 200.0, "load_bearing": True},
-            {"id": "w_e", "start": [4100.0, 100.0], "end": [4100.0, 3100.0], "thickness_mm": 200.0, "load_bearing": True},
+            {"id": "w_e", "start": [4100.0, 100.0], "end": [4100.0, 9100.0], "thickness_mm": 200.0, "load_bearing": True},
             {"id": "w_n", "start": [4100.0, 3100.0], "end": [100.0, 3100.0], "thickness_mm": 200.0, "load_bearing": True},
             {"id": "w_w", "start": [100.0, 3100.0], "end": [100.0, 100.0], "thickness_mm": 200.0, "load_bearing": True},
         ],
