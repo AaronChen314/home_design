@@ -53,10 +53,7 @@ def _render_fused_wall_group(
     for idx, poly in enumerate(polys, start=1):
         d_attr = _polygon_to_path_d(poly, sy)
         if d_attr:
-            out.append(
-                f'<path id="{group_id}_{idx}" d="{d_attr}" fill="{fill}" stroke="{stroke}" '
-                f'stroke-width="15" fill-rule="evenodd"/>'
-            )
+            out.append(f'<path id="{group_id}_{idx}" d="{d_attr}" fill="{fill}" stroke="{stroke}" stroke-width="15" fill-rule="evenodd"/>')
     return out
 
 
@@ -181,25 +178,15 @@ def _build_occupied_union(scene: ResolvedScene):
     for obs in scene.base_shell.fixed_obstacles:
         if obs.kind == "beam":
             continue
-        geoms.append(
-            box(
-                obs.center[0] - obs.width_mm / 2.0,
-                obs.center[1] - obs.depth_mm / 2.0,
-                obs.center[0] + obs.width_mm / 2.0,
-                obs.center[1] + obs.depth_mm / 2.0,
-            )
-        )
+        hw, hd = obs.width_mm / 2.0, obs.depth_mm / 2.0
+        geoms.append(box(obs.center[0] - hw, obs.center[1] - hd, obs.center[0] + hw, obs.center[1] + hd))
     for item in scene.items:
         if item.computed_transform is not None:
             geoms.append(item_polygon(item))
     return unary_union(geoms) if geoms else None
 
 
-def render_layout_2d_svg(
-    scene: ResolvedScene,
-    issues: list[DiagnosticIssue],
-    out_svg: Path,
-) -> Path:
+def render_layout_2d_svg(scene: ResolvedScene, issues: list[DiagnosticIssue], out_svg: Path) -> Path:
     """Render colored floorplan SVG/PNG with fused walls, CAD doors/windows, and polylabel tags."""
     out_svg.parent.mkdir(parents=True, exist_ok=True)
     xs = [pt[0] for pt in scene.base_shell.outer_boundary]
@@ -219,13 +206,22 @@ def render_layout_2d_svg(
         f'<rect x="{vb_x:.1f}" y="{vb_y:.1f}" width="{vb_w:.1f}" height="{vb_h:.1f}" fill="#FFFFFF"/>',
     ]
 
-    # 1. Room fills
+    # 1. Room fills + dashed open-zone dividers (where no masonry wall separates zones)
     room_polys: list[tuple[str, Polygon]] = []
     for idx, room in enumerate(scene.rooms):
         fill = ROOM_FILLS[idx % len(ROOM_FILLS)]
         p_str = " ".join(f"{px:.1f},{sy(py):.1f}" for px, py in room.polygon)
-        parts.append(f'<polygon points="{p_str}" fill="{fill}" fill-opacity="0.7" stroke="#CBD5E1" stroke-width="15"/>')
+        parts.append(f'<polygon points="{p_str}" fill="{fill}" fill-opacity="0.7" stroke="none"/>')
         room_polys.append((room.name, Polygon(room.polygon)))
+    if room_polys:
+        rb = unary_union([p.boundary for _, p in room_polys])
+        w_mask = unary_union([wall_polygon(w).buffer(35.0) for w in scene.active_walls]) if scene.active_walls else Polygon()
+        open_b = rb.difference(w_mask) if not w_mask.is_empty else rb
+        b_lines = [open_b] if open_b.geom_type == "LineString" else ([g for g in getattr(open_b, "geoms", []) if g.geom_type == "LineString"])
+        for seg in b_lines:
+            if seg.length >= 80.0:
+                l_pts = " ".join(f"{px:.1f},{sy(py):.1f}" for px, py in seg.coords)
+                parts.append(f'<polyline class="zone-divider" points="{l_pts}" fill="none" stroke="#475569" stroke-width="20" stroke-dasharray="120,80" stroke-linecap="round"/>')
 
     # 2. Fused active walls (load-bearing, new, partition) — demolished walls omitted from layout plan
     new_wall_ids = {w.id for w in scene.variant.new_walls}

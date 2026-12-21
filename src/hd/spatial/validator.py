@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from pathlib import Path
+import shutil
 
 from pydantic import BaseModel
 
@@ -93,17 +94,23 @@ def _check_snapshot_count_drop(scene: ResolvedScene) -> list[DiagnosticIssue]:
     return issues
 
 
-def _write_snapshot(scene: ResolvedScene) -> Path:
+def _write_snapshot(scene: ResolvedScene, *, passed: bool, svg_path: Path) -> Path:
     snap_dir = scene.state_path.parent / ".snapshots"
     snap_dir.mkdir(parents=True, exist_ok=True)
-    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    snap_path = snap_dir / f"state_pass_{ts}.json"
+    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
+    tag = "pass" if passed else "fail"
+    snap_path = snap_dir / f"state_{tag}_{ts}.json"
     snap_path.write_text(scene.variant.model_dump_json(indent=2), encoding="utf-8")
+    png_path = svg_path.with_suffix(".png")
+    if png_path.exists():
+        shutil.copy2(png_path, snap_dir / f"layout_{tag}_{ts}.png")
+    elif svg_path.exists():
+        shutil.copy2(svg_path, snap_dir / f"layout_{tag}_{ts}.svg")
     return snap_path
 
 
 def run_solve_check(state_path: Path, *, write_state: bool = True) -> ValidationReport:
-    """Solve placements, validate rules, render layout_2d.svg, and snapshot on pass."""
+    """Solve placements, validate rules, render layout_2d.svg, and archive state + drawing snapshots."""
     from hd.dwg.svg_renderer import render_layout_2d_svg
 
     scene = load_scene(state_path)
@@ -118,16 +125,13 @@ def run_solve_check(state_path: Path, *, write_state: bool = True) -> Validation
 
     svg_path = state_path.parent / "layout_2d.svg"
     render_layout_2d_svg(scene, issues, svg_path)
-
-    snap_path: Path | None = None
-    if not errors:
-        snap_path = _write_snapshot(scene)
+    snap_path = _write_snapshot(scene, passed=(len(errors) == 0), svg_path=svg_path)
 
     return ValidationReport(
         ok=(len(errors) == 0),
         error_count=len(errors),
         warning_count=len(warnings),
         issues=issues,
-        snapshot_path=str(snap_path) if snap_path else None,
+        snapshot_path=str(snap_path),
         layout_svg_path=str(svg_path),
     )

@@ -16,9 +16,12 @@ description: 全平层家装设计标准作业流与 `hd` CLI 工具编排总纲
    - **DWG/DXF 输入**：运行 `hd inspect-dwg <raw.dwg|dxf> -o inputs/` 选定目标子图 `sheet_id`，运行 `hd parse-dwg` 并阅读 [dwg-recognition](../dwg-recognition/SKILL.md) 构建 `base/base_shell.json`（录入主干 `dim_chains` 与 `expected_area_m2`），过 `hd overlay` 四象限门禁；
    - **非 DWG 输入（彩图 / 手机拍照 / PDF / 手绘草图）**：阅读 [image-pdf-ingestion](../image-pdf-ingestion/SKILL.md)，用 `hd ingest` 做极薄 EXIF 摆正/可选 4 点拉平/PDF 渲染后由 AI 直落 `base/base_shell.json`，显式标注 `underlay_meta.quality_grade` 与 `uncertainties`（非 `cad_1to1` 不强卡 CAD 召回门禁，改走 `dim_chains` + 面积对账）。
 
-2. **拆改锁定与主干动线校验**
-   - 在 `variants/<variant_id>/state.json` 中填写 `demolished_wall_ids`、`new_walls`、`new_openings`（严禁拆除 `load_bearing: true` 承重墙）。
-   - 先跑一次 `hd solve-check variants/<v>/state.json`，确保结构红线与门扇开启 0 报错。
+2. **全拆裸壳、虚线区域分割与顺梁平柱土建骨架确认（门禁一点五：严禁越级砌墙或摆家具）**
+   - 必须先完整阅读 [spatial-design](../spatial-design/SKILL.md) 及其参考表 [component_siting.md](../spatial-design/references/component_siting.md)、[room_playbook.md](../spatial-design/references/room_playbook.md)（多楼层/复式/别墅项目须同步阅读 [multifloor_and_villa.md](../spatial-design/references/multifloor_and_villa.md)）。
+   - **过程留痕与版本不可覆盖纪律**：不同子阶段必须分目录独立演进（`v0_gutted_*` 全拆裸壳 → `v*_zoning_*` 纯虚线区域分割与动线 → `v*_skeleton_*` 土建顺梁平柱砌墙骨架 → `v*_furnishing_*` 家具强排），严禁原地覆盖旧阶段成果；`hd solve-check` 自动将每次校验的 `state_<pass|fail>_*.json` 与 `layout_<pass|fail>_*.png/.svg` 归档至 `.snapshots/`，完整保留所有过程记录。
+   - **子阶段 A · 全拆裸壳（`v0_gutted_*`）**：拆净全部非承重内墙与多余门垛，暴露真实承重墙柱、顶面结构梁虚线（`beam`）、排污立管/烟道与沉箱红线。
+   - **子阶段 B · 纯虚线功能区域分割讨论（`v*_zoning_*`，`new_walls: []`, `items: []`）**：**讨论区域分割时严禁提前画 `new_walls` 实墙**！在全拆裸壳底图上统一用**彩色虚线分区框 + 一日生活动线箭头**划分各功能区与面积配比，使底层结构梁虚线与独立柱 100% 清晰可见不被假墙遮挡，并标明哪些边界未来采用“以柜代墙 / 全玻 / 护栏 / 免短翼墙”。
+   - **子阶段 C · 土建顺梁平柱砌墙骨架（`v*_skeleton_*` 门禁 A，`items: []`）**：**仅在虚线区域分割经用户拍板定稿后**，方可落位 `new_walls` 与 `new_openings`——严格执行 [spatial-design](../spatial-design/SKILL.md) 的**「少砌墙（衣帽间/储物间以柜代墙、外置洗手台不砌多余短翼墙）+ 顺梁平柱厚薄分级（梁下墙/接柱主墙匹配梁柱 `200–240mm` 包梁平柱消除阴阳角错台，无梁次级隔墙 `100–120mm`）+ 平开门贴垂直实墙」**，跑通 `hd solve-check`（`0 errors`）并经用户确认骨架后，再进入第 3 步摆放家具与定制柜。
 
 3. **全屋软硬装深化、共享白名单资产复用与低上下文微调**
    - 阅读 [interior-rules](../interior-rules/SKILL.md) 与 [furniture-3d-assets](../furniture-3d-assets/SKILL.md)：

@@ -115,6 +115,8 @@ def check_wall_and_boundary_collisions(scene: ResolvedScene) -> list[DiagnosticI
         for obs in scene.base_shell.fixed_obstacles:
             if obs.kind == "beam" and obs.soffit_z_mm is not None and item_top_z <= float(obs.soffit_z_mm):
                 continue
+            if obs.kind == "column" and (item.symbol == "column_wrap" or "包柱" in item.name or "包圆柱" in item.name):
+                continue
             obs_poly = box(
                 obs.center[0] - obs.width_mm / 2.0,
                 obs.center[1] - obs.depth_mm / 2.0,

@@ -25,6 +25,10 @@ def _palette(category: str, is_err: bool, overlay_mode: bool) -> tuple[str, str,
 def _decor_palette(name: str, sym: str, is_err: bool, overlay_mode: bool) -> tuple[str, str, float] | None:
     if is_err and not overlay_mode:
         return None
+    if "包柱" in name or "包圆柱" in name:
+        return ("#F8FAFC", "#FDE047" if overlay_mode else "#334155", 0.25 if overlay_mode else 0.94)
+    if "楼梯" in name or "踏)" in name:
+        return ("#FEF9C3", "#FDE047" if overlay_mode else "#64748B", 0.18 if overlay_mode else 0.30)
     if sym == "feature_wall" or "背景墙" in name or "护墙" in name:
         return ("#FDE68A", "#FDE047" if overlay_mode else "#92400E", 0.26 if overlay_mode else 0.90)
     if sym in {"curtain", "sheer"} or "窗帘" in name or "纱帘" in name:
@@ -163,6 +167,27 @@ def _render_polygon_item(item: SceneItem, sym: str, fill: str, sw: int, fill_op:
         parts.append(f'<polygon points="{pts_s}" fill="{fill}" fill-opacity="{fill_op}" {st} stroke-width="{sw}"/>')
     poly = Polygon(item.polygon_mm)
     minx, miny, maxx, maxy = poly.bounds
+    if "楼梯" in item.name or "踏)" in item.name:
+        for yt in range(int(miny + 260), int(maxy - 920), 260):
+            inter = poly.intersection(LineString([(minx - 10.0, yt), (maxx + 10.0, yt)]))
+            for ls in ([inter] if inter.geom_type == "LineString" else [g for g in getattr(inter, "geoms", []) if g.geom_type == "LineString"]):
+                p0, p1 = list(ls.coords)[0], list(ls.coords)[-1]
+                parts.append(f'<line x1="{map_x(p0[0]):.1f}" y1="{sy(p0[1]):.1f}" x2="{map_x(p1[0]):.1f}" y2="{sy(p1[1]):.1f}" {st} stroke-width="9"/>')
+        for xt in range(int(minx + 920), int(maxx - 900), 260):
+            inter = poly.intersection(LineString([(xt, maxy - 1100.0), (xt, maxy + 10.0)]))
+            for ls in ([inter] if inter.geom_type == "LineString" else [g for g in getattr(inter, "geoms", []) if g.geom_type == "LineString"]):
+                p0, p1 = list(ls.coords)[0], list(ls.coords)[-1]
+                parts.append(f'<line x1="{map_x(p0[0]):.1f}" y1="{sy(p0[1]):.1f}" x2="{map_x(p1[0]):.1f}" y2="{sy(p1[1]):.1f}" {st} stroke-width="9"/>')
+        sx_a, ex_a = (maxx - 440.0, minx + 440.0) if "上" in item.name else (minx + 440.0, maxx - 440.0)
+        ty_a, sy0, ey1 = maxy - 460.0, miny + 180.0, miny + 240.0
+        apts = f"{map_x(sx_a):.1f},{sy(sy0):.1f} {map_x(sx_a):.1f},{sy(ty_a):.1f} {map_x(ex_a):.1f},{sy(ty_a):.1f} {map_x(ex_a):.1f},{sy(ey1):.1f}"
+        parts.extend([
+            f'<polyline points="{apts}" fill="none" stroke="#B91C1C" stroke-width="14"/>',
+            f'<circle cx="{map_x(sx_a):.1f}" cy="{sy(sy0):.1f}" r="36" fill="#FFFFFF" stroke="#B91C1C" stroke-width="14"/>',
+            f'<polygon points="{map_x(ex_a):.1f},{sy(miny + 70.0):.1f} {map_x(ex_a - 75.0):.1f},{sy(ey1):.1f} {map_x(ex_a + 75.0):.1f},{sy(ey1):.1f}" fill="#B91C1C"/>',
+            f'<text x="{map_x((minx + maxx) / 2.0):.1f}" y="{sy(maxy - 190.0):.1f}" fill="#991B1B" font-size="115" font-weight="bold" text-anchor="middle">{escape(item.name)}</text>',
+        ])
+        return parts + ["</g>"]
     if sym == "feature_wall" or "背景墙" in item.name or "护墙" in item.name:
         for k in range(int(max(0, (maxx - 40.0 - (minx + 120.0)) // 160.0 + 1))):
             xt = minx + 120.0 + k * 160.0
@@ -197,8 +222,11 @@ def render_item_symbol(item: SceneItem, is_err: bool, sy, *, sx=None, overlay_mo
     box_rect = f'<rect x="{-w/2:.1f}" y="{-d/2:.1f}" width="{w:.1f}" height="{d:.1f}" fill="{fill}" fill-opacity="{fill_op}" {st} stroke-width="{sw}"/>'
 
     if item.shape == "circle":
-        parts.append(f'<circle cx="0" cy="0" r="{w/2:.1f}" fill="{fill}" fill-opacity="{fill_op}" {st} stroke-width="{sw}"/>')
-        if item.category not in {"table", "chair"}:
+        is_cwrap = "包柱" in item.name or "包圆柱" in item.name
+        parts.append(f'<circle cx="0" cy="0" r="{w/2:.1f}" fill="{fill}" fill-opacity="{fill_op}" {st} stroke-width="{26 if is_cwrap else sw}"/>')
+        if is_cwrap:
+            parts.append(f'<circle cx="0" cy="0" r="{max(40.0, w/2 - 42.0):.1f}" fill="none" {st} stroke-width="10"/>')
+        elif item.category not in {"table", "chair"}:
             parts.append(f'<circle cx="0" cy="{-w/2 + 40.0:.1f}" r="24" fill="{stroke}"/>')
     elif sym in {"feature_wall", "curtain", "sheer", "sill"} or any(k in item.name for k in ("背景墙", "护墙", "窗帘", "纱帘")) or (any(k in item.name for k in ("飘窗", "窗台", "地台")) and item.category != "bed"):
         parts.extend(_draw_arch_decor(item.name, sym, w, d, fill, fill_op, st, sw))
@@ -246,6 +274,9 @@ def render_item_symbol(item: SceneItem, is_err: bool, sy, *, sx=None, overlay_mo
             parts.append(f'<polyline points="{pts}" fill="none" {st} stroke-width="14"/>')
         elif sym == "fireplace" or "壁炉" in item.name:
             parts.append(f'<rect x="{-w*0.29:.1f}" y="{-d/2 + 12:.1f}" width="{w*0.58:.1f}" height="{max(40.0, d*0.35):.1f}" fill="none" {st} stroke-width="12"/>')
+        elif sym == "elevator" or "电梯" in item.name:
+            iw, idp = max(200.0, w - 160.0), max(200.0, d - 160.0)
+            parts.extend([f'<line x1="{-w/2:.1f}" y1="{-d/2:.1f}" x2="{w/2:.1f}" y2="{d/2:.1f}" {st} stroke-width="8" stroke-opacity="0.28" stroke-dasharray="45,35"/>', f'<line x1="{w/2:.1f}" y1="{-d/2:.1f}" x2="{-w/2:.1f}" y2="{d/2:.1f}" {st} stroke-width="8" stroke-opacity="0.28" stroke-dasharray="45,35"/>', f'<rect x="{-iw/2:.1f}" y="{-idp/2:.1f}" width="{iw:.1f}" height="{idp:.1f}" fill="none" {st} stroke-width="14"/>', f'<rect x="-400" y="{-d/2 - 12:.1f}" width="800" height="56" fill="#BAE6FD" {st} stroke-width="12"/>', f'<line x1="0" y1="{-d/2 - 12:.1f}" x2="0" y2="{-d/2 + 44:.1f}" {st} stroke-width="12"/>'])
         elif item.category != "table":
             arr_y, arr_hw = -d / 2.0 + min(130.0, d * 0.25), min(65.0, w * 0.18)
             parts.append(f'<polygon points="0,{-d/2 + 22:.1f} {-arr_hw:.1f},{arr_y:.1f} {arr_hw:.1f},{arr_y:.1f}" fill="{stroke}"/>')

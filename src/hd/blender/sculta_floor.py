@@ -159,9 +159,11 @@ def emit_floor_sculta_script(
         if cutaway_near_se is not None and (is_wall or is_open):
             rx0, ry0, rx1, ry1 = cutaway_near_se
             arad = math.radians(p.rot_deg)
-            horiz, vert = abs(math.sin(arad)) < 0.45, abs(math.cos(arad)) < 0.45
-            near_s = horiz and cy <= ry0 + 180.0 and rx0 - 300.0 <= cx <= rx1 + 300.0
-            near_e = vert and cx >= rx1 - 180.0 and ry0 - 300.0 <= cy <= ry1 + 300.0
+            ca, sa = abs(math.cos(arad)), abs(math.sin(arad))
+            horiz, vert = sa < 0.45, ca < 0.45
+            hx, hy = (sx * ca + sy * sa) / 2.0, (sx * sa + sy * ca) / 2.0
+            near_s = horiz and cy <= ry0 + 180.0 and (cx + hx >= rx0 - 300.0 and cx - hx <= rx1 + 300.0)
+            near_e = vert and cx >= rx1 - 180.0 and (cy + hy >= ry0 - 300.0 and cy - hy <= ry1 + 300.0)
             if near_s or near_e:
                 if is_open:
                     continue

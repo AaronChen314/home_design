@@ -167,3 +167,104 @@ def test_corner_bay_bookcase_on_low_sill_window_allowed(tmp_path: Path) -> None:
     )
     rep = run_solve_check(sp)
     assert not any(iss.code == "TALL_ITEM_BLOCKS_WINDOW" for iss in rep.issues)
+
+
+def test_fail_and_pass_archive_layout_snapshots(tmp_path: Path) -> None:
+    sp = _build_base(tmp_path)
+    # 1. Failing state (overlapping items) still archives state_fail_*.json + layout_fail_* drawing
+    _write_state(
+        sp,
+        [
+            {"id": "a", "name": "沙发A", "category": "sofa", "room_id": "r1", "size_mm": [1600.0, 800.0, 800.0], "placement": {"mode": "absolute", "position_mm": [1500.0, 1200.0, 0.0]}},
+            {"id": "b", "name": "沙发B", "category": "sofa", "room_id": "r1", "size_mm": [1600.0, 800.0, 800.0], "placement": {"mode": "absolute", "position_mm": [1600.0, 1200.0, 0.0]}},
+        ],
+    )
+    rep_fail = run_solve_check(sp)
+    assert not rep_fail.ok
+    assert rep_fail.snapshot_path and "state_fail_" in rep_fail.snapshot_path
+    snap_dir = sp.parent / ".snapshots"
+    assert list(snap_dir.glob("layout_fail_*"))
+
+    # 2. Passing state archives state_pass_*.json + layout_pass_* without deleting fail artifacts
+    _write_state(
+        sp,
+        [
+            {"id": "a", "name": "沙发A", "category": "sofa", "room_id": "r1", "size_mm": [1600.0, 800.0, 800.0], "placement": {"mode": "absolute", "position_mm": [1500.0, 1200.0, 0.0]}},
+        ],
+    )
+    rep_pass = run_solve_check(sp)
+    assert rep_pass.ok
+    assert rep_pass.snapshot_path and "state_pass_" in rep_pass.snapshot_path
+    assert list(snap_dir.glob("layout_pass_*"))
+    assert list(snap_dir.glob("layout_fail_*"))
+
+
+def test_open_zone_boundaries_render_dashed(tmp_path: Path) -> None:
+    sp = _build_base(tmp_path)
+    st = {
+        "schema_version": "1.0",
+        "variant_id": "v_open_zones",
+        "base_shell_path": "../../base/base_shell.json",
+        "rooms": [
+            {"id": "z_left", "name": "水吧区", "polygon": [[200.0, 200.0], [2000.0, 200.0], [2000.0, 2800.0], [200.0, 2800.0]]},
+            {"id": "z_right", "name": "起居区", "polygon": [[2000.0, 200.0], [3800.0, 200.0], [3800.0, 2800.0], [2000.0, 2800.0]]},
+        ],
+        "items": [],
+    }
+    sp.write_text(__import__("json").dumps(st, ensure_ascii=False), encoding="utf-8")
+    rep = run_solve_check(sp)
+    assert rep.ok
+    svg_text = (sp.parent / "layout_2d.svg").read_text(encoding="utf-8")
+    assert 'class="zone-divider"' in svg_text
+    assert 'stroke-dasharray="120,80"' in svg_text
+
+
+def test_column_wrap_stair_and_elevator_symbols(tmp_path: Path) -> None:
+    import json
+
+    sp = _build_base(tmp_path)
+    bs_path = tmp_path / "base" / "base_shell.json"
+    bs = json.loads(bs_path.read_text(encoding="utf-8"))
+    bs["fixed_obstacles"] = [
+        {"id": "col_c", "kind": "column", "center": [1000.0, 1000.0], "width_mm": 300.0, "depth_mm": 300.0, "height_mm": 2800.0}
+    ]
+    bs_path.write_text(json.dumps(bs, ensure_ascii=False), encoding="utf-8")
+    _write_state(
+        sp,
+        [
+            {
+                "id": "cw",
+                "name": "装饰包圆柱",
+                "category": "other",
+                "room_id": "r1",
+                "shape": "circle",
+                "size_mm": [560.0, 560.0, 2800.0],
+                "placement": {"mode": "absolute", "position_mm": [1000.0, 1000.0, 0.0]},
+            },
+            {
+                "id": "elev",
+                "name": "观光电梯(400kg/4站)",
+                "category": "other",
+                "room_id": "r1",
+                "size_mm": [900.0, 900.0, 2400.0],
+                "placement": {"mode": "absolute", "position_mm": [2600.0, 950.0, 0.0], "rot_deg": 180.0},
+            },
+            {
+                "id": "stair",
+                "name": "上F2(19踏)",
+                "category": "other",
+                "room_id": "r1",
+                "polygon_mm": [[1800.0, 500.0], [2100.0, 500.0], [2100.0, 1450.0], [3100.0, 1450.0], [3100.0, 500.0], [3400.0, 500.0], [3400.0, 2400.0], [1800.0, 2400.0]],
+                "size_mm": [1600.0, 1900.0, 100.0],
+                "placement": {"mode": "absolute", "position_mm": [2600.0, 1450.0, 0.0]},
+            },
+        ],
+    )
+    rep = run_solve_check(sp)
+    assert rep.ok
+    svg_text = (sp.parent / "layout_2d.svg").read_text(encoding="utf-8")
+    assert "上F2(19踏)" in svg_text
+    assert "#B91C1C" in svg_text
+
+
+
