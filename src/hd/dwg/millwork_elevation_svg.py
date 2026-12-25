@@ -98,9 +98,13 @@ def _render_item_elevation(it: SceneItem, u0: float, u1: float, z0: float, z1: f
                 out.append(f'<text x="{(x0 + x1) / 2:.1f}" y="{(by_t + by_b) / 2 + 18:.1f}" fill="#F8FAFC" font-size="52" font-weight="bold" text-anchor="middle">{tag}</text>')
             elif bay.kind == "drawers":
                 out.append(f'<rect x="{x0:.1f}" y="{by_t:.1f}" width="{iw:.1f}" height="{bh_px:.1f}" fill="none" stroke="#475569" stroke-width="3.5"/>')
-                for k in (1, 2):
-                    dy = by_t + bh_px * k / 3.0
-                    out.append(f'<line x1="{x0:.1f}" y1="{dy:.1f}" x2="{x1:.1f}" y2="{dy:.1f}" stroke="#64748B" stroke-width="3"/>')
+                if bh_px <= 280.0:
+                    px0, px1, py_p = (x0 + x1) / 2.0 - min(110.0, iw * 0.16), (x0 + x1) / 2.0 + min(110.0, iw * 0.16), by_t + bh_px * 0.42
+                    out.append(f'<line x1="{px0:.1f}" y1="{py_p:.1f}" x2="{px1:.1f}" y2="{py_p:.1f}" stroke="#334155" stroke-width="6" stroke-linecap="round"/>')
+                else:
+                    for k in (1, 2):
+                        dy = by_t + bh_px * k / 3.0
+                        out.append(f'<line x1="{x0:.1f}" y1="{dy:.1f}" x2="{x1:.1f}" y2="{dy:.1f}" stroke="#64748B" stroke-width="3"/>')
             else:
                 out.append(f'<rect x="{x0:.1f}" y="{by_t:.1f}" width="{iw:.1f}" height="{bh_px:.1f}" fill="none" stroke="#475569" stroke-width="3.5"/>')
                 _draw_doors_and_hinges(out, x0, x1, by_t, by_b, bay.door_count or it.lod200.door_count)
@@ -122,6 +126,14 @@ def _render_item_elevation(it: SceneItem, u0: float, u1: float, z0: float, z1: f
             _draw_doors_and_hinges(out, x0, x1, sz(nz0), by_b, dc_m)
             out.append(f'<rect x="{x0 + 8:.1f}" y="{sz(nz1):.1f}" width="{max(8.0, iw - 16):.1f}" height="{nz1 - nz0:.1f}" fill="#E6E1DA" stroke="#64748B" stroke-width="3.5"/>')
             _draw_doors_and_hinges(out, x0, x1, by_t, sz(nz1), dc_m)
+        elif "斗柜" in it.name:
+            n_drw = max(4, min(6, round((by_b - by_t) / 200.0)))
+            px0, px1 = (x0 + x1) / 2.0 - min(110.0, iw * 0.16), (x0 + x1) / 2.0 + min(110.0, iw * 0.16)
+            for k in range(n_drw):
+                dy0, dy1 = by_t + (by_b - by_t) * k / n_drw, by_t + (by_b - by_t) * (k + 1) / n_drw
+                if k > 0:
+                    out.append(f'<line x1="{x0:.1f}" y1="{dy0:.1f}" x2="{x1:.1f}" y2="{dy0:.1f}" stroke="#475569" stroke-width="3.5"/>')
+                out.append(f'<line x1="{px0:.1f}" y1="{dy0 + (dy1 - dy0) * 0.42:.1f}" x2="{px1:.1f}" y2="{dy0 + (dy1 - dy0) * 0.42:.1f}" stroke="#334155" stroke-width="6" stroke-linecap="round"/>')
         elif it.category in {"cabinet", "wardrobe"} or it.lod200 is not None:
             _draw_doors_and_hinges(out, x0, x1, by_t, by_b, it.lod200.door_count if it.lod200 else max(1, round(iw / 500.0)))
         low_tag = f"{it.id} {it.name} {it.symbol or ''}".lower()

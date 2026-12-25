@@ -215,6 +215,50 @@ def test_segmented_walls_4level_hierarchy_and_multipart_sculta_glb(tmp_path: Pat
         assert chk.returncode == 0, f"Invalid Ruby syntax in import_to_skp.rb: {chk.stderr}"
 
 
+def test_blender_beam_clamped_to_ceiling_and_3level_collections(tmp_path: Path) -> None:
+    from hd.blender.build_floor import build_floor_via_blender
+
+    blender_bin = find_blender_binary()
+    if blender_bin is None:
+        pytest.skip("Blender binary not installed")
+
+    state_path = _make_two_room_hierarchy_project(tmp_path)
+    base_doc = json.loads((tmp_path / "base" / "base_shell.json").read_text(encoding="utf-8"))
+    base_doc["ceiling_height_mm"] = 2900.0
+    base_doc["fixed_obstacles"] = [
+        {"id": "bm_main", "kind": "beam", "center": [2400.0, 2600.0], "width_mm": 4200.0, "depth_mm": 240.0, "height_mm": 2900.0, "soffit_z_mm": 2500.0, "room_id": "r_liv"}
+    ]
+    (tmp_path / "base" / "base_shell.json").write_text(json.dumps(base_doc, ensure_ascii=False), encoding="utf-8")
+
+    state_doc = json.loads(state_path.read_text(encoding="utf-8"))
+    state_doc["items"].append({
+        "id": "tub_01", "name": "主卫浴缸", "category": "sanitary", "room_id": "r_liv",
+        "size_mm": [1700.0, 760.0, 580.0], "placement": {"mode": "absolute", "position_mm": [1400.0, 1200.0, 0.0]},
+    })
+    state_path.write_text(json.dumps(state_doc, ensure_ascii=False), encoding="utf-8")
+
+    blend_out = tmp_path / "beam_and_cols.blend"
+    res = build_floor_via_blender(state_path, blend_out, script_only=False)
+    assert res["ok"] is True
+
+    probe = """
+import json, bpy
+from mathutils import Vector
+bm = bpy.data.objects["Ceiling_Beam_bm_main"]
+zs = [(bm.matrix_world @ Vector(c)).z for c in bm.bound_box]
+tub = bpy.data.objects.get("TubRim_tub_01")
+mir_on_tub = bpy.data.objects.get("MirCabBack_tub_01")
+sofa_col = bpy.data.objects["SofaBase_sofa_main"].users_collection[0].name
+print("PROBE_BEAM=" + json.dumps({"z_min": round(min(zs), 3), "z_max": round(max(zs), 3), "has_tub": tub is not None, "mir_on_tub": mir_on_tub is not None, "sofa_col": sofa_col}))
+"""
+    proc = subprocess.run([blender_bin, "-b", "--python-exit-code", "1", str(blend_out), "--python-expr", probe], capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
+    info = json.loads(next(ln.split("=", 1)[1] for ln in proc.stdout.splitlines() if ln.startswith("PROBE_BEAM=")))
+    assert 2.49 <= info["z_min"] <= 2.52 and info["z_max"] <= 2.905, f"Beam pierced roof: {info}"
+    assert info["has_tub"] is True and info["mir_on_tub"] is False
+    assert "Item_sofa_main" in info["sofa_col"]
+
+
 def test_early_floorplan_sculta_clay_from_base_shell_and_variant(tmp_path: Path, monkeypatch, capsys) -> None:
     state_path = _make_two_room_hierarchy_project(tmp_path)
     base_path = tmp_path / "base" / "base_shell.json"

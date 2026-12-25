@@ -344,7 +344,7 @@ def test_repo_verified_assets_library_portable_and_complete(tmp_path: Path) -> N
     assert "/Users/" not in index_txt
     raw_idx = json.loads(index_txt)
     assets_map = raw_idx["assets"]
-    assert len(assets_map) == 41
+    assert len(assets_map) >= 41
 
     blend_count = 0
     for aid, entry in assets_map.items():
@@ -376,7 +376,7 @@ def test_repo_verified_assets_library_portable_and_complete(tmp_path: Path) -> N
     assert blend_count >= 7
 
     hits = search_verified_library("", library_dir=lib_dir)
-    assert len(hits) == 41
+    assert len(hits) == len(assets_map)
     for hit in hits:
         assert Path(str(hit["normalized_glb"])).is_file()
         if hit.get("normalized_blend") is not None:

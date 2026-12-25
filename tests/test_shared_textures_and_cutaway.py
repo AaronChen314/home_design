@@ -101,7 +101,7 @@ def test_shared_textures_and_hdri_auto_fallback(tmp_path: Path, monkeypatch: pyt
 
     hdri_path = _discover_hdri_path(state_path)
     assert hdri_path is not None
-    assert Path(hdri_path) == (SHARED_HDRI_DIR / "sunny_park_2k.hdr").resolve()
+    assert Path(hdri_path) == (SHARED_HDRI_DIR / "residential_garden_4k.hdr").resolve()
 
     # Verify standalone cabinet studio also falls back to shared textures_library (not project_01)
     monkeypatch.chdir(tmp_path)
@@ -145,7 +145,7 @@ def test_cutaway_stage_bidirectional_views_and_live_workbench(tmp_path: Path) ->
     assert res["view_count"] == 5
 
     job = json.loads(Path(str(res["job_json"])).read_text(encoding="utf-8"))
-    assert Path(str(job["hdri_path"])).name == "sunny_park_2k.hdr"
+    assert Path(str(job["hdri_path"])).name == "residential_garden_4k.hdr"
     views = job["views"]
     assert [v["direction"] for v in views] == [
         "top_down",

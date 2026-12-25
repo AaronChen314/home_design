@@ -149,17 +149,19 @@ def _build_clay_material():
     for s, d in ((ao.outputs["Color"], mix.inputs["B"]), (mix.outputs["Result"], bsdf.inputs["Base Color"]), (bsdf.outputs["BSDF"], out.inputs["Surface"])): nt.links.new(s, d)
     return mat
 
-def _setup_world(scene, *, hdri_path: str | None, strength: float, warm_rgba: tuple[float, float, float, float]):
+def _setup_world(scene, *, hdri_path: str | None, strength: float, warm_rgba: tuple[float, float, float, float], cam_strength: float = 1.18, rot_deg: float = 0.0, horizon_z: float = 0.0):
     world = scene.world or bpy.data.worlds.new("SuiteWorld"); scene.world, world.use_nodes = world, True
     nt = world.node_tree; nt.nodes.clear()
     out, bg = nt.nodes.new("ShaderNodeOutputWorld"), nt.nodes.new("ShaderNodeBackground"); bg.inputs["Strength"].default_value = strength
     if hdri_path and Path(hdri_path).is_file():
-        tc, env = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeTexEnvironment")
+        tc, mp, env = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeMapping"), nt.nodes.new("ShaderNodeTexEnvironment")
+        mp.inputs["Rotation"].default_value[2], mp.inputs["Location"].default_value[2] = math.radians(rot_deg), horizon_z
         env.image = bpy.data.images.load(hdri_path, check_existing=True)
-        bg_b, lp, mul, mx, bf = nt.nodes.new("ShaderNodeBackground"), nt.nodes.new("ShaderNodeLightPath"), nt.nodes.new("ShaderNodeMath"), nt.nodes.new("ShaderNodeMixShader"), nt.nodes.new("ShaderNodeValue")
-        bf.name, bf.outputs[0].default_value, mul.operation = "BirdCamFac", 0.0, "MULTIPLY"
-        bg_b.inputs["Color"].default_value, bg_b.inputs["Strength"].default_value = (0.87, 0.86, 0.84, 1.0), 1.0
-        for s, d in ((tc.outputs["Generated"], env.inputs["Vector"]), (env.outputs["Color"], bg.inputs["Color"]), (lp.outputs["Is Camera Ray"], mul.inputs[0]), (bf.outputs[0], mul.inputs[1]), (mul.outputs[0], mx.inputs[0]), (bg.outputs["Background"], mx.inputs[1]), (bg_b.outputs["Background"], mx.inputs[2]), (mx.outputs["Shader"], out.inputs["Surface"])):
+        bg_c, bg_b, lp = nt.nodes.new("ShaderNodeBackground"), nt.nodes.new("ShaderNodeBackground"), nt.nodes.new("ShaderNodeLightPath")
+        vis_m, mul, mx_c, mx, bf = nt.nodes.new("ShaderNodeMath"), nt.nodes.new("ShaderNodeMath"), nt.nodes.new("ShaderNodeMixShader"), nt.nodes.new("ShaderNodeMixShader"), nt.nodes.new("ShaderNodeValue")
+        bg_c.name, bg_c.inputs["Strength"].default_value, vis_m.operation, mul.operation = "CamHdriBg", cam_strength, "MAXIMUM", "MULTIPLY"
+        bf.name, bf.outputs[0].default_value, bg_b.inputs["Color"].default_value, bg_b.inputs["Strength"].default_value = "BirdCamFac", 0.0, (0.87, 0.86, 0.84, 1.0), 1.0
+        for s, d in ((tc.outputs["Generated"], mp.inputs["Vector"]), (mp.outputs["Vector"], env.inputs["Vector"]), (env.outputs["Color"], bg.inputs["Color"]), (env.outputs["Color"], bg_c.inputs["Color"]), (lp.outputs["Is Camera Ray"], vis_m.inputs[0]), (lp.outputs["Is Transmission Ray"], vis_m.inputs[1]), (vis_m.outputs[0], mx_c.inputs[0]), (bg.outputs["Background"], mx_c.inputs[1]), (bg_c.outputs["Background"], mx_c.inputs[2]), (lp.outputs["Is Camera Ray"], mul.inputs[0]), (bf.outputs[0], mul.inputs[1]), (mul.outputs[0], mx.inputs[0]), (mx_c.outputs["Shader"], mx.inputs[1]), (bg_b.outputs["Background"], mx.inputs[2]), (mx.outputs["Shader"], out.inputs["Surface"])):
             nt.links.new(s, d)
     else:
         bg.inputs["Color"].default_value = warm_rgba; nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
@@ -249,7 +251,7 @@ def run_suite_render(job_path: Path) -> None:
         col = _reset_light_collection(scene)
         _configure_cycles_gpu_and_agx(scene, samples); _configure_compositor_glare(scene, enabled=True)
         hdri_p = job.get("hdri_path"); has_hdri = isinstance(hdri_p, str) and Path(hdri_p).is_file()
-        bg = _setup_world(scene, hdri_path=str(hdri_p) if has_hdri else None, strength=1.95 if has_hdri else 1.15, warm_rgba=(0.97, 0.95, 0.90, 1.0))
+        bg = _setup_world(scene, hdri_path=str(hdri_p) if has_hdri else None, strength=1.95 if has_hdri else 1.15, warm_rgba=(0.97, 0.95, 0.90, 1.0), cam_strength=float(job.get("hdri_camera_strength", 1.18)), rot_deg=float(job.get("hdri_rotation_deg", 0.0)), horizon_z=float(job.get("hdri_horizon_z", 0.0)))
         sun_o, sun_d = _add_light(col, "GoldenSun", "SUN", (0.0, 0.0, 10.0))
         sun_o.rotation_euler, sun_d.energy, sun_d.angle, sun_d.color = (math.radians(52.0), math.radians(10.0), math.radians(-42.0)), (2.45 if has_hdri else 2.85), math.radians(2.4), (1.0, 0.95, 0.86)
         _spawn_window_portals(col, portals); _spawn_gobo_canopies(col, portals)

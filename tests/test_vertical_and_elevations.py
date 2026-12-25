@@ -392,6 +392,25 @@ def test_millwork_elevation_svg_and_room_slice_patcher(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="ghost_item"):
         patch_scene_item(state_path, "ghost_item", {"size_mm": [400.0, 400.0, 400.0]})
 
+    # Single-column horizontal-drawer chest (斗柜) compiles to stacked Drawer_0..Drawer_4 fronts (not vertical doors)
+    from hd.blender.sculta_items import compile_item_clay_parts
+    from hd.schema import CabinetLOD200, MillworkBaySpec, PlacementSpec, SceneItem, Transform3D
+
+    chest_item = SceneItem(
+        id="ms_tallboy",
+        name="主卧五斗柜",
+        category="cabinet",
+        room_id="r_bed",
+        size_mm=(920.0, 450.0, 1080.0),
+        placement=PlacementSpec(mode="absolute", position_mm=(600.0, 2000.0, 0.0), rot_deg=270.0),
+        computed_transform=Transform3D(x_mm=600.0, y_mm=2000.0, z_mm=0.0, rot_deg=270.0),
+        lod200=CabinetLOD200(door_count=1, toe_kick_mm=80.0, bays=[MillworkBaySpec(kind="drawers", door_count=1) for _ in range(5)]),
+    )
+    c_parts = compile_item_clay_parts(chest_item, "Room_r_bed")
+    c_names = {p.display_name for p in c_parts}
+    assert {"Drawer_0_ms_tallboy", "Drawer_4_ms_tallboy", "Drawer_Pull_0_ms_tallboy"}.issubset(c_names)
+    assert not any(n.startswith("Door_") for n in c_names)
+
 
 def test_project_01_v1_default_zero_errors() -> None:
     p01_state = Path(__file__).resolve().parent.parent / "projects" / "project_01" / "variants" / "v1_default" / "state.json"

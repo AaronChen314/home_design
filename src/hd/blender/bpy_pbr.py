@@ -6,12 +6,12 @@ try: import bpy  # type: ignore[import-not-found]
 except ModuleNotFoundError: bpy = None  # type: ignore[assignment]
 
 PBR_MAT_SPECS: list[tuple[str, str, str, float, float, float, float, str, float, float]] = [
-    ("wall", "WallMat", "#EAE2D5", 0.78, 0.0, 1.0, 0.0, "limewash_plaster", 2.40, 0.44), ("wall_cap", "WallCapMat", "#2C2520", 0.62, 0.0, 1.0, 0.0, "", 1.0, 0.0), ("oak_floor", "OakParquet", "#C8AF8F", 0.32, 0.0, 1.0, 0.0, "basketweave_parquet", 2.40, 0.74), ("wet_floor", "TravertineTile", "#EBE4D8", 0.24, 0.0, 1.0, 0.0, "roman_travertine", 1.60, 0.22), ("glass", "WindowGlass", "#E6F1F5", 0.02, 0.0, 0.10, 0.0, "", 1.0, 0.0), ("mirror", "SilverMirror", "#F2F4F5", 0.015, 0.97, 1.0, 0.0, "", 1.0, 0.0),
-    ("obstacle", "CladColumn", "#E6DCCC", 0.68, 0.0, 1.0, 0.0, "limewash_plaster", 2.20, 0.36), ("walnut", "SmokedWalnut", "#4A301F", 0.25, 0.0, 1.0, 0.0, "smoked_walnut", 1.15, 0.68), ("door", "ChampagneLacquer", "#DDD0BC", 0.22, 0.0, 1.0, 0.0, "limewash_plaster", 3.20, 0.10), ("jade_marble", "ColdEmeraldStone", "#C6D3C5", 0.08, 0.0, 1.0, 0.0, "cold_emerald_marble", 1.75, 0.36), ("warm_marble", "WarmCalacatta", "#EFE9DD", 0.08, 0.0, 1.0, 0.0, "warm_calacatta", 1.65, 0.34),
-    ("nero_marble", "NeroMarquina", "#1B1A18", 0.08, 0.0, 1.0, 0.0, "nero_marquina", 1.65, 0.34), ("jade_lit", "BacklitJadeStone", "#D6E3D5", 0.14, 0.0, 1.0, 0.42, "cold_emerald_marble", 1.65, 0.28), ("pearl_mosaic", "PearlMosaic", "#EFEAE0", 0.08, 0.0, 1.0, 0.0, "pearl_mosaic", 0.63, 0.92), ("cognac", "CognacLeather", "#7A4324", 0.34, 0.0, 1.0, 0.0, "cognac_leather", 0.55, 0.72), ("brass", "BrushedBrass", "#C29B5C", 0.21, 0.91, 1.0, 0.0, "", 0.5, 0.0),
-    ("led_warm", "WarmLEDStrip", "#FFD998", 0.22, 0.0, 1.0, 4.8, "", 0.5, 0.0), ("alabaster", "WarmAlabaster", "#FFE5BA", 0.34, 0.0, 1.0, 0.92, "", 0.65, 0.0), ("sofa", "BoucleCream", "#EDE6DA", 0.86, 0.0, 1.0, 0.0, "cream_boucle", 0.46, 0.85), ("rug_pile", "VintageWoolRug", "#B5A693", 0.80, 0.0, 1.0, 0.0, "vintage_rug", 2.35, 0.90), ("rug_border", "RugTaupeBorder", "#968572", 0.82, 0.0, 1.0, 0.0, "vintage_rug", 1.65, 0.65),
-    ("art_canvas", "FireplaceArt", "#DFD4C2", 0.66, 0.0, 1.0, 0.0, "fireplace_art", 1.00, 0.88), ("gallery_art", "GalleryWallArt", "#E4DACB", 0.68, 0.0, 1.0, 0.0, "gallery_art_warm", 1.00, 0.85), ("fabric_white", "WarmLinen", "#F3EDE2", 0.84, 0.0, 1.0, 0.0, "cream_boucle", 0.44, 0.64), ("headboard", "ChampagneLeather", "#DACDBE", 0.42, 0.0, 1.0, 0.0, "limewash_plaster", 1.40, 0.28), ("ceramic", "CeramicWhite", "#F8F7F3", 0.07, 0.0, 1.0, 0.0, "", 0.8, 0.0),
-    ("metal", "ChampagneMetal", "#BD9E69", 0.22, 0.88, 1.0, 0.0, "", 0.6, 0.0), ("dark_metal", "DarkBronze", "#241E1B", 0.24, 0.86, 1.0, 0.0, "", 0.6, 0.0), ("stone_sill", "TravertineSill", "#EBE4D8", 0.22, 0.0, 1.0, 0.0, "roman_travertine", 1.60, 0.20), ("curtain", "ChampagneDrapes", "#C8B8A1", 0.86, 0.0, 1.0, 0.0, "cream_boucle", 0.58, 0.62), ("sheer", "IvorySheer", "#FAF6EE", 0.52, 0.0, 0.32, 0.0, "linen_voile", 0.42, 0.55),
+    ("wall", "WallMat", "#F2EFE9", 0.80, 0.0, 1.0, 0.0, "limewash_plaster", 2.40, 0.40), ("ceiling", "CeilingMat", "#F7F5F0", 0.86, 0.0, 1.0, 0.0, "", 2.40, 0.0), ("wall_cap", "WallCapMat", "#2C2520", 0.62, 0.0, 1.0, 0.0, "", 1.0, 0.0), ("oak_floor", "OakParquet", "#CBB9A0", 0.36, 0.0, 1.0, 0.0, "", 2.40, 0.70), ("wet_floor", "TravertineTile", "#EBE4D8", 0.24, 0.0, 1.0, 0.0, "roman_travertine", 1.60, 0.22), ("glass", "WindowGlass", "#E6F1F5", 0.02, 0.0, 0.10, 0.0, "", 1.0, 0.0), ("mirror", "SilverMirror", "#F2F4F5", 0.015, 0.97, 1.0, 0.0, "", 1.0, 0.0),
+    ("obstacle", "CladColumn", "#EFECE6", 0.74, 0.0, 1.0, 0.0, "limewash_plaster", 2.20, 0.34), ("walnut", "WoodMillwork", "#8C6F56", 0.32, 0.0, 1.0, 0.0, "", 1.15, 0.58), ("door", "DoorLacquer", "#EFECE6", 0.28, 0.0, 1.0, 0.0, "", 3.20, 0.10), ("jade_marble", "AccentStone", "#ECE7DD", 0.12, 0.0, 1.0, 0.0, "warm_calacatta", 1.75, 0.34), ("warm_marble", "WarmCalacatta", "#EFE9DD", 0.08, 0.0, 1.0, 0.0, "warm_calacatta", 1.65, 0.34),
+    ("nero_marble", "NeroMarquina", "#1B1A18", 0.08, 0.0, 1.0, 0.0, "nero_marquina", 1.65, 0.34), ("jade_lit", "BacklitStone", "#F2EDE3", 0.16, 0.0, 1.0, 0.42, "warm_calacatta", 1.65, 0.28), ("pearl_mosaic", "PearlMosaic", "#EFEAE0", 0.08, 0.0, 1.0, 0.0, "pearl_mosaic", 0.63, 0.92), ("cognac", "AccentLeather", "#7A4324", 0.36, 0.0, 1.0, 0.0, "", 0.55, 0.65), ("brass", "AccentMetal", "#33302E", 0.26, 0.91, 1.0, 0.0, "", 0.5, 0.0),
+    ("led_warm", "WarmLEDStrip", "#FFD998", 0.22, 0.0, 1.0, 4.8, "", 0.5, 0.0), ("alabaster", "WarmAlabaster", "#FFE5BA", 0.34, 0.0, 1.0, 0.92, "", 0.65, 0.0), ("sofa", "BoucleCream", "#EAE5DC", 0.86, 0.0, 1.0, 0.0, "linen_voile", 0.46, 0.72), ("rug_pile", "VintageWoolRug", "#B5A693", 0.80, 0.0, 1.0, 0.0, "vintage_rug", 2.35, 0.90), ("rug_border", "RugTaupeBorder", "#968572", 0.82, 0.0, 1.0, 0.0, "vintage_rug", 1.65, 0.65),
+    ("art_canvas", "FireplaceArt", "#DFD4C2", 0.66, 0.0, 1.0, 0.0, "fireplace_art", 1.00, 0.88), ("gallery_art", "GalleryWallArt", "#E4DACB", 0.68, 0.0, 1.0, 0.0, "gallery_art_warm", 1.00, 0.85), ("fabric_white", "WarmLinen", "#F3EDE2", 0.84, 0.0, 1.0, 0.0, "linen_voile", 0.44, 0.58), ("headboard", "UpholsteredHeadboard", "#E2DBD0", 0.52, 0.0, 1.0, 0.0, "linen_voile", 1.40, 0.35), ("ceramic", "CeramicWhite", "#F8F7F3", 0.07, 0.0, 1.0, 0.0, "", 0.8, 0.0),
+    ("metal", "HardwareMetal", "#3A3633", 0.24, 0.88, 1.0, 0.0, "", 0.6, 0.0), ("dark_metal", "DarkBronze", "#241E1B", 0.24, 0.86, 1.0, 0.0, "", 0.6, 0.0), ("stone_sill", "TravertineSill", "#EBE4D8", 0.22, 0.0, 1.0, 0.0, "roman_travertine", 1.60, 0.20), ("curtain", "LinenDrapes", "#E3DDD2", 0.86, 0.0, 1.0, 0.0, "linen_voile", 0.58, 0.58), ("sheer", "IvorySheer", "#FAF6EE", 0.52, 0.0, 0.32, 0.0, "linen_voile", 0.42, 0.55),
 ]
 COAT_SPECS: dict[str, tuple[float, float]] = {"jade_marble": (0.92, 0.028), "warm_marble": (0.92, 0.028), "nero_marble": (0.92, 0.028), "pearl_mosaic": (0.95, 0.032), "ceramic": (0.92, 0.028), "wet_floor": (0.42, 0.12), "stone_sill": (0.42, 0.12), "door": (0.36, 0.15), "walnut": (0.36, 0.15), "oak_floor": (0.24, 0.24), "cognac": (0.28, 0.28)}
 BEVEL_KEYS = {"obstacle", "door", "walnut", "oak_floor", "wet_floor", "jade_marble", "warm_marble", "nero_marble", "pearl_mosaic", "stone_sill", "ceramic", "brass", "metal", "dark_metal"}
@@ -206,9 +206,9 @@ def _classify_asset_mat(otag: str, mtag: str, met: float) -> str:
     return ""
 
 def upgrade_imported_asset_materials(mats: dict[str, object], resolved_json: Path, state_path_str: str | None = None) -> None:
+    """Apply style-neutral physical micro-hygiene (Sheen/Coat/Bevel) without hijacking asset textures."""
     _ = mats
     tex_dir, img_cache, seen = find_textures_dir(resolved_json, state_path_str), {}, set()
-    has_any_tex = tex_dir is not None or _SHARED_TEX.is_dir()
     for obj in bpy.data.objects:
         if obj.type != "MESH" or obj.data is None or not obj.name.startswith("Asset_"): continue
         otag = obj.name.lower()
@@ -219,42 +219,29 @@ def upgrade_imported_asset_materials(mats: dict[str, object], resolved_json: Pat
             if bsdf is None or any(k in mtag for k in ("glass", "mirror", "led", "rubber", "paper", "sticker")): continue
             met, rgh = float(bsdf.inputs["Metallic"].default_value), float(bsdf.inputs["Roughness"].default_value)
             if (rgh < 0.04 and met < 0.2) or ("Emission Strength" in bsdf.inputs and float(bsdf.inputs["Emission Strength"].default_value) > 0.05) or not (kind := _classify_asset_mat(otag, mtag, met)): continue
-            vec_s = None
-            if has_any_tex and kind != "metal":
-                tc, mp = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeMapping")
-                sc = {"fab": 3.2, "leather": 3.0, "stone": 1.8}.get(kind, 2.5)
-                mp.inputs["Scale"].default_value = (sc, sc, sc); nt.links.new(tc.outputs["Object"], mp.inputs["Vector"]); vec_s = mp.outputs["Vector"]
             nor_out = bsdf.inputs["Normal"].links[0].from_socket if bsdf.inputs["Normal"].is_linked else None
-            n_stem, n_str = {"fab": ("cream_boucle", 0.72), "leather": ("cognac_leather", 0.58), "wood": ("smoked_walnut", 0.35)}.get(kind, ("", 0.0))
-            if vec_s is not None and n_stem and (np := _resolve_tex(tex_dir, f"{n_stem}_nor.jpg")) is not None:
-                ns = _norm_node(nt, img_cache, np, vec_s, n_str, box=True)
-                if nor_out is not None:
-                    mx_n, vm = nt.nodes.new("ShaderNodeMix"), nt.nodes.new("ShaderNodeVectorMath")
-                    mx_n.data_type, mx_n.inputs["Factor"].default_value, vm.operation = "VECTOR", 0.58, "NORMALIZE"
-                    nt.links.new(nor_out, mx_n.inputs["A"]); nt.links.new(ns, mx_n.inputs["B"]); nt.links.new(mx_n.outputs["Result"], vm.inputs["Vector"]); nor_out = vm.outputs["Vector"]
-                else: nor_out = ns
             if kind == "fab":
-                bsdf.inputs["Roughness"].default_value = 0.85; _set_sheen(bsdf, 0.92, 0.35)
-                if vec_s is not None and (rp := _resolve_tex(tex_dir, "cream_boucle_rough.jpg")) is not None:
-                    _link_map_range(nt, _tex_node(nt, img_cache, rp, vec_s, non_color=True, box=True).outputs["Color"], bsdf.inputs["Roughness"], 0.68, 0.96, 0.78, 0.92)
-                if vec_s is not None and "book_" not in mtag and not bsdf.inputs["Base Color"].is_linked and (cp := _resolve_tex(tex_dir, "cream_boucle.jpg")) is not None:
-                    _mix_rgba(nt, _tex_node(nt, img_cache, cp, vec_s, box=True).outputs["Color"], tuple(bsdf.inputs["Base Color"].default_value), 0.72, bsdf.inputs["Base Color"])
+                if not bsdf.inputs["Roughness"].is_linked: bsdf.inputs["Roughness"].default_value = max(0.78, min(0.92, rgh if rgh >= 0.55 else 0.85))
+                _set_sheen(bsdf, 0.92, 0.35)
+                is_boucle = any(k in mtag for k in ("boucle", "bouclette"))
+                f_stem = "cream_boucle" if is_boucle else "linen_voile"
+                if nor_out is None and (np := _resolve_tex(tex_dir, f"{f_stem}_nor.jpg")) is not None:
+                    tc, mp = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeMapping")
+                    mp.inputs["Scale"].default_value = (3.2, 3.2, 3.2); nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+                    nor_out = _norm_node(nt, img_cache, np, mp.outputs["Vector"], 0.65 if is_boucle else 0.42, box=True)
             elif kind == "leather":
-                _set_coat(nt, bsdf, 0.28, 0.28); _set_sheen(bsdf, 0.22, 0.38)
-                if vec_s is not None and (rp := _resolve_tex(tex_dir, "cognac_leather_rough.jpg")) is not None:
-                    nt.links.new(_tex_node(nt, img_cache, rp, vec_s, non_color=True, box=True).outputs["Color"], bsdf.inputs["Roughness"])
-            elif kind == "stone" and vec_s is not None:
-                rs = "nero_marquina" if any(k in mtag for k in ("nero", "black", "dark")) else ("roman_travertine" if "travertine" in mtag else "warm_calacatta")
-                if (rp := _resolve_tex(tex_dir, f"{rs}_rough.jpg")) is not None: nt.links.new(_tex_node(nt, img_cache, rp, vec_s, non_color=True, box=True).outputs["Color"], bsdf.inputs["Roughness"])
+                if not bsdf.inputs["Roughness"].is_linked: bsdf.inputs["Roughness"].default_value = min(0.52, max(0.28, rgh))
+                _set_coat(nt, bsdf, 0.24, 0.30); _set_sheen(bsdf, 0.22, 0.38)
             elif kind == "metal":
                 if met < 0.5: bsdf.inputs["Metallic"].default_value = 0.88
                 if bsdf.inputs["Roughness"].is_linked: _link_map_range(nt, bsdf.inputs["Roughness"].links[0].from_socket, bsdf.inputs["Roughness"], 0.0, 1.0, 0.18, 0.28)
                 else: bsdf.inputs["Roughness"].default_value = min(0.28, max(0.18, rgh))
             if kind in {"stone", "wood", "metal"}:
                 nor_out = _attach_bevel(nt, nor_out, {"stone": 0.0020, "wood": 0.0018}.get(kind, 0.0015))
-                if kind in {"stone", "wood"}: _set_coat(nt, bsdf, 0.92 if (kind == "stone" and "travertine" not in mtag) else 0.32, 0.03 if (kind == "stone" and "travertine" not in mtag) else 0.18, nor_out)
-            if kind in {"stone", "wood", "leather", "metal"}: _add_surface_imperfection(nt, bsdf, 0.038)
-            if nor_out is not None: nt.links.new(nor_out, bsdf.inputs["Normal"])
+                if kind in {"stone", "wood"}: _set_coat(nt, bsdf, 0.88 if (kind == "stone" and "travertine" not in mtag) else 0.28, 0.04 if (kind == "stone" and "travertine" not in mtag) else 0.20, nor_out)
+            if kind in {"stone", "wood", "leather", "metal"}: _add_surface_imperfection(nt, bsdf, 0.032)
+            if nor_out is not None and not bsdf.inputs["Normal"].is_linked: nt.links.new(nor_out, bsdf.inputs["Normal"])
+            elif nor_out is not None and kind in {"stone", "wood", "metal"}: nt.links.new(nor_out, bsdf.inputs["Normal"])
 
 def apply_scene_world_uvs(repeat_by_name: dict[str, float]) -> None:
     for obj in bpy.data.objects:

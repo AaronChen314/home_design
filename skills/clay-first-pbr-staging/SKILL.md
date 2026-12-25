@@ -11,13 +11,18 @@ description: 室内 3D 建模总纲：参数化硬装与原生 .blend/.glb 高�
 
 ---
 
-## 一、架构第一原则：「参数化毫米级硬装 × 本地精模软装库」严格分工
+## 一、架构第一原则：「粗白模中性体块拟合 × 场景深化 AI 自适应编码 × 高精资产库软装」
 
-1. **硬装与定制木作 100% 参数化生成（保尺寸收口与算量报价同源）**：
-   - 墙体门窗、双眼皮回光吊顶、`186mm` 深暗底窗帘盒与双轨滑轨、真布尔开孔深杯防眩射灯与极简黑色线型风口、踢脚线、干区无缝拼花木地板 / 湿区 `750×1500mm` 大板砖分缝、石材过门石、通顶衣柜/书柜/多宝柜/西厨水吧高柜、**一体式单网格流形真开孔奢石台下盆（`VanCntMono_*` / `KitCntMono_*` 零台面拼缝）**与壁炉均由代码按 `state.json` 毫米级生成，确保与 5 图施工 CAD、`bom_quotation.csv` 及 `hd quote` 上海三档报价 100% 数据同源（单柜 LOD 350 拆单深化走 [millwork-studio](../millwork-studio/SKILL.md)）。
-2. **软装、家具、植物与装饰灯具 100% 调取高模资产库（严禁几何体拼凑）**：
-   - 沙发、单椅、餐桌椅、软包床、**无头 Blender `CLOTH` 物理动力学模拟床品（`om_bedding_set_plush`）与气压捏褶抱枕（`om_pillow_creased`）、拉扣滚边飘窗垫（`om_bay_cushion_piped`）、多材质精装艺术画册与黄铜洞石书立（`om_books_set_a` / `om_books_set_b`）、仿古罗马洞石铜口花瓮橄榄树（`om_plant_olive_pot`）、绣球花艺（`om_floral_vase_hydrangea`）、百褶云石壁灯（`om_wall_sconce_pleated`）与香氛托盘组（`om_decor_bottles`）**严禁用立方体/圆柱体（`add_prim`）拼凑；
-   - 一律由 `bpy_asset_loader.py` 按坐标调取本地预验白名单库 `assets_library/`（**优先加载保留完整细分与布料褶皱的原生 `_norm.blend`，自动回退 `_norm.glb`**，详见 [furniture-3d-assets](../furniture-3d-assets/SKILL.md)）；装配成品床架上叠放高模床品时，自动剥离床架内置平板床垫/硬块枕头面片，杜绝共面 Z-Fighting。
+1. **分阶段深化边界（拒绝通用脚本过度风格化）**：
+   - **户型粗白模阶段（空间布局拟合）**：`src/hd/blender/` 通用管线只负责生成**干净、无特定风格预设的中性建筑壳体与基础体块**（墙体门窗、基础吊顶/窗帘盒、地面与简洁柜体体量），用简单体块快速验证平面布局、比例与动线，**严禁在通用管线中硬编码特定风格的浮雕门线、挂画、壁灯、花瓶或摆件**；
+   - **重点空间/全屋精细深化阶段（AI 自适应参考素材）**：当进入主厅、餐厨、卫浴等空间的精细化建模与真实感还原时，结合该场景提供的输入素材（参考效果图、VR 全景、设计细化资料等），读取 `base_shell.json` / `state.json` 确定性坐标，在项目变体目录（`<project>/variants/<v>/`）下由 AI 自由编写**自适应场景专属 `bpy` 脚本**，精准还原目标画面的曲面造型、柜门分格、材质拼缝与光色氛围（单柜板件级拆单另走 [millwork-studio](../millwork-studio/SKILL.md)，未明确要求拆单前不在全屋阶段拆内胆板件）。
+   - **深化前置多源对账红线**：动笔写深化 `bpy` 脚本前，必须把 CAD 平面、顶面吊顶剖面/设备图层、墙身终饰标注以及参考画面多角度（含仰视顶面与反向回望视角）交叉对清，**严禁仅凭 2~3 张平视截图盲猜三维梁顶关系**；开放平层做局部空间深化时**必须保留全层真实外轮廓与相邻门洞/过道/楼梯连通视线，严禁人为砌假截断墙只建半个厅**。
+2. **软装、活动家具、洁具、植物与装饰灯具 100% 调取高还原度 3D 资产（严禁手绘几何体拼凑）**：
+   - 沙发、单椅、餐桌椅、床具床品、抱枕、成品茶几/边几、马桶/龙头/花洒、装饰灯具与绿植摆件**严禁用立方体/圆柱体（`add_prim`）手画拼凑**；
+   - 遵循**「还原度第一、同还原度本地优先」**（详见 [furniture-3d-assets](../furniture-3d-assets/SKILL.md)）：本地 `assets_library/` 与网上免费 3D 模型库均可检索对比，优先选用造型最贴合参考画面的资产，匹配度相当时优先用本地库；装配成品床架叠放独立床品时，自动剥离床架内置简陋平板床垫面片，杜绝共面 Z-Fighting。
+3. **纯室内模型红线（窗外统一采用做法 A `World` 4K 球面实景 HDRI）**：
+   - 户型 `.blend` 模型主要用于室内空间观察与交付，**所有三维实体网格必须严格收敛在建筑外墙与阳台物理红线以内（`exterior_outlier_count == 0`），严禁在窗外建模假别墅、假围墙或高面数 3D 景观树**；
+   - 窗外背景一律采用**做法 A**：在 `World` 环境节点中挂载经肉眼验真的 4K 实景球面全景 HDRI（如 `textures_library/hdri/residential_garden_4k.hdr`），用 `Light Path -> max(Is Camera Ray, Is Transmission Ray)` 将「室内 GI 天光照度」与「窗外相机/玻璃直视曝光、方位角旋转、地平线高度」双路解耦。
 
 ---
 
@@ -39,7 +44,7 @@ description: 室内 3D 建模总纲：参数化硬装与原生 .blend/.glb 高�
    - **Sculta 与 Blender Workbench 明确分工及 Sculta 避坑红线**：
      - **能力边界**：Sculta 原生只支持外部正交/轴测视图（无室内透视相机、无任意平面剖切），因此 **Sculta 只用于 Stage 0/1 秒级体块核验、4 级分组 SketchUp `.dae` 速导与单柜拆板**；一旦要看**室内空间感、盒中盒平视、45° 斜角或全屋大剖面**，直接跑 `hd render-suite --stage diorama` / `--stage section`（自动复用已有 `scene.blend`），严禁用 Sculta 硬凑室内视角。
      - **手写 `.sculta` 语法与环境红线**：① 注释符必须用 `#`（严禁 `//`）；② 旋转必须用位置参数 `rot(rx, ry, rz)`（严禁 `axis=` 关键字）；③ 多构件导出/渲染必带 `--scene`（否则只导出最后一个零件）；④ 玻璃材质加 `alpha=0.28`；⑤ macOS 无 GitHub 预编译原生二进制，优先用 `npm i -g sculta-3d` 安装跨平台 WASM CLI（`hd doctor` 已支持自动检测）。
-   - 剥离贴图与色彩干扰，零盲区核查：① 吊顶跌级是否压窗洞或挡柜门；② 高柜是否严丝合缝齐平边吊 `SOFFIT`（零积灰缝）；③ 厨/卫/书房是否漏建顶吊柜、烟机柜或镜柜；④ 水槽与台下盆是否真实开孔下沉 `175mm`；⑤ 飘窗石、门套与斜墙封板是否严密收口。
+   - 剥离贴图与色彩干扰，零盲区核查：① 吊顶跌级是否压窗洞或挡柜门；② 高柜是否严丝合缝齐平边吊 `SOFFIT` 或统一顶线（零积灰缝）；③ **三大柜体立面常规是否达标（无参考图自主设计时；有参考图/VR 输入则以实景造型为准）**：客厅电视/收纳墙默认通顶满墙高柜（含 `middle_open` 电视龛）、**卧室正对床尾是否为 `750~820mm` 横向多门半高矮柜且旁置斗柜是否为 `960~1150mm` 单列横抽构造（一列上下叠排抽屉、高于床尾半高柜）**、**厨房所有非外窗实墙地柜上方是否已完整建出成套吊柜 + 烟机吊柜 + 冰箱顶柜**（**Sculta 降外墙轴测切图红线**：外墙降为 `280mm` 基座剖切时，**严禁一并隐藏贴该墙的厨房悬挑吊柜**！必须完整保留全部 `z = 1550~2400mm` 吊柜与 `z = 880~1550mm` 中间操作留空层，并在并列总图中同时纳入 `SE / NE / NW / SW` 四向剖切视角，确保任何视角都能清晰识别「下地柜 + 中留空 + 上吊柜」两段式立面）；④ 水槽与台下盆是否真实开孔下沉 `175mm`；⑤ 飘窗石、门套与斜墙封板是否严密收口。
    - **3D 建模与白模审片标准切图方案（解决玄关/卫浴/厨房等狭小空间室内机位撞墙死角，所有建模类任务统一按此产出并呈现）**：
      - 统一使用无头 Blender **`BLENDER_WORKBENCH`**（`STUDIO` 灯光 + `CAVITY(BOTH)` 折线 + 暖白单色覆写，**保留真实天花吊顶**并隐藏玻璃面片保持通透，单张 `~0.3s`，整套 50 张仅 `~20s`）：
        0. **默认首选：人在房间内满屏平视（`--stage inroom`，每房 2 站位）**：相机置于人眼高度 `z=1.42m`（`20~22mm` 两点透视），先预隐镜头侧非本房邻房构件，再用多轮射线检测 + 完整 `it_*/op_*` ID 级联隐藏背后整面遮挡墙及附着门窗框/开关/导轨，**零切面、零白边、零腰斩家具**，画面 100% 充满真实室内空间；
@@ -55,8 +60,8 @@ description: 室内 3D 建模总纲：参数化硬装与原生 .blend/.glb 高�
    hd item-patch variants/<v>/state.json --id <item_id> --set '{"lod200": {"align_top": "soffit"}}'
    ```
    - 严禁带重材质返工或整份重写大型 `state.json`；基于 ~30 行单房切片与 2D 木作立面图快速闭环几何并复跑白模锁死硬装（前置标高门禁详见 [elevation-and-3d-staging](../elevation-and-3d-staging/SKILL.md)）。
-3. **阶段三：声明式风格色板锚定（`hd palettes`）**
-   - 运行 `hd palettes --project <project_dir>` 选定内置色板（`old_money_emerald` / `french_cream` / `minimal_microcement` / `oriental_quiet_luxury`）或 `<project>/assets/palettes/<name>.json` 派生覆写色板。
+3. **阶段三：七通道材质基底与参考美图泛化分流（`hd palettes` & `hd schema style_channels`）**
+   - 运行 `hd palettes --project <project_dir>`：通用无偏见白模/基底优先使用 **`neutral_studio`**（零老钱拼花/胡桃木/羊羔绒预设绑定），或选用差异化内置基底（`minimal_microcement` / `oriental_quiet_luxury` / `french_cream` / `old_money_emerald`）；针对小红书/Pinterest 参考美图则在 `<project>/assets/palettes/<name>.json` 中按 `wall / ceiling / floor / wood / stone / metal / fabric` 七通道编写自定义色板或走白模上画泛化（详见 [reference-style-generalization](../reference-style-generalization/SKILL.md)）。
 4. **阶段四：4K 微观 PBR + `AgX` + 三级 `IES` 光域网 Cycles GPU 成片（`pbr`）**
    ```bash
    hd render-suite variants/<v>/state.json --stage pbr --samples 64 -o variants/<v>/renders_pbr/
@@ -70,15 +75,16 @@ description: 室内 3D 建模总纲：参数化硬装与原生 .blend/.glb 高�
 1. **支柱一：硬装 `1.5~2.5mm` 加权倒角 + `186mm` 深暗影窗帘盒 + 一体流形开孔奢石台面 + `2.0mm` 柜门暗缝**
    - 吊顶跌级/灯槽、踢脚线、湿区砖缝、过门石、地毯、**单网格流形盆孔石材台面（`add_cutout_slab`，0 台面假拼缝）**与门板统一挂载 2 段 `BEVEL (1.5~2.5mm, harden_normals=True) + WEIGHTED_NORMAL(keep_sharp=True)`，干区窗边内嵌深色封顶窗帘盒隐藏帘头与双轨，边吊布尔挖出真实 `32mm` 射灯深黑杯孔洞；
    - **2.5D 分层墙体禁令**：`WallShell` 与乳胶漆 `WallMat` **严禁挂网格或材质倒角**，防止追踪内部水平切片封顶边在整墙上勒出水平横纹；
-   - 全屋定制柜门与抽屉统一 **`2.0mm` (`0.002m`) 工艺缝**，深色箱体前缘退至门背板后 `1mm`（`y_front - 0.020m`）形成锐利暗影细线。
+   - 全屋定制柜门与抽屉严禁画成“整块平板贴线”，必须与 [custom-millwork-design](../custom-millwork-design/SKILL.md) 外观余量体系衔接：独立建出 **`18~22mm` 真实门抽板厚外凸体块**、板间 **`2.0mm` (`0.002m`) 工艺暗缝**（深色箱体前缘退至门背板后 `1mm` 形成锐利阴影线）、顶底 **`10/15mm` 阴影退缝与内退 `25~40mm` 的内藏踢脚基座**、靠墙收口条齐平/微退错台、免拉手斜切指槽以及顺纹/横纹 UV 纹理方向区分。
 2. **支柱二：Poly Haven CC0 实扫 4K/3K PBR + 3D `Surface Imperfections` + 导入资产 `BOX` 自动升维（`bpy_pbr.py`）**
    - 由 [scripts/fetch_scanned_pbr.py](../../scripts/fetch_scanned_pbr.py) 与 [scripts/build_pbr_maps.py](../../scripts/build_pbr_maps.py) 维护 `textures_library/textures/` 实扫多通道贴图库（支持项目按单文件自动回退）：
      - **实扫木石皮布与流线植物浮雕羊毛毯**：7 套真实摄影测量扫描贴图（人字拼木地板、胡桃木皮、罗马洞石、羊羔绒、头层鞍皮、微水泥肌理漆、透光亚麻纱）配合 `4096²` 非对称流线植物叶脉高低绒雕塑地毯（`vintage_rug`）与 `Sheen 0.90`；
      - **手工釉面起伏、奢石清漆与 3D 表面微瑕**：主书柜 `8×8` 手工泽利格方砖（`pearl_mosaic`，`Coat 0.95`）及奢石/木地板/烤漆叠加世界坐标 3D `Surface Imperfections` 微粗糙度起伏，打破死板 CG 镜面反射；
-     - **外部资产自动升维**：`upgrade_imported_asset_materials` 自动为导入的 `Asset_*` 注入 `BOX` 三平面 4K 微法线/`Sheen`/`Coat`/`Surface Imperfections`/`ShaderNodeBevel(1.5~2.2mm)`，同时自动豁免树叶花瓣、洞石花瓮、书页切口与云石灯罩（`petal/leaf/bark/moss/planter/alabaster/shade/page_block`）。
+     - **外部资产零染色物理微升维**：`upgrade_imported_asset_materials` 仅对外部导入的 `Asset_*` 补齐织物 `Sheen`、木石金属 `Coat`/`ShaderNodeBevel(1.5~2.0mm)` 与 3D `Surface Imperfections`，**绝不篡改导入模型原有的木种纹理与织物色彩**（同时自动豁免树叶花瓣、洞石花瓮、书页切口与云石灯罩 `petal/leaf/bark/moss/planter/alabaster/shade/page_block`）。
 3. **支柱三：`26~32mm` 退墙近裁切机位 + `AgX` (`0.52 EV`) + 树影 Gobo + 分区 `.ies` 洗墙 + `Fog Glow`（`bpy_suite_render.py`）**
    - **建筑摄影机位与色彩**：紧凑空间自动退至墙后 `0.90~2.08m` 并以平面 `clip_start` 净除背墙，以 `29~32mm` 无畸变中焦完整构图；强制启用 `AgX - Medium High Contrast`（`exposure = 0.52`）与 Blender 5.3 `CompositorNodeGlare(Fog Glow, Threshold=1.9, Strength=0.24)`；
    - **三级真实 `IESNA:LM-63-2002` 光域网 + 卫浴洞石掠射洗墙**：天花防眩射灯 `downlight_cob_38deg.ies`（`2850K`, 干区 `96` / 卫浴台盆点射 `145`）、柜内与卫浴洗墙 `cabinet_washer_fan.ies`（柜内 `40 @ 2700K` / 卫浴罗马洞石掠射洗墙 `168 @ 2750K`）、床头壁灯 `sconce_updown_wash.ies`（`28 @ 2700K`）；
    - **树冠 Gobo 斑驳斜阳与物理逆光纱帘**：窗外 `1.55m` 挂载纯阴影射线树冠遮光片 `GoboCanopy_*`（配合外偏 `650mm` `WinPortal`、`sunny_park_2k.hdr` `1.95`、`GoldenSun` `2.45` 及干区 `12.5W` / 卫浴 `8.5W` 低干扰漫射托底），阳光穿过纱帘投出柔和树影光斑。
-4. **支柱四：出图后必检 8 项视觉审片红线**
-   - 每次光追出图后必须逐张目视复核：① 窗纱无 `1/r²` 补光板烧穿白条；② 平整乳胶漆墙面无 Z-Band 水平横线；③ 柜门 `2mm` 暗缝清晰、吊灯百褶未过曝成白团（自发光 `0.9~1.1`）；④ 书柜/多宝格背板 `2700K` 扇形 IES 光斑层次自然；⑤ 茶几/餐桌有清晰清漆倒影、沙发抱枕有织物绒感；⑥ 床品/绿植/花艺接地严密无悬空穿插；⑦ `44mm` 微启 `8°` 室内门扇、黄铜门锁与 `86` 开关面板齐全；⑧ 导出 SketchUp `.dae` 时已自动隔离 `Non-Color` 法线/粗糙度贴图（详见 [sketchup-export-preview](../sketchup-export-preview/SKILL.md)）。
+4. **支柱四：几何数学体检 + 两段式渲染与 100% 原寸局部放大审片门禁**
+   - **保存 `.blend` 后必跑数学体检**：运行 `blender -b <scene.blend> --python-exit-code 1 -P scripts/check_blend_geometry.py -- --base <base_shell.json>`，确保 `exterior_outlier_count == 0`（无任何网格越出外墙污染室外）且 `coplanar_conflict_count == 0`（硬装墙顶地与柜体 0 同向共面 Z-Fighting 闪烁）；
+   - **两段式出图与 100% 局部放大负向挑刺**：正式高采样渲染前先跑低分辨率（如 `640×360`）快检相机遮挡、前景裁切与资产比例异常；高清成片产出后，**严禁只看缩略全图**，必须对以下高危部位做 **100% 原寸裁切自检**：① 吊顶跌级交接、弧形梁底与窗帘盒留槽有无黑三角伪影或漏建；② 中央空调出/回风口位置与布尔开孔是否准确；③ 柜体与墙顶地收口有无异常漏光缝隙、柜门分格比例是否贴合参考；④ 活动家具朝向与接地是否严密、窗纱与窗外 HDRI 曝光是否自然不过曝；⑤ 导出 SketchUp `.dae` 时已自动隔离 `Non-Color` 法线/粗糙度贴图（详见 [sketchup-export-preview](../sketchup-export-preview/SKILL.md)）。

@@ -78,6 +78,15 @@ def _build_overlay_fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
                 "room_id": "r1",
                 "size_mm": [2600.0, 950.0, 820.0],
                 "placement": {"mode": "against_wall", "wall_id": "w_w", "align": "center", "offset_mm": 300.0},
+            },
+            {
+                "id": "elev_01",
+                "name": "家用电梯井",
+                "category": "other",
+                "room_id": "r1",
+                "size_mm": [1000.0, 1200.0, 2600.0],
+                "placement": {"mode": "absolute", "position_mm": [5200.0, 3200.0, 0.0], "rot_deg": 90.0},
+                "min_front_clearance_mm": 0.0,
             }
         ],
     }

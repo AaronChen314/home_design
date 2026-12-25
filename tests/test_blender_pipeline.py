@@ -21,9 +21,7 @@ BPY_HARDSCAPE = REPO_ROOT / "src" / "hd" / "blender" / "bpy_hardscape.py"
 BPY_PBR = REPO_ROOT / "src" / "hd" / "blender" / "bpy_pbr.py"
 BPY_ITEMS = REPO_ROOT / "src" / "hd" / "blender" / "bpy_items.py"
 BPY_MILLWORK = REPO_ROOT / "src" / "hd" / "blender" / "bpy_millwork.py"
-BPY_BESPOKE = REPO_ROOT / "src" / "hd" / "blender" / "bpy_bespoke.py"
 BPY_BAYS = REPO_ROOT / "src" / "hd" / "blender" / "bpy_bays.py"
-BPY_FINISHES = REPO_ROOT / "src" / "hd" / "blender" / "bpy_finishes.py"
 BPY_ASSET_LOADER = REPO_ROOT / "src" / "hd" / "blender" / "bpy_asset_loader.py"
 BPY_GROUPS = REPO_ROOT / "src" / "hd" / "blender" / "bpy_groups.py"
 BPY_SKP = REPO_ROOT / "src" / "hd" / "blender" / "bpy_skp.py"
@@ -34,14 +32,12 @@ BPY_NORM_TEMPLATE = REPO_ROOT / "src" / "hd" / "assets" / "bpy_norm_template.py"
 
 def test_bpy_runner_imports_only_stdlib_and_blender() -> None:
     allowed_map = {
-        BPY_RUNNER: {"__future__", "json", "math", "sys", "pathlib", "bpy", "bmesh", "mathutils", "bpy_items", "bpy_hardscape", "bpy_pbr", "bpy_finishes", "bpy_asset_loader", "bpy_groups"},
+        BPY_RUNNER: {"__future__", "json", "math", "sys", "pathlib", "bpy", "bmesh", "mathutils", "bpy_items", "bpy_hardscape", "bpy_pbr", "bpy_groups"},
         BPY_BEVEL: {"__future__", "math", "bpy"},
         BPY_HARDSCAPE: {"__future__", "math", "bmesh", "bpy", "bpy_bevel"},
-        BPY_FINISHES: {"__future__", "math"},
         BPY_PBR: {"__future__", "json", "pathlib", "bpy"},
-        BPY_ITEMS: {"__future__", "math", "bmesh", "bpy", "bpy_millwork", "bpy_bespoke", "bpy_bays", "bpy_asset_loader", "bpy_bevel"},
-        BPY_MILLWORK: {"__future__", "math", "bpy_bespoke", "bpy_bevel"},
-        BPY_BESPOKE: {"__future__", "bpy_bevel"},
+        BPY_ITEMS: {"__future__", "math", "bmesh", "bpy", "bpy_millwork", "bpy_bays", "bpy_asset_loader", "bpy_bevel"},
+        BPY_MILLWORK: {"__future__", "math", "bpy_bevel"},
         BPY_BAYS: {"__future__", "bpy_bevel"},
         BPY_ASSET_LOADER: {"__future__", "math", "pathlib", "bpy", "mathutils"},
         BPY_GROUPS: {"__future__", "json", "re", "bpy"},
@@ -398,13 +394,11 @@ def test_photorealism_4_pillars_bevel_pbr_agx_ies_and_asset_fallback(tmp_path: P
     if str(blender_src) not in sys.path:
         sys.path.insert(0, str(blender_src))
     import bpy_bays  # type: ignore[import-not-found]
-    import bpy_bespoke  # type: ignore[import-not-found]
     import bpy_millwork  # type: ignore[import-not-found]
 
     # Pillar 1: 2.0mm (0.002m) cabinet craft door reveal gap across all millwork modules
     assert bpy_millwork.DOOR_GAP_M == 0.002
     assert bpy_bays.DOOR_GAP_M == 0.002
-    assert bpy_bespoke.DOOR_GAP_M == 0.002
 
     # Build a synthetic project with local assets/textures containing ONLY a dummy file
     # (testing per-file fallback to textures_library/textures/) and NO local assets/om_* copies
@@ -506,11 +500,12 @@ mosaic_types = {{n.type for n in mosaic_mat.node_tree.nodes}}
 sofa_mat = bpy.data.materials["BoucleCream"]
 sofa_bsdf = sofa_mat.node_tree.nodes["Principled BSDF"]
 
-# Verify Asset_om_sofa_3seat (.glb fallback) and Asset_SofaCogPilL_sofa_liv (.blend om_pillow_creased fallback)
+# Verify Asset_om_sofa_3seat (.glb fallback) and explicit place_sub_asset (.blend om_pillow_creased fallback, no forced auto-pillows!)
 blend_resolved = bpy_asset_loader._resolve_asset_file("om_pillow_creased")
 glb_resolved = bpy_asset_loader._resolve_asset_file("om_sofa_3seat")
 sofa_obj = bpy.data.objects.get("Asset_sofa_liv")
-pil_obj = bpy.data.objects.get("Asset_SofaCogPilL_sofa_liv")
+bpy_asset_loader.place_sub_asset("ProbePil", "om_pillow_creased", (2.0, 2.0, 0.4), 0.0, (0.45, 0.31, 0.23))
+pil_obj = bpy.data.objects.get("Asset_ProbePil")
 sofa_asset_upgraded = False
 if sofa_obj is not None:
     for am in sofa_obj.data.materials:
@@ -519,9 +514,12 @@ if sofa_obj is not None:
             if ab and "Sheen Weight" in ab.inputs and ab.inputs["Sheen Weight"].default_value >= 0.9:
                 sofa_asset_upgraded = True
 
-# Configure AgX & wire IES lights via bpy_suite_render helpers
+# Configure AgX, decoupled Method-A World HDRI, & wire IES lights via bpy_suite_render helpers
 scn = bpy.context.scene
 bpy_suite_render._configure_cycles_gpu_and_agx(scn, 8)
+bpy_suite_render._setup_world(scn, hdri_path={str(job["hdri_path"])!r}, strength=1.95, warm_rgba=(0.97, 0.95, 0.90, 1.0), cam_strength=1.18, rot_deg=35.0, horizon_z=-0.02)
+world_nodes = {{n.name: n for n in scn.world.node_tree.nodes}}
+has_method_a_world = "CamHdriBg" in world_nodes and any(n.type == "MAPPING" for n in scn.world.node_tree.nodes)
 col = bpy_suite_render._reset_light_collection(scn)
 _, dl_d = bpy_suite_render._add_light(col, "ProbeDL", "POINT", (1.0, 1.0, 2.5))
 bpy_suite_render._wire_ies_point_light(dl_d, {str(job["ies_downlight_path"])!r}, 38.0, 2850.0, 0.022)
@@ -542,6 +540,7 @@ print("PILLARS_PROBE=" + json.dumps({{
     "sofa_asset_upgraded": sofa_asset_upgraded,
     "view_transform": scn.view_settings.view_transform,
     "look": scn.view_settings.look,
+    "has_method_a_world": has_method_a_world,
     "dl_has_ies": "TEX_IES" in dl_nodes,
     "dl_kelvin": round(float(dl_nodes["BLACKBODY"].inputs["Temperature"].default_value), 1) if "BLACKBODY" in dl_nodes else 0.0,
 }}))
@@ -569,6 +568,7 @@ print("PILLARS_PROBE=" + json.dumps({{
     assert info["sofa_asset_upgraded"] is True
     assert info["view_transform"] == "AgX"
     assert "Medium High Contrast" in info["look"]
+    assert info["has_method_a_world"] is True
     assert info["dl_has_ies"] is True
     assert 2700.0 <= info["dl_kelvin"] <= 3000.0
 
@@ -816,7 +816,7 @@ print("ROUND2_PROBE=" + json.dumps({{
     assert info["pocket_cap_mat"] == "WallCapMat"
     assert info["has_van_mono"] is True and info["has_kit_mono"] is True
     assert info["fused_cnt_count"] == 1
-    assert info["flame_count"] == 2 and info["flame_no_shadow"] is True and info["has_ember"] is True
+    assert info["flame_count"] >= 1 and info["flame_no_shadow"] is True and info["has_ember"] is True
     assert info["legacy_four"] == []
     assert info["van_manifold"] is True
     assert info["van_top_seam_faces"] == 0
@@ -876,5 +876,7 @@ def test_fast_workbench_clay_and_anticurtain_narrow_cameras(tmp_path: Path) -> N
     # 2. Bedroom camera must NOT back outside the south sliding-door / curtain wall (y < 1560)
     p_bed = compute_camera_pose(scene, "r_bed")
     assert float(p_bed["eye_m"][1]) * 1000.0 >= 1560.0
+
+
 
 

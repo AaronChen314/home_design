@@ -258,7 +258,7 @@ def render_layout_2d_svg(scene: ResolvedScene, issues: list[DiagnosticIssue], ou
     # 6. Scene items with distinct architectural 2D symbols
     fused_paths, fused_ids = render_fused_countertops(scene.items, error_ids, sy)
     parts.extend(fused_paths)
-    for item in scene.items:
+    for item in sorted(scene.items, key=lambda i: i.computed_transform.z_mm if i.computed_transform else 0.0):
         parts.extend(render_item_symbol(item, item.id in error_ids, sy, suppress_rect=(item.id in fused_ids)))
 
     # 7. Polylabel anti-occlusion adaptive room labels

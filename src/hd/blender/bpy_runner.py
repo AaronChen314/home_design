@@ -15,8 +15,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bmesh  # type: ignore[import-not-found]
 import bpy  # type: ignore[import-not-found]
 import bpy_pbr  # type: ignore[import-not-found]
-from bpy_asset_loader import place_sub_asset  # type: ignore[import-not-found]
-from bpy_finishes import build_architectural_finishes_3d  # type: ignore[import-not-found]
 from bpy_groups import organize_blend_collections_and_tags  # type: ignore[import-not-found]
 from bpy_hardscape import build_hardscape_3d  # type: ignore[import-not-found]
 from bpy_items import add_prim, build_item_3d, reset_items_cache, set_no_shadow  # type: ignore[import-not-found]
@@ -108,21 +106,38 @@ def _build_opening_trims(data: dict[str, object], mats: dict[str, object]) -> No
             for kp in range(1, n_panes):
                 off = -ow / 2.0 + kp * (ow / n_panes)
                 add_prim(f"Obs_WinMul_{kp}_{oid}", (cx + ux * off, cy + uy * off, osill + oh / 2.0), (0.028, 0.048, oh - ft), rz, mats["dark_metal"])
-        elif kind in {"arch", "sliding_door"} and ow >= 0.9:
-            add_prim(f"Obs_Head_{oid}", (cx, cy, osill + oh - 0.018), (ow, wt + 0.032, 0.036), rz, mats["dark_metal"])
+        elif kind == "arch":
+            add_prim(f"Obs_Head_{oid}", (cx, cy, osill + oh - 0.018), (ow, wt + 0.028, 0.036), rz, mats["walnut"])
             for sgn, tag in ((-1.0, "L"), (1.0, "R")):
-                off = sgn * (ow / 2.0 - 0.018)
-                add_prim(f"Obs_Jamb{tag}_{oid}", (cx + ux * off, cy + uy * off, osill + oh / 2.0), (0.036, wt + 0.032, oh), rz, mats["dark_metal"])
-            set_no_shadow(add_prim(f"Obs_PartGlass_{oid}", (cx, cy, osill + oh / 2.0), (ow - 0.04, 0.012, oh - 0.04), rz, mats["glass"]))
-            for kz in (0.28, 0.54, 0.80):
-                add_prim(f"Obs_GridH_{int(kz*100)}_{oid}", (cx, cy, osill + oh * kz), (ow - 0.04, 0.024, 0.018), rz, mats["dark_metal"])
-            add_prim(f"Obs_GridV_{oid}", (cx, cy, osill + oh / 2.0), (0.022, 0.026, oh - 0.04), rz, mats["dark_metal"])
+                add_prim(f"Obs_Jamb{tag}_{oid}", (cx + ux * sgn * (ow / 2.0 - 0.018), cy + uy * sgn * (ow / 2.0 - 0.018), osill + oh / 2.0), (0.036, wt + 0.028, oh), rz, mats["walnut"])
+        elif kind == "sliding_door" and ow >= 0.65:
+            nx, ny, n_lf = -uy, ux, (2 if ow < 2.1 else 3)
+            lw, lh = (ow - 0.056) / n_lf + 0.024, oh - 0.044
+            add_prim(f"Obs_Head_{oid}", (cx, cy, osill + oh - 0.020), (ow, wt + 0.028, 0.040), rz, mats["dark_metal"])
+            for sgn, tag in ((-1.0, "L"), (1.0, "R")):
+                add_prim(f"Obs_Jamb{tag}_{oid}", (cx + ux * sgn * (ow / 2.0 - 0.018), cy + uy * sgn * (ow / 2.0 - 0.018), osill + oh / 2.0), (0.036, wt + 0.028, oh), rz, mats["dark_metal"])
+            for kl in range(n_lf):
+                u_off = -ow / 2.0 + 0.028 + lw / 2.0 + kl * ((ow - 0.056 - lw) / max(1, n_lf - 1)) if n_lf > 1 else 0.0
+                lx, ly = cx + ux * u_off + nx * ((kl - (n_lf - 1) / 2.0) * 0.022), cy + uy * u_off + ny * ((kl - (n_lf - 1) / 2.0) * 0.022)
+                for st_tag, st_u in (("SL", -lw / 2.0 + 0.014), ("SR", lw / 2.0 - 0.014)):
+                    add_prim(f"Obs_Slide{st_tag}{kl}_{oid}", (lx + ux * st_u, ly + uy * st_u, osill + lh / 2.0 + 0.004), (0.028, 0.020, lh), rz, mats["dark_metal"])
+                for rl_tag, rl_z in (("RT", osill + lh - 0.010), ("RB", osill + 0.018)):
+                    add_prim(f"Obs_Slide{rl_tag}{kl}_{oid}", (lx, ly, rl_z), (lw, 0.020, 0.024), rz, mats["dark_metal"])
+                set_no_shadow(add_prim(f"Obs_PartGlass_{kl}_{oid}", (lx, ly, osill + lh / 2.0 + 0.004), (max(0.1, lw - 0.056), 0.008, max(0.1, lh - 0.048)), rz, mats["glass"]))
         elif kind == "door":
-            # Stepped double-sided architectural door casing (jamb liner + proud architrave trim)
-            add_prim(f"Obs_DoorHead_{oid}", (cx, cy, osill + oh + 0.022), (ow + 0.11, wt + 0.038, 0.064), rz, mats["walnut"])
+            add_prim(f"Obs_DoorHead_{oid}", (cx, cy, osill + oh + 0.022), (ow + 0.11, wt + 0.038, 0.064), rz, mats["door"])
             for sgn, tag in ((-1.0, "L"), (1.0, "R")):
                 off = sgn * (ow / 2.0 + 0.018)
-                add_prim(f"Obs_DoorJamb{tag}_{oid}", (cx + ux * off, cy + uy * off, osill + (oh + 0.05) / 2.0), (0.064, wt + 0.034, oh + 0.05), rz, mats["walnut"])
+                add_prim(f"Obs_DoorJamb{tag}_{oid}", (cx + ux * off, cy + uy * off, osill + (oh + 0.05) / 2.0), (0.064, wt + 0.034, oh + 0.05), rz, mats["door"])
+            if 0.55 <= ow <= 1.30:
+                lw, lt, lh = ow - 0.024, 0.042, oh - 0.014
+                open_rad = (-1.0 if str(op.get("swing", "")).endswith("right") else 1.0) * math.radians(8.0)
+                hx, hy, lang = cx - ux * (ow / 2.0 - 0.016), cy - uy * (ow / 2.0 - 0.016), rz + open_rad
+                lux, luy = math.cos(lang), math.sin(lang)
+                add_prim(f"Obs_DoorLeaf_{oid}", (hx + lux * (lw / 2.0), hy + luy * (lw / 2.0), osill + lh / 2.0 + 0.004), (lw, lt, lh), lang, mats["door"])
+                px_h, py_h = hx + lux * (lw - 0.08), hy + luy * (lw - 0.08)
+                for sgn_f, ftag in ((-1.0, "A"), (1.0, "B")):
+                    add_prim(f"Obs_DrLev{ftag}_{oid}", (px_h - luy * sgn_f * (lt / 2.0 + 0.024), py_h + lux * sgn_f * (lt / 2.0 + 0.024), 1.02), (0.11, 0.016, 0.016), lang, mats["dark_metal"])
 
 
 def _build_rooms_and_walls(data: dict[str, object], mats: dict[str, object]) -> None:
@@ -157,9 +172,9 @@ def _build_rooms_and_walls(data: dict[str, object], mats: dict[str, object]) -> 
         build_hardscape_3d(data, mats, add_prim)
     for obs in data.get("base_shell", {}).get("fixed_obstacles", []):  # type: ignore[attr-defined]
         is_beam = obs.get("kind") == "beam" and obs.get("soffit_z_mm") is not None
-        ins = 0.012 if is_beam else 0.0
-        w_m, d_m, h_m = max(0.04, obs["width_mm"] / 1000.0 - ins), max(0.04, obs["depth_mm"] / 1000.0 - ins), max(0.04, obs.get("height_mm", 2800.0) / 1000.0 - ins)
-        z_bot = (obs["soffit_z_mm"] / 1000.0 + 0.004) if is_beam else 0.0
+        ins, z_bot = (0.012, obs["soffit_z_mm"] / 1000.0 + 0.004) if is_beam else (0.0, 0.0)
+        h_m = max(0.04, (ceil_h_m - 0.004 - z_bot) if is_beam else (obs.get("height_mm", 2800.0) / 1000.0 - ins))
+        w_m, d_m = max(0.04, obs["width_mm"] / 1000.0 - ins), max(0.04, obs["depth_mm"] / 1000.0 - ins)
         add_prim(f"{'Ceiling_Beam' if is_beam else 'Obs'}_{obs['id']}", (obs["center"][0] / 1000.0, obs["center"][1] / 1000.0, z_bot + h_m / 2.0), (w_m, d_m, h_m), 0.0, mats["wall" if is_beam else "obstacle"])
 
 
@@ -177,7 +192,6 @@ def run_build(resolved_json: Path, out_blend: Path) -> None:
         if str(item.get("room_id", "")) in curtain_rids and (sym_s in {"curtain", "sheer"} or "窗帘" in nm_s or "纱帘" in nm_s):
             continue
         build_item_3d(item, mats)
-    build_architectural_finishes_3d(data, mats, add_prim, place_sub_asset)
     apply_scene_world_uvs(repeat_by_name)
     upgrade_fn = getattr(bpy_pbr, "upgrade_imported_asset_materials", None)
     if callable(upgrade_fn):
@@ -187,18 +201,13 @@ def run_build(resolved_json: Path, out_blend: Path) -> None:
 
 
 def _find_render_hdri(cam_cfg_path: Path) -> Path | None:
-    roots = list(cam_cfg_path.resolve().parents)[:5]
-    if bpy.data.filepath:
-        roots.extend(list(Path(bpy.data.filepath).resolve().parents)[:5])
+    roots = list(cam_cfg_path.resolve().parents)[:5] + (list(Path(bpy.data.filepath).resolve().parents)[:5] if bpy.data.filepath else [])
     shared = Path(__file__).resolve().parents[3] / "textures_library" / "hdri"
     for hdir in [*(r / "assets" / "hdri" for r in roots), shared]:
-        if hdir.is_dir():
-            pref = hdir / "sunny_park_2k.hdr"
-            if pref.is_file():
-                return pref.resolve()
-            hdrs = sorted(hdir.glob("*.hdr")) or sorted(hdir.glob("*.exr"))
-            if hdrs:
-                return hdrs[0].resolve()
+        if not hdir.is_dir(): continue
+        for pref in ("residential_garden_4k.hdr", "sunny_park_2k.hdr"):
+            if (hdir / pref).is_file(): return (hdir / pref).resolve()
+        if hdrs := (sorted(hdir.glob("*.hdr")) or sorted(hdir.glob("*.exr"))): return hdrs[0].resolve()
     return None
 
 
@@ -211,17 +220,14 @@ def run_render(cam_cfg_path: Path, out_image: Path) -> None:
             obj.hide_render, obj.hide_viewport = hide_ceil, hide_ceil
 
     vt = scene.view_settings
-    try:
-        vt.view_transform = "AgX"
-    except TypeError:
-        vt.view_transform = "Standard"
+    try: vt.view_transform = "AgX"
+    except TypeError: vt.view_transform = "Standard"
     if vt.view_transform == "AgX":
         for lk in ("AgX - Medium High Contrast", "Medium High Contrast"):
             try:
                 vt.look = lk
                 break
-            except TypeError:
-                vt.look = "None"
+            except TypeError: vt.look = "None"
     vt.exposure = 0.52
 
     world = scene.world or bpy.data.worlds.new("StudioWorld")

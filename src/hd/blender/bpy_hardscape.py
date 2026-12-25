@@ -165,34 +165,33 @@ def build_hardscape_3d(data: dict[str, object], mats: dict[str, object], add_pri
         return
 
     # 1. Double-Eyelid Stepped Coffer Ceilings + 2D-Punched Downlight Apertures + Deep Shadow Curtain Pockets
+    cmat = mats.get("ceiling", mats["wall"])
     for c in hs.get("ceilings", []):  # type: ignore[union-attr]
         rid = str(c["room_id"])
         z_sof = float(c["soffit_z_mm"]) / 1000.0
         z_top = float(c["ceil_top_mm"]) / 1000.0
         z_cof = float(c["coffer_z_mm"]) / 1000.0
         dls_mm = c.get("downlights_mm", [])
-        sof_obj = _extrude_rings(f"Ceiling_{rid}_Soffit", c["soffit_rings"], z_sof, max(0.04, z_top - z_sof), mats["wall"], weld=True)
+        sof_obj = _extrude_rings(f"Ceiling_{rid}_Soffit", c["soffit_rings"], z_sof, max(0.04, z_top - z_sof), cmat, weld=True)
         bevel_mesh_object(sof_obj, width_m=0.0025)
         if c.get("eye1_rings"):
-            bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_Eye1", c["eye1_rings"], z_sof - 0.014, 0.014, mats["wall"], weld=True), width_m=0.0020)
+            bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_Eye1", c["eye1_rings"], z_sof - 0.014, 0.014, cmat, weld=True), width_m=0.0020)
         if c.get("eye2_rings"):
-            bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_Eye2", c["eye2_rings"], z_sof - 0.028, 0.014, mats["wall"], weld=True), width_m=0.0020)
+            bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_Eye2", c["eye2_rings"], z_sof - 0.028, 0.014, cmat, weld=True), width_m=0.0020)
         cof_rings = c.get("coffer_rings") if "coffer_rings" in c else c.get("recess_rings")
         if cof_rings:
-            bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_Coffer", cof_rings, z_cof, max(0.04, z_top - z_cof), mats["wall"], weld=True), width_m=0.0025)
+            bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_Coffer", cof_rings, z_cof, max(0.04, z_top - z_cof), cmat, weld=True), width_m=0.0025)
             if c.get("baffle_rings") and z_cof - z_sof > 0.05:
-                bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_CoveBaffle", c["baffle_rings"], z_sof + 0.024, 0.044, mats["wall"], weld=True), width_m=0.0020)
+                bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_CoveBaffle", c["baffle_rings"], z_sof + 0.024, 0.044, cmat, weld=True), width_m=0.0020)
         if c.get("cove_lip_rings"):
-            bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_CoveLip", c["cove_lip_rings"], z_sof, 0.024, mats["wall"], weld=True), width_m=0.0022)
+            bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_CoveLip", c["cove_lip_rings"], z_sof, 0.024, cmat, weld=True), width_m=0.0022)
         led_r = c.get("led_rings") or c.get("cove_lip_rings")
         if led_r:
             _extrude_rings(f"Ceiling_{rid}_CoveLED", led_r, z_sof + 0.028, 0.012, mats["led_warm"], weld=True)
-        if c.get("vault_mould_rings"):
-            bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_VaultMould", c["vault_mould_rings"], z_cof - 0.010, 0.010, mats["wall"], weld=True), width_m=0.0018)
         if c.get("pocket_rings"):
             _extrude_rings(f"Ceiling_{rid}_PocketTop", c["pocket_rings"], z_top - 0.015, 0.015, mats.get("wall_cap", mats["dark_metal"]), weld=True)
         if c.get("pocket_lip_rings"):
-            bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_PocketLip", c["pocket_lip_rings"], z_sof - 0.004, max(0.04, z_top - z_sof + 0.004), mats["wall"], weld=True), width_m=0.0022, segments=2)
+            bevel_mesh_object(_extrude_rings(f"Ceiling_{rid}_PocketLip", c["pocket_lip_rings"], z_sof - 0.004, max(0.04, z_top - z_sof + 0.004), cmat, weld=True), width_m=0.0022, segments=2)
         if c.get("pelmet_led_rings"):
             _extrude_rings(f"Ceiling_{rid}_PelmetLED", c["pelmet_led_rings"], min(z_top - 0.035, z_sof + 0.075), 0.008, mats.get("alabaster", mats["led_warm"]), weld=True)
 
@@ -222,13 +221,12 @@ def build_hardscape_3d(data: dict[str, object], mats: dict[str, object], add_pri
         _polyline_wave_curtain(f"Obs_SideDrapeA_{rid}_{idx_s}", sp["drape_a_pts"], z0, z1, 0.046, 0.112, 0.006, mats["curtain"])
         _polyline_wave_curtain(f"Obs_SideDrapeB_{rid}_{idx_s}", sp["drape_b_pts"], z0, z1, 0.046, 0.112, 0.006, mats["curtain"])
 
-    # 3. Stepped Architectural Skirting Baseboards + Bathroom Travertine Cladding
+    # 3. Clean Minimal Baseboards + Bathroom Stone Cladding (no forced contrasting walnut cap strip)
     by_room_sk: dict[str, list[list[list[float]]]] = {}
     for sk in hs.get("skirtings", []):  # type: ignore[union-attr]
         by_room_sk.setdefault(str(sk["room_id"]), []).append(sk["ring"])
     for rid, rings in by_room_sk.items():
-        bevel_mesh_object(_extrude_rings(f"Obs_Skirting_{rid}", rings, 0.0, 0.062, mats["door"]), width_m=0.0020)
-        bevel_mesh_object(_extrude_rings(f"Obs_SkirtCap_{rid}", rings, 0.062, 0.010, mats["walnut"]), width_m=0.0025)
+        bevel_mesh_object(_extrude_rings(f"Obs_Skirting_{rid}", rings, 0.0, 0.050, mats["door"]), width_m=0.0020)
     for bw in hs.get("bath_walls", []):  # type: ignore[union-attr]
         bevel_mesh_object(_extrude_rings(f"Obs_BathTile_{bw['room_id']}", bw["rings"], 0.003, float(bw["h_mm"]) / 1000.0 - 0.004, mats["wet_floor"]), width_m=0.0018)
 
@@ -238,7 +236,7 @@ def build_hardscape_3d(data: dict[str, object], mats: dict[str, object], add_pri
         mk = "wet_floor" if fp["is_wet"] else "oak_floor"
         bevel_mesh_object(_extrude_rings(f"Floor_{rid}_Tiles", fp["tiles"], 0.0005, 0.0025, mats[mk]), width_m=0.0015)
     if hs.get("thresholds"):
-        bevel_mesh_object(_extrude_rings("Floor_Thresholds", hs["thresholds"], 0.0005, 0.0045, mats["jade_marble"]), width_m=0.0020)  # type: ignore[arg-type]
+        bevel_mesh_object(_extrude_rings("Floor_Thresholds", hs["thresholds"], 0.0005, 0.0045, mats.get("warm_marble", mats["stone_sill"])), width_m=0.0020)  # type: ignore[arg-type]
 
     # 5. Sculpted Distressed Taupe Wool Area Rugs
     rb_mat, rp_mat = mats.get("rug_border", mats["curtain"]), mats.get("rug_pile", mats["sofa"])
@@ -251,5 +249,5 @@ def build_hardscape_3d(data: dict[str, object], mats: dict[str, object], add_pri
     for fc in hs.get("fused_counters", []):  # type: ignore[union-attr]
         fc_id = str(fc["id"])
         z_top_m, thk_m = float(fc["z_top_mm"]) / 1000.0, float(fc.get("thick_mm", 36.0)) / 1000.0
-        mk_c = mats.get(str(fc.get("mat", "jade_marble")), mats["jade_marble"])
+        mk_c = mats.get(str(fc.get("mat", "warm_marble")), mats["warm_marble"])
         bevel_mesh_object(_extrude_rings(f"CounterMono_{fc_id}", fc["rings"], z_top_m - thk_m, thk_m, mk_c, weld=True), width_m=0.0022, segments=2, angle_deg=32.0)

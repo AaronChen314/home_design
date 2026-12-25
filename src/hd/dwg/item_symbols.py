@@ -67,7 +67,8 @@ def render_fused_countertops(items: list[SceneItem], error_ids: set[str], sy, *,
 
 def _draw_cabinet(item: SceneItem, sym: str, w: float, d: float, h: float, fill: str, fill_op: float, st: str, sw: int, *, suppress_rect: bool = False) -> list[str]:
     if (item.computed_transform.z_mm if item.computed_transform else 0.0) >= 1150.0:
-        return [f'<rect x="{-w/2:.1f}" y="{-d/2:.1f}" width="{w:.1f}" height="{d:.1f}" fill="{fill}" fill-opacity="0.16" {st} stroke-width="14" stroke-dasharray="55,35"/>']
+        ins, ust, u_fl = min(16.0, w * 0.06, d * 0.08), (st if "FDE047" in st else 'stroke="#C2410C"'), (fill if "F59E0B" in fill else "#FED7AA")
+        return [f'<rect x="{-w/2 + ins:.1f}" y="{-d/2 + ins:.1f}" width="{w - 2*ins:.1f}" height="{d - 2*ins:.1f}" fill="{u_fl}" fill-opacity="0.28" {ust} stroke-width="15" stroke-dasharray="48,26"/>', f'<line x1="{-w/2 + ins:.1f}" y1="{d/2 - ins:.1f}" x2="{w/2 - ins:.1f}" y2="{-d/2 + ins:.1f}" {ust} stroke-width="11" stroke-dasharray="42,26"/>']
     name, fstyle = item.name, (item.lod200.front_style if item.lod200 else "solid_doors")
     out = [] if suppress_rect else [f'<rect x="{-w/2:.1f}" y="{-d/2:.1f}" width="{w:.1f}" height="{d:.1f}" fill="{fill}" fill-opacity="{fill_op}" {st} stroke-width="{sw}"/>']
     if sym == "sink_cabinet" or "水槽" in name:
@@ -241,8 +242,7 @@ def render_item_symbol(item: SceneItem, is_err: bool, sy, *, sx=None, overlay_mo
     elif item.category == "appliance":
         parts.append(box_rect)
         if "洗" in item.name or "烘" in item.name:
-            parts.append(f'<line x1="{-w/2:.1f}" y1="{-d/2 + min(85.0, d * 0.14):.1f}" x2="{w/2:.1f}" y2="{-d/2 + min(85.0, d * 0.14):.1f}" {st} stroke-width="12"/>')
-            parts.append(f'<circle cx="0" cy="{d * 0.05:.1f}" r="{min(w, d) * 0.30:.1f}" fill="none" {st} stroke-width="12" stroke-dasharray="45,30"/>')
+            parts.extend([f'<line x1="{-w/2:.1f}" y1="{-d/2 + min(85.0, d * 0.14):.1f}" x2="{w/2:.1f}" y2="{-d/2 + min(85.0, d * 0.14):.1f}" {st} stroke-width="12"/>', f'<circle cx="0" cy="{d * 0.05:.1f}" r="{min(w, d) * 0.30:.1f}" fill="none" {st} stroke-width="12" stroke-dasharray="45,30"/>'])
         elif "冰箱" in item.name:
             parts.extend([f'<line x1="{-w/2:.1f}" y1="{-d/2:.1f}" x2="{w/2:.1f}" y2="{d/2:.1f}" {st} stroke-width="10" stroke-dasharray="55,35"/>', f'<line x1="{w/2:.1f}" y1="{-d/2:.1f}" x2="{-w/2:.1f}" y2="{d/2:.1f}" {st} stroke-width="10" stroke-dasharray="55,35"/>', f'<line x1="{-w/2:.1f}" y1="{-d/2 + 35:.1f}" x2="{w/2:.1f}" y2="{-d/2 + 35:.1f}" {st} stroke-width="14"/>'])
         else:
@@ -261,38 +261,32 @@ def render_item_symbol(item: SceneItem, is_err: bool, sy, *, sx=None, overlay_mo
             parts.append(f'<rect x="{-w/2 + 35:.1f}" y="{-d/2 + 35:.1f}" width="{w - 70:.1f}" height="{d - 70:.1f}" fill="none" {st} stroke-width="10" stroke-dasharray="45,30"/>')
         else:
             bt, at, seats = min(160.0, d * 0.22), min(140.0, w * 0.12), (3 if w >= 1800.0 else (2 if w >= 1200.0 else 1))
-            parts.append(f'<polyline points="{-w/2 + at:.1f},{-d/2:.1f} {-w/2 + at:.1f},{d/2 - bt:.1f} {w/2 - at:.1f},{d/2 - bt:.1f} {w/2 - at:.1f},{-d/2:.1f}" fill="none" {st} stroke-width="14"/>')
-            parts.extend(f'<line x1="{-w/2 + at + (w - 2 * at) * (k / seats):.1f}" y1="{-d/2:.1f}" x2="{-w/2 + at + (w - 2 * at) * (k / seats):.1f}" y2="{d/2 - bt:.1f}" {st} stroke-width="10"/>' for k in range(1, seats))
+            parts.extend([f'<polyline points="{-w/2 + at:.1f},{-d/2:.1f} {-w/2 + at:.1f},{d/2 - bt:.1f} {w/2 - at:.1f},{d/2 - bt:.1f} {w/2 - at:.1f},{-d/2:.1f}" fill="none" {st} stroke-width="14"/>', *[f'<line x1="{-w/2 + at + (w - 2 * at) * (k / seats):.1f}" y1="{-d/2:.1f}" x2="{-w/2 + at + (w - 2 * at) * (k / seats):.1f}" y2="{d/2 - bt:.1f}" {st} stroke-width="10"/>' for k in range(1, seats)]])
     elif item.category == "chair":
         bt = min(85.0, d * 0.20)
-        parts.append(f'<rect x="{-w/2:.1f}" y="{-d/2:.1f}" width="{w:.1f}" height="{d:.1f}" rx="45" ry="45" fill="{fill}" fill-opacity="{fill_op}" {st} stroke-width="{sw}"/>')
-        parts.append(f'<path d="M {-w*0.42:.1f},{d/2 - bt:.1f} Q 0,{d/2 + bt*0.35:.1f} {w*0.42:.1f},{d/2 - bt:.1f}" fill="none" {st} stroke-width="18"/>')
+        parts.extend([f'<rect x="{-w/2:.1f}" y="{-d/2:.1f}" width="{w:.1f}" height="{d:.1f}" rx="45" ry="45" fill="{fill}" fill-opacity="{fill_op}" {st} stroke-width="{sw}"/>', f'<path d="M {-w*0.42:.1f},{d/2 - bt:.1f} Q 0,{d/2 + bt*0.35:.1f} {w*0.42:.1f},{d/2 - bt:.1f}" fill="none" {st} stroke-width="18"/>'])
     else:
         parts.append(box_rect)
         if sym == "screen" or "屏风" in item.name:
-            pts = " ".join(f"{-w/2 + 15 + (w - 30) * (k / 6):.1f},{-d*0.35 if k % 2 == 0 else d*0.35:.1f}" for k in range(7))
-            parts.append(f'<polyline points="{pts}" fill="none" {st} stroke-width="14"/>')
+            parts.append(f'<polyline points="{" ".join(f"{-w/2 + 15 + (w - 30) * (k / 6):.1f},{-d*0.35 if k % 2 == 0 else d*0.35:.1f}" for k in range(7))}" fill="none" {st} stroke-width="14"/>')
         elif sym == "fireplace" or "壁炉" in item.name:
             parts.append(f'<rect x="{-w*0.29:.1f}" y="{-d/2 + 12:.1f}" width="{w*0.58:.1f}" height="{max(40.0, d*0.35):.1f}" fill="none" {st} stroke-width="12"/>')
         elif sym == "elevator" or "电梯" in item.name:
             iw, idp = max(200.0, w - 160.0), max(200.0, d - 160.0)
-            parts.extend([f'<line x1="{-w/2:.1f}" y1="{-d/2:.1f}" x2="{w/2:.1f}" y2="{d/2:.1f}" {st} stroke-width="8" stroke-opacity="0.28" stroke-dasharray="45,35"/>', f'<line x1="{w/2:.1f}" y1="{-d/2:.1f}" x2="{-w/2:.1f}" y2="{d/2:.1f}" {st} stroke-width="8" stroke-opacity="0.28" stroke-dasharray="45,35"/>', f'<rect x="{-iw/2:.1f}" y="{-idp/2:.1f}" width="{iw:.1f}" height="{idp:.1f}" fill="none" {st} stroke-width="14"/>', f'<rect x="-400" y="{-d/2 - 12:.1f}" width="800" height="56" fill="#BAE6FD" {st} stroke-width="12"/>', f'<line x1="0" y1="{-d/2 - 12:.1f}" x2="0" y2="{-d/2 + 44:.1f}" {st} stroke-width="12"/>'])
+            parts.extend([f'<line x1="{-w/2:.1f}" y1="{-d/2:.1f}" x2="{w/2:.1f}" y2="{d/2:.1f}" stroke="{stroke}" stroke-width="8" stroke-opacity="0.28" stroke-dasharray="45,35"/>', f'<line x1="{w/2:.1f}" y1="{-d/2:.1f}" x2="{-w/2:.1f}" y2="{d/2:.1f}" stroke="{stroke}" stroke-width="8" stroke-opacity="0.28" stroke-dasharray="45,35"/>', f'<rect x="{-iw/2:.1f}" y="{-idp/2:.1f}" width="{iw:.1f}" height="{idp:.1f}" fill="none" {st} stroke-width="14"/>', f'<rect x="-400" y="{-d/2 - 12:.1f}" width="800" height="56" fill="#BAE6FD" {st} stroke-width="12"/>', f'<line x1="0" y1="{-d/2 - 12:.1f}" x2="0" y2="{-d/2 + 44:.1f}" {st} stroke-width="12"/>'])
         elif item.category != "table":
             arr_y, arr_hw = -d / 2.0 + min(130.0, d * 0.25), min(65.0, w * 0.18)
             parts.append(f'<polygon points="0,{-d/2 + 22:.1f} {-arr_hw:.1f},{arr_y:.1f} {arr_hw:.1f},{arr_y:.1f}" fill="{stroke}"/>')
 
-    hide_txt = ((sym in {"curtain", "sheer"} or "窗帘" in item.name or "纱帘" in item.name) and min(w, d) < 220.0) or (suppress_rect and max(w, d) <= 580.0 and ("转角" in item.name or "包角" in item.name))
-    narrow_sill = (sym == "sill" or any(k in item.name for k in ("飘窗", "窗台", "地台"))) and min(w, d) < 260.0
+    is_upper, is_low_base = (tf.z_mm >= 1150.0 and item.category == "cabinet"), (tf.z_mm < 1150.0 and item.category == "cabinet" and h <= 950.0)
+    hide_txt = ((sym in {"curtain", "sheer"} or "窗帘" in item.name or "纱帘" in item.name) and min(w, d) < 220.0) or (suppress_rect and max(w, d) <= 580.0 and ("转角" in item.name or "包角" in item.name)) or (is_upper and ("顶吊柜" in item.name or "封顶柜" in item.name))
+    one_line = ((sym == "sill" or any(k in item.name for k in ("飘窗", "窗台", "地台"))) and min(w, d) < 260.0) or is_upper or (is_low_base and min(w, d) < 330.0)
     if not hide_txt:
         local_trot = 90.0 if (item.shape != "circle" and d > w * 1.25) else 0.0
-        if 90.5 < ((-tf.rot_deg + local_trot) % 360.0) < 270.5:
-            local_trot += 180.0
-        tf_sz = min(125.0, max(68.0, min(max(w, d) / max(4.0, len(item.name) + 0.8), min(w, d) * 0.30)))
-        dim_txt = f"⌀{round(w)}" if item.shape == "circle" else f"{round(w)}x{round(d)}"
-        parts.extend([
-            f'<g transform="rotate({local_trot:.1f})">',
-            f'<text x="0" y="{tf_sz * 0.32 if narrow_sill else -tf_sz * 0.12:.1f}" fill="{name_col}" font-size="{tf_sz:.1f}" font-weight="bold" text-anchor="middle">{escape(item.name)}</text>',
-            *([f'<text x="0" y="{tf_sz * 0.98:.1f}" fill="{dim_col}" font-size="{tf_sz * 0.80:.1f}" text-anchor="middle">{dim_txt}</text>'] if not narrow_sill else []),
-            "</g>",
-        ])
+        local_trot += 180.0 if 90.5 < ((-tf.rot_deg + local_trot) % 360.0) < 270.5 else 0.0
+        cap_sz = 76.0 if is_upper else (88.0 if (is_low_base and min(w, d) < 330.0) else 125.0)
+        tf_sz = min(cap_sz, max(54.0 if one_line else 68.0, min(max(w, d) / max(4.0, len(item.name) + 0.8), min(w, d) * (0.24 if is_upper else 0.30))))
+        y_off, t_col = (d * 0.22 if is_upper else (-d * (0.22 if min(w, d) < 330.0 else 0.16) if is_low_base else 0.0)), (("#9A3412" if not overlay_mode else name_col) if is_upper else name_col)
+        lbl_txt, dim_txt = (f"吊:{item.name.replace('吊柜', '柜')}" if (is_upper and "吊" not in item.name[:2]) else item.name), (f"⌀{round(w)}" if item.shape == "circle" else f"{round(w)}x{round(d)}")
+        parts.extend([f'<g transform="translate(0.0,{y_off:.1f}) rotate({local_trot:.1f})"><text x="0" y="{tf_sz * 0.32 if one_line else -tf_sz * 0.12:.1f}" fill="{t_col}" font-size="{tf_sz:.1f}" font-weight="bold" text-anchor="middle">{escape(lbl_txt)}</text>', *([f'<text x="0" y="{tf_sz * 0.98:.1f}" fill="{dim_col}" font-size="{tf_sz * 0.80:.1f}" text-anchor="middle">{dim_txt}</text>'] if not one_line else []), "</g>"])
     return parts + ["</g>"]

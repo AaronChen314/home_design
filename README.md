@@ -54,6 +54,7 @@ uv run hd doctor
 
 ### 2. 空间解算、低上下文单房微调与前置双立面门禁
 - `hd solve-check <variants/v1/state.json> [--no-write]` — 对账承重红线，解算贴墙/转角/联动/台面吸附（`on_top_of`）/窗龛内嵌（`in_opening`）/自动齐边吊（`lod200.align_top`）与异形多边形木作（`polygon_mm`），执行平面净距与三维竖向规则体检（积灰缝、吊柜挡窗、立体穿插），刷新 `layout_2d.svg`/`.png` 并自动保存通过快照（`--no-write` 仅校验不落盘）
+- `hd schema [topic]` — 渐进式按需暴露数据契约（无参输出 8 大契约目录，传入 `base_shell` / `variant_state` / `placement` / `millwork_lod200` / `mep` / `underlay_audit` / `style_channels` / `quote_profile` 实时反射对应 Pydantic 字段签名与默认值，免除全量通读 `schema.py`）
 - `hd room-view <state.json> --room <room_id>` — 提取单房间 ~30 行紧凑切片（墙洞、边吊标高 `soffit_z_mm`、构件高程与单房碰撞诊断），降低 90% 上下文 Token 开销
 - `hd item-patch <state.json> --id <item_id> --set '<json>'` — 对单个 `SceneItem` 执行增量深合并修补（或新增构件）并自动触发 `solve-check` 闭环复验
 - `hd elevation-map <base/base_shell.json> -o <out_dir>` — 自动归并连续飘窗/弧窗并生成全屋层高与门窗离地/窗高/顶标高确认图 `elevation_markers.svg`/`.png`
@@ -66,7 +67,7 @@ uv run hd doctor
 - `hd asset-prep <source.glb|blend|obj|fbx> --id <name> --size W,D,H [--align-front <deg>] [--preserve-xy-aspect] [-o <assets_dir>]` — 对本地 3D 源文件执行同等净化、尺寸归零与四向预览生成
 
 ### 4. 白模先行四阶渲染套件与无头 Blender 引擎
-- `hd palettes [--project <project_dir>]` — 列出四大内置设计师风格色板（`old_money_emerald`、`french_cream`、`minimal_microcement`、`oriental_quiet_luxury`）及项目 `<project>/assets/palettes/*.json` 自定义色板
+- `hd palettes [--project <project_dir>]` — 列出零偏见七通道中性建筑基底（`neutral_studio`）、四套差异化内置风格基底（`minimal_microcement`、`oriental_quiet_luxury`、`french_cream`、`old_money_emerald`）及项目 `<project>/assets/palettes/*.json` 七通道（`wall/ceiling/floor/wood/stone/metal/fabric`）自定义色板
 - `hd render-suite <state.json> [--stage <clay|cutaway|pbr|both>] [--rooms <r1,r2>] [--samples 32] [--camera-style <auto|diagonal|axial|reverse|intimate|presentation>] [--angles-per-room <1|2|3>] [--script-only] [-o <renders_dir>]` — 零脚本多房间多角度自动化渲染套件（默认 `--stage pbr`、`--samples 32`、`--camera-style auto`、`--angles-per-room 1`，客户汇报成片推荐 `--samples 64 --camera-style presentation --angles-per-room 2` 输出「大场景严格水平正视 + 45° 长焦浅景深微距特写」）：支持 10 秒极速建筑素白模（`clay`）、每间房正反双向俯视去顶剖切白模（`cutaway`）及挂载 `AgX` 胶片色调映射、`2700K–2850K` 真实 `IES` 射灯/柜内扇形洗墙光斑、物理景深 `DOF`、物理 `Translucent` 透光纱帘、`650mm` 外偏窗户补光板、共享 4K PBR（含一体成型 `CounterMono_*` 无缝 L/U 石材台面、`ShaderNodeBevel` 与 `1.5~2.5mm` 实体倒角 / `2.0mm` 柜门工艺暗缝）与窗外 HDRI 的 Cycles GPU 光追成片（`pbr`）与 `suite_gallery.html` 画廊
 - `hd blender-build <state.json> -o <scene.blend> [--script-only]` — Shapely 2.5D Z-band 切洞 + 无头 Blender 全平层 LOD 200 建模
 - `hd blender-render <scene.blend> --resolved <resolved.json> [--view <room_id|birdseye>] [--angle <auto|diagonal|axial|reverse|intimate>] [--mode <draft|final>] [--script-only] -o <out.png>` — 单视角多风格防穿模两点透视相机定位与 Cycles GPU 补拍渲染（默认 `--view birdseye`、`--angle auto`、`--mode draft`）
@@ -81,7 +82,9 @@ uv run hd doctor
 
 ## 四、配套领域 Skills（`skills/`）
 
-- [`skills/homedesign-master`](skills/homedesign-master/SKILL.md) — 全平层七步标准作业流、低上下文单房微调、上海三档全案报价与四大硬性质量门禁总纲
+- [`skills/homedesign-master`](skills/homedesign-master/SKILL.md) — 全平层/复式七步标准作业流、**Skills 与 `hd schema` 渐进式按需暴露路由总纲**及四大硬性质量门禁
+- [`skills/reference-style-generalization`](skills/reference-style-generalization/SKILL.md) — **小红书 / Pinterest 参考美图「构造骨相 × 七通道材质 × 软装器型」三维解构、白模上画泛化与自由 `bpy` 造型真换血规范**
+- [`skills/spatial-design`](skills/spatial-design/SKILL.md)（附 [`room_playbook.md`](skills/spatial-design/references/room_playbook.md) 多解空间词典与 [`multifloor_and_villa.md`](skills/spatial-design/references/multifloor_and_villa.md)） — 国内平层/复式/别墅拆改骨架门禁、生活动线与**次卧 5 类弹性复合拓扑 / 大主卧 4 类进阶拓扑 / 去电视化沙龙厅多解布局规范**
 - [`skills/dwg-recognition`](skills/dwg-recognition/SKILL.md) — 非标 CAD 五大高频陷阱消歧、尺寸链对账与 1:1 底图/家具提取指南
 - [`skills/image-pdf-ingestion`](skills/image-pdf-ingestion/SKILL.md) — 手机拍照、彩图、PDF 与手绘量房草图的极薄预处理与直落 `BaseShell` 指南
 - [`skills/mep-rules`](skills/mep-rules/SKILL.md) — 国标水电回路划分、开关防装门后铁律、房间标配点位与 `VariantState.mep` 落盘指南
@@ -92,6 +95,9 @@ uv run hd doctor
 - [`skills/clay-first-pbr-staging`](skills/clay-first-pbr-staging/SKILL.md)（附深度工艺参数手册 [`photoreal_3d_craft.md`](skills/clay-first-pbr-staging/photoreal_3d_craft.md)） — **室内 3D 建模总纲：参数化硬装×高模软装分工、白模先行四阶工作流，以及硬装 `1.5~2.5mm` 倒角/`2mm` 柜门暗缝、4K 微观 PBR（手工釉面砖/`Sheen`/`Coat`）、`AgX` + 三级 `.ies` 光域网扇形洗墙与物理透光纱帘工程规范**
 - [`skills/presentation-shot-camera`](skills/presentation-shot-camera/SKILL.md) — **设计师客户汇报级 3D 分镜与机位摄影规范：大场景严格水平正视角（`0°/90°/180°/270°` + 退墙精确 `clip_start`）+ 小局部 45° 长焦浅景深（`f/3.0~3.5`）微距特写与 6 项审片红线**
 - [`skills/millwork-studio`](skills/millwork-studio/SKILL.md) — **独立单柜 LOD 350 木作深化工作台与人工可复核交付边界规范**
+- [`skills/custom-millwork-design`](skills/custom-millwork-design/SKILL.md) — **基于区间约束（Range-Based）与六类板件显式拓扑的全屋定制正向深化与精确板件块数核算规范**
+- [`skills/project-quotation`](skills/project-quotation/SKILL.md) — **标段开关解耦、工程损耗折算与上海三档全案硬装·主材·定制报价核验规范**
+- [`skills/plans-examiner`](skills/plans-examiner/SKILL.md) — **独立只读子 Agent 国标与可施工性盲审门禁规范**
 - [`skills/sketchup-export-preview`](skills/sketchup-export-preview/SKILL.md) — 6 大设计师图层 SketchUp 自动唤起、语义材质去重、5 图施工 CAD、报价级 BOM、上海三档全案报价工作台（`hd quote`）与 `hd bundle` 交付指南
 
 ---

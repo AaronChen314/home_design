@@ -12,43 +12,20 @@ WET_ROOM_HINTS = ("kit", "bath", "laundry", "pet", "din", "厨", "卫", "洗", "
 
 
 def _resolve_bay_heights(bays: list[dict[str, object]], avail_h: float) -> list[float]:
-    default_by_kind = {
-        "base_doors": 0.76,
-        "drawers": 0.72,
-        "open_niche": 0.54,
-        "appliance_slot": 0.58,
-        "upper_doors": 0.72,
-        "mirror_cabinet": 0.90,
-    }
-    raw: list[float | None] = [
-        (float(b["height_mm"]) / 1000.0) if b.get("height_mm") is not None else None  # type: ignore[arg-type]
-        for b in bays
-    ]
-    known_sum = sum(v for v in raw if v is not None)
-    n_none = sum(1 for v in raw if v is None)
-    rem = avail_h - known_sum
-    out: list[float] = []
+    default_by_kind = {"base_doors": 0.76, "drawers": 0.72, "open_niche": 0.54, "appliance_slot": 0.58, "upper_doors": 0.72, "mirror_cabinet": 0.90}
+    raw: list[float | None] = [(float(b["height_mm"]) / 1000.0) if b.get("height_mm") is not None else None for b in bays]  # type: ignore[arg-type]
+    known_sum, n_none = sum(v for v in raw if v is not None), sum(1 for v in raw if v is None)
+    rem, out = avail_h - known_sum, []
     for idx, val in enumerate(raw):
-        if val is not None:
-            out.append(max(0.10, val))
-        elif rem > 0.14 * n_none:
-            out.append(rem / n_none)
-        else:
-            kind = str(bays[idx].get("kind") or "base_doors")
-            out.append(default_by_kind.get(kind, 0.55))
+        out.append(max(0.10, val) if val is not None else ((rem / n_none) if rem > 0.14 * n_none else default_by_kind.get(str(bays[idx].get("kind") or "base_doors"), 0.55)))
     total = sum(out)
     if total > 1e-4 and (total > avail_h + 0.004 or (n_none > 0 and abs(total - avail_h) > 0.004)):
-        scale = avail_h / total
-        out = [max(0.08, v * scale) for v in out]
+        out = [max(0.08, v * (avail_h / total)) for v in out]
     return out
 
 
-def _build_niche_bay(
-    part, cyl, sub, idx: int, bay: dict[str, object], w: float, bay_d: float, ly_off: float, y_back: float, z0: float, bay_h: float
-) -> None:
-    app = str(bay.get("appliance") or "")
-    backlit = bool(bay.get("backlit", False))
-    stone_bs = bool(bay.get("stone_backsplash", False))
+def _build_niche_bay(part, cyl, sub, idx: int, bay: dict[str, object], w: float, bay_d: float, ly_off: float, y_back: float, z0: float, bay_h: float) -> None:
+    app, backlit, stone_bs = str(bay.get("appliance") or ""), bool(bay.get("backlit", False)), bool(bay.get("stone_backsplash", False))
     for sgn, stag in ((-1.0, "L"), (1.0, "R")):
         bevel_mesh_object(part(f"BayNicheSide{stag}_{idx}", sgn * (w / 2.0 - 0.011), ly_off, z0 + bay_h / 2.0, 0.022, bay_d, bay_h, "walnut"), width_m=0.0018)
         part(f"BayNicheLiner{stag}_{idx}", sgn * (w / 2.0 - 0.025), ly_off - 0.004, z0 + bay_h / 2.0, 0.008, max(0.04, bay_d - 0.012), max(0.06, bay_h - 0.036), "door")
@@ -62,23 +39,9 @@ def _build_niche_bay(
 
     z_rest, clear_h = z0 + 0.020, bay_h - 0.044
     if app == "coffee" and clear_h >= 0.20:
-        cx_cf = -w * 0.16 if w >= 0.80 else 0.0
         cw_m, cd_m, ch_m = min(0.26, w * 0.42), min(0.30, bay_d * 0.72), min(0.33, clear_h * 0.82)
-        if not sub(f"BayCoffee_{idx}", "om_coffee_maker", cx_cf, ly_off + 0.01, z_rest, cw_m, cd_m, ch_m):
-            part(f"BayCfBody_{idx}", cx_cf, ly_off - 0.02, z_rest + ch_m / 2.0, cw_m, cd_m * 0.75, ch_m, "dark_metal")
-            part(f"BayCfTray_{idx}", cx_cf, ly_off + cd_m * 0.28, z_rest + 0.012, cw_m * 0.92, cd_m * 0.34, 0.022, "brass")
-            cyl(f"BayCfGroup_{idx}", cx_cf, ly_off + cd_m * 0.22, z_rest + ch_m * 0.62, 0.028, 0.055, "brass")
-            cyl(f"BayCfCup_{idx}", cx_cf, ly_off + cd_m * 0.24, z_rest + 0.052, 0.024, 0.056, "ceramic")
-        if w >= 0.85 and not sub(f"BayNicheVs_{idx}", "om_vase_a", w * 0.24, ly_off, z_rest, 0.12, 0.12, min(0.20, clear_h * 0.65)):
-            cyl(f"BayNicheJar_{idx}", w * 0.24, ly_off, z_rest + 0.08, 0.044, 0.16, "ceramic")
-    elif clear_h >= 0.18 and w >= 0.28:
-        bh = min(0.21, clear_h * 0.72)
-        ok_bk = sub(f"BayBk_{idx}", "om_books_set_a" if idx % 2 == 0 else "om_books_set_b", -w * 0.18, ly_off, z_rest, min(0.24, w * 0.38), min(0.18, bay_d * 0.60), bh)
-        sub(f"BayVs_{idx}", "om_vase_a" if idx % 2 == 0 else "om_vase_b", w * 0.20, ly_off, z_rest, 0.12, 0.12, bh * 0.88)
-        if not ok_bk:
-            for bi, bsc in enumerate((0.92, 1.0, 0.86)):
-                part(f"BayBkP_{idx}_{bi}", -w * 0.20 + bi * 0.028, ly_off, z_rest + bh * bsc / 2.0, 0.025, min(0.17, bay_d * 0.58), bh * bsc, "fabric_white" if bi % 2 == 0 else "door")
-            cyl(f"BayVaseP_{idx}", w * 0.20, ly_off, z_rest + bh * 0.42, 0.046, bh * 0.84, "ceramic")
+        if not sub(f"BayCoffee_{idx}", "om_coffee_maker", 0.0, ly_off + 0.01, z_rest, cw_m, cd_m, ch_m):
+            part(f"BayCfBody_{idx}", 0.0, ly_off - 0.02, z_rest + ch_m / 2.0, cw_m, cd_m * 0.75, ch_m, "dark_metal")
 
 
 def _build_appliance_bay(
@@ -110,16 +73,7 @@ def _build_appliance_bay(
     bevel_mesh_object(part(f"BayAppPull_{idx}", 0.0, y_front + 0.018, z0 + 0.004 + win_h - 0.030, aw * 0.78, 0.018, 0.012, "brass"), width_m=0.0015)
 
 
-def build_stacked_bays_cabinet_3d(
-    part,
-    cyl,
-    sub,
-    bevel_door_fn,
-    item: dict[str, object],
-    w: float,
-    d: float,
-    h: float,
-) -> bool:
+def build_stacked_bays_cabinet_3d(part, cyl, sub, bevel_door_fn, item: dict[str, object], w: float, d: float, h: float) -> bool:
     """Build declarative bottom-to-top `lod200.bays` compartments; return `False` when `bays` is empty."""
     lod = item.get("lod200")
     bays = lod.get("bays") if isinstance(lod, dict) else None
@@ -209,3 +163,69 @@ def build_stacked_bays_cabinet_3d(
             part(f"BayMirHaloR_{idx}", w / 2.0 - 0.012, hy, zc_m, 0.010, 0.006, max(0.06, bay_h - 0.024), "led_warm")
         z_cur += bay_h
     return True
+
+
+_STAR5 = ((0.0, 0.13, 0.0), (0.1236, 0.0402, -1.2566), (0.0764, -0.1052, -2.5133), (-0.0764, -0.1052, -3.7699), (-0.1236, 0.0402, -5.0265))
+
+
+def build_seating_and_bed_3d(part, cyl, sub, cat: str, name_s: str, shape: str, w: float, d: float, h: float) -> bool:
+    """Build clean proportional residential beds, sofas & chairs when no explicit asset_id is bound."""
+    if cat == "bed":
+        part("BedPlinth", 0.0, 0.03, 0.04, w * 0.92, d * 0.88, 0.08, "dark_metal")
+        part("BedFrame", 0.0, 0.04, 0.19, w, d - 0.08, 0.22, "sofa")
+        hb_d = 0.095
+        part("Headboard", 0.0, -d / 2.0 + hb_d / 2.0, h / 2.0, w + 0.04, hb_d, h, "headboard")
+        for sgn, tag in ((-1.0, "L"), (1.0, "R")):
+            part(f"HeadPad_{tag}", sgn * (w * 0.24), -d / 2.0 + hb_d + 0.016, 0.30 + (h - 0.36) / 2.0, w * 0.45, 0.034, max(0.3, h - 0.38), "sofa")
+        mw, md, my = w * 0.91, d - hb_d - 0.06, hb_d / 2.0
+        part("Mattress", 0.0, my, 0.39, mw, md, 0.20, "fabric_white")
+        part("Duvet", 0.0, my + md * 0.12, 0.505, mw + 0.025, md * 0.72, 0.065, "sofa")
+        part("SheetCuff", 0.0, my - md * 0.22, 0.515, mw + 0.015, 0.22, 0.038, "fabric_white")
+        for sgn, tag in ((-1.0, "L"), (1.0, "R")):
+            part(f"Pillow_{tag}", sgn * (mw * 0.24), -d / 2.0 + hb_d + 0.22, 0.535, mw * 0.40, 0.30, 0.11, "fabric_white")
+        return True
+    if cat == "sofa":
+        arm_w, back_d, iw = min(0.16, w * 0.09), min(0.18, d * 0.20), max(0.35, w - min(0.16, w * 0.09) * 2.0)
+        for sx_s, sy_s in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+            cyl(f"SofaLeg_{sx_s}_{sy_s}", sx_s * (w / 2.0 - 0.08), sy_s * (d / 2.0 - 0.08), 0.055, 0.016, 0.11, "dark_metal")
+        part("SofaBase", 0.0, 0.0, 0.185, w, d, 0.15, "sofa")
+        part("SofaBack", 0.0, -d / 2.0 + back_d / 2.0, 0.11 + (h - 0.11) / 2.0, w, back_d, max(0.25, h - 0.11), "sofa")
+        for sgn, tag in ((-1.0, "L"), (1.0, "R")):
+            part(f"SofaArm_{tag}", sgn * (w / 2.0 - arm_w / 2.0), 0.03, 0.11 + (min(h * 0.78, 0.63) - 0.11) / 2.0, arm_w, d - 0.06, max(0.2, min(h * 0.78, 0.63) - 0.11), "sofa")
+        n_c = max(2, int(round(iw / 0.78)))
+        cw = (iw - 0.008 * (n_c - 1)) / n_c
+        for kc in range(n_c):
+            cx = -iw / 2.0 + cw / 2.0 + kc * (cw + 0.008)
+            part(f"MattressSeat_{kc}", cx, back_d / 2.0 + 0.01, 0.34, cw, d - back_d - 0.02, 0.16, "sofa")
+            part(f"PillowBack_{kc}", cx, -d / 2.0 + back_d + 0.08, 0.58, cw - 0.02, 0.16, max(0.22, h - 0.40), "fabric_white")
+        return True
+    if cat == "chair":
+        if "吧椅" in name_s and sub("Barstool", "om_barstool_boucle", 0.0, 0.0, 0.0, w, d, h): return True
+        if "转椅" in name_s:
+            cyl("SwivCol", 0.0, 0.0, 0.22, 0.024, 0.34, "dark_metal")
+            for ka, (sx_a, sy_a, ang) in enumerate(_STAR5): part(f"SwivStar_{ka}", sx_a, sy_a, 0.045, 0.032, 0.26, 0.028, "dark_metal", ang)
+            part("PillowSeat", 0.0, 0.02, 0.44, w * 0.84, d * 0.80, 0.075, "sofa")
+            part("SwivBack", 0.0, -d * 0.36, 0.46 + (h - 0.46) / 2.0, w * 0.78, 0.055, max(0.25, h - 0.48), "sofa")
+            for sgn, tag in ((-1.0, "L"), (1.0, "R")): part(f"SwivArm_{tag}", sgn * (w * 0.42), 0.02, 0.63, 0.045, d * 0.52, 0.030, "dark_metal")
+            return True
+        if shape == "circle" or any(k in name_s for k in ("坐墩", "梳妆凳", "琴凳", "换鞋凳")) or h <= 0.52:
+            if shape == "circle":
+                cyl("PoufBase", 0.0, 0.0, 0.03, w * 0.44, 0.06, "dark_metal")
+                cyl("PoufBody", 0.0, 0.0, 0.06 + (h - 0.06) / 2.0, w / 2.0, max(0.15, h - 0.06), "sofa")
+            else:
+                for sx_s, sy_s in ((-1, -1), (-1, 1), (1, -1), (1, 1)): part(f"BenchLeg_{sx_s}_{sy_s}", sx_s * (w / 2.0 - 0.04), sy_s * (d / 2.0 - 0.04), (h - 0.11) / 2.0, 0.036, 0.036, max(0.1, h - 0.11), "walnut")
+                part("PillowBench", 0.0, 0.0, h - 0.055, w, d, 0.11, "sofa")
+            return True
+        if max(w, d) >= 0.68:
+            for sx_s, sy_s in ((-1, -1), (-1, 1), (1, -1), (1, 1)): cyl(f"ArmLeg_{sx_s}_{sy_s}", sx_s * (w / 2.0 - 0.07), sy_s * (d / 2.0 - 0.07), 0.09, 0.016, 0.18, "walnut")
+            part("ArmBase", 0.0, 0.0, 0.24, w, d, 0.12, "sofa")
+            part("PillowSeat", 0.0, 0.05, 0.36, w - 0.20, d - 0.16, 0.13, "sofa")
+            part("ArmBack", 0.0, -d / 2.0 + 0.09, 0.26 + (h - 0.26) / 2.0, w, 0.16, max(0.25, h - 0.26), "sofa")
+            for sgn, tag in ((-1.0, "L"), (1.0, "R")): part(f"ArmSide_{tag}", sgn * (w / 2.0 - 0.055), 0.04, 0.43, 0.11, d - 0.10, 0.28, "sofa")
+            return True
+        if sub("DinChair", "om_chair_cognac", 0.0, 0.0, 0.0, w, d, h): return True
+        for sx_s, sy_s in ((-1, -1), (-1, 1), (1, -1), (1, 1)): cyl(f"ChLeg_{sx_s}_{sy_s}", sx_s * (w / 2.0 - 0.035), sy_s * (d / 2.0 - 0.035), 0.22, 0.015, 0.44, "walnut")
+        part("PillowSeat", 0.0, 0.02, 0.46, w * 0.94, d * 0.90, 0.055, "sofa")
+        part("ChBack", 0.0, -d / 2.0 + 0.03, h - 0.14, w * 0.92, 0.040, 0.24, "walnut")
+        return True
+    return False

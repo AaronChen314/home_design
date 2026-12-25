@@ -1,11 +1,10 @@
-"""Pure Blender (`bpy`) precision millwork: 2mm craft reveals, beveled doors, flutes & recessed sinks (stdlib only)."""
+"""Pure Blender (`bpy`) style-neutral parametric millwork & clean residential massing (stdlib only)."""
 
 from __future__ import annotations
 
 import math
 
 import bpy_bevel  # type: ignore[import-not-found]
-from bpy_bespoke import build_dual_oven_stack, build_tatami_suite_3d, build_wall_cabinet_3d, build_water_bar_tall  # type: ignore[import-not-found]
 from bpy_bevel import bevel_mesh_object  # type: ignore[import-not-found]
 
 DOOR_GAP_M = 0.002
@@ -58,30 +57,71 @@ def _bevel_door(part, tag: str, lx: float, ly: float, lz: float, dw: float, dh: 
         bevel_mesh_object(part(f"{tag}Pull", hx, ly + 0.014, lz + (dh * 0.30 if lz < 0.85 else -dh * 0.32), 0.011, 0.018, min(0.12, dh * 0.28), "brass"), width_m=0.0015, segments=2)
 
 
-def _slatted_door(part, cyl, tag: str, lx: float, ly: float, lz: float, dw: float, dh: float, mk: str = "door") -> None:
-    bevel_mesh_object(part(tag, lx, ly - 0.003, lz, dw, 0.014, dh, mk), width_m=0.0018, segments=2)
-    for r_tag, dz, rh in (("TopR", dh / 2 - 0.013, 0.024), ("BotR", -dh / 2 + 0.012, 0.022)):
-        bevel_mesh_object(part(f"{tag}{r_tag}", lx, ly + 0.005, lz + dz, dw, 0.010, rh, mk), width_m=0.0016, segments=2)
-    n_sl, step = max(4, int((dw - 0.016) / 0.022)), (dw - 0.016) / max(4, int((dw - 0.016) / 0.022))
-    for ks in range(n_sl):
-        cyl(f"{tag}Sl_{ks}", lx - dw / 2.0 + 0.008 + (ks + 0.5) * step, ly + 0.004, lz, step * 0.44, dh - 0.046, mk)
+def _build_wall_cabinet_3d(part, cnt: int, sym: str, w: float, d: float, h: float) -> None:
+    dw, carc_sy = max(0.08, (w - DOOR_GAP_M * (cnt + 1)) / cnt), max(0.05, d - 0.020)
+    hood_lift = 0.08 if sym == "hood_wall_cab" else 0.0
+    part("Carcass", 0.0, -0.010, (h + hood_lift) / 2.0, w, carc_sy, h - hood_lift, "walnut")
+    part("UnderLED", 0.0, d * 0.18, hood_lift + 0.004, max(0.08, w - 0.08), 0.012, 0.006, "led_warm")
+    if sym == "hood_wall_cab":
+        bevel_mesh_object(part("HoodVisor", 0.0, 0.035, 0.04, min(0.86, w * 0.70), d + 0.07, 0.038, "dark_metal"), width_m=0.002)
+    for k in range(cnt):
+        lx = -w / 2.0 + DOOR_GAP_M + dw / 2.0 + k * (dw + DOOR_GAP_M)
+        is_mid = sym == "hood_wall_cab" and (cnt <= 2 or 0 < k < cnt - 1)
+        z0_d = hood_lift if is_mid else 0.0
+        _bevel_door(part, f"WallDoor_{k}", lx, d / 2.0 - 0.010, z0_d + (h - z0_d) / 2.0, dw, h - z0_d - DOOR_GAP_M, k, cnt)
 
-
-def _populate_shelf_vignettes(part, cyl, sub, tag: str, cx: float, y0: float, sz_top: float, span_w: float, clear_h: float, seed: int) -> None:
-    if clear_h < 0.20 or span_w < 0.26: return
-    bh = min(0.22, clear_h * 0.74)
-    if seed % 3 == 0:
-        placed_any = sub(f"{tag}BkA", "om_books_set_a", cx - span_w * 0.20, y0, sz_top, min(0.26, span_w * 0.44), 0.18, bh)
-        sub(f"{tag}VsA", "om_vase_a", cx + span_w * 0.22, y0 + 0.01, sz_top, 0.13, 0.13, bh * 0.92)
-    elif seed % 3 == 1:
-        placed_any = sub(f"{tag}BkB", "om_books_set_b", cx - span_w * 0.20, y0 + 0.01, sz_top, min(0.23, span_w * 0.40), 0.18, min(0.085, bh * 0.42))
-        sub(f"{tag}VsB", "om_vase_b", cx + span_w * 0.20, y0, sz_top, 0.14, 0.14, bh * 0.84)
+def build_loose_furniture_3d(part, cyl, sub, cat: str, name_s: str, shape: str, w: float, d: float, h: float) -> None:
+    """Build clean proportional residential tables, desks, islands, TVs, mirrors & pianos."""
+    if "岛" in name_s:
+        part("IslToe", 0.0, 0.0, 0.042, w - 0.08, d - 0.08, 0.085, "dark_metal")
+        part("IslBody", 0.0, 0.0, 0.085 + (h - 0.121) / 2.0, w - 0.03, d - 0.03, max(0.2, h - 0.121), "walnut")
+        bevel_mesh_object(part("IslTop", 0.0, 0.0, h - 0.018, w + 0.02, d + 0.02, 0.036, "jade_marble"), width_m=0.0022, segments=2); return
+    if cat == "desk":
+        mk_d = "door" if "奶油" in name_s or "粉" in name_s else "walnut"
+        bevel_mesh_object(part("DeskTop", 0.0, 0.0, h - 0.019, w, d, 0.038, mk_d), width_m=0.0022, segments=2)
+        if "悬挑" not in name_s:
+            for sgn, tag in ((-1.0, "L"), (1.0, "R")): part(f"DeskLeg_{tag}", sgn * (w / 2.0 - 0.022), 0.0, (h - 0.038) / 2.0, 0.036, d - 0.04, h - 0.038, mk_d)
+            part("DeskModesty", 0.0, -d / 2.0 + 0.03, h - 0.22, max(0.1, w - 0.08), 0.020, 0.34, mk_d)
+        else:
+            part("DeskBox", 0.0, -0.012, h - 0.082, w - 0.008, max(0.08, d - 0.024), 0.126, mk_d)
+            part("DeskUnderLED", 0.0, -d * 0.22, h - 0.148, max(0.1, w - 0.10), 0.012, 0.006, "led_warm")
+        n_dw = max(2, int(round(w / 0.75)))
+        dw_w = (w - (0.008 if "悬挑" in name_s else 0.08) - DOOR_GAP_M * (n_dw + 1)) / n_dw
+        span_d = w - (0.008 if "悬挑" in name_s else 0.08)
+        for kd in range(n_dw):
+            dx = -span_d / 2.0 + DOOR_GAP_M + dw_w / 2.0 + kd * (dw_w + DOOR_GAP_M)
+            bevel_mesh_object(part(f"DeskDrw_{kd}", dx, d / 2.0 - 0.012, h - 0.086, max(0.08, dw_w), 0.018, 0.096, "door"), width_m=0.0020, segments=2)
+        return
+    if "电视" in name_s:
+        z_tv = 1.05 if h < 1.2 else 0.0
+        part("TVMount", 0.0, -d / 2.0 + 0.012, z_tv + h / 2.0, w * 0.45, 0.020, h * 0.45, "dark_metal")
+        bevel_mesh_object(part("TVScreen", 0.0, d / 2.0 - 0.014, z_tv + h / 2.0, w, 0.024, h, "dark_metal"), width_m=0.0020, segments=2); return
+    if "镜" in name_s:
+        bevel_mesh_object(part("MirFrame", 0.0, -0.004, h / 2.0, w, max(0.024, d * 0.6), h, "dark_metal"), width_m=0.0020)
+        part("MirFace", 0.0, 0.010, h / 2.0, max(0.1, w - 0.036), 0.008, max(0.1, h - 0.036), "mirror")
+        if "把杆" in name_s or "练舞" in name_s:
+            part("DanceBarre", 0.0, d / 2.0 + 0.12, 0.96, w * 0.92, 0.042, 0.042, "walnut")
+            for sgn, tag in ((-1.0, "L"), (1.0, "R")): part(f"BarreBrk_{tag}", sgn * (w * 0.36), d / 2.0 + 0.06, 0.96, 0.024, 0.12, 0.024, "dark_metal")
+        return
+    if "钢琴" in name_s:
+        part("PianoLow", 0.0, -0.05, 0.36, w, d * 0.72, 0.72, "dark_metal")
+        part("PianoUp", 0.0, -d / 2.0 + d * 0.32, 0.72 + (h - 0.72) / 2.0, w, d * 0.64, max(0.2, h - 0.72), "dark_metal")
+        bevel_mesh_object(part("PianoKeybed", 0.0, d * 0.12, 0.73, w - 0.04, d * 0.44, 0.075, "dark_metal"), width_m=0.0020)
+        part("PianoKeys", 0.0, d * 0.20, 0.772, w - 0.18, 0.15, 0.018, "fabric_white")
+        for sgn, tag in ((-1.0, "L"), (1.0, "R")): part(f"PianoLeg_{tag}", sgn * (w / 2.0 - 0.045), d / 2.0 - 0.045, 0.35, 0.042, 0.042, 0.70, "dark_metal")
+        return
+    if h <= 0.045: bevel_mesh_object(part("ZoneMat", 0.0, 0.0, 0.004, w, d, 0.008, "oak_floor"), width_m=0.0015); return
+    if shape == "circle":
+        r = w / 2.0
+        bevel_mesh_object(cyl("RoundTop", 0.0, 0.0, h - 0.019, r, 0.038, "jade_marble"), width_m=0.0020)
+        if "转盘" in name_s or w >= 1.35: cyl("LazySusan", 0.0, 0.0, h + 0.008, r * 0.56, 0.016, "jade_marble")
+        cyl("Pedestal", 0.0, 0.0, (h - 0.038) / 2.0, min(0.24, r * 0.34), max(0.1, h - 0.038), "walnut")
+        cyl("PedBase", 0.0, 0.0, 0.016, min(0.42, r * 0.52), 0.032, "dark_metal"); return
+    bevel_mesh_object(part("Top", 0.0, 0.0, h - 0.019, w, d, 0.038, "jade_marble" if h <= 0.48 else "walnut"), width_m=0.0022, segments=2)
+    if h <= 0.48: part("CoffeePlinth", 0.0, 0.0, (h - 0.038) / 2.0, w * 0.78, d * 0.74, max(0.08, h - 0.038), "walnut")
     else:
-        placed_any = sub(f"{tag}VsC", "om_vase_a", cx - span_w * 0.22, y0, sz_top, 0.12, 0.12, bh * 0.86)
-        sub(f"{tag}BkC", "om_books_set_a", cx + span_w * 0.18, y0, sz_top, min(0.24, span_w * 0.42), 0.18, bh * 0.94, math.pi)
-    if not placed_any:
-        for b_i, bsc in enumerate((0.94, 1.0, 0.88, 0.92)): part(f"{tag}Bk_{b_i}", cx - span_w * 0.22 + b_i * 0.028, y0, sz_top + bh * bsc / 2.0, 0.026, 0.18, bh * bsc, "fabric_white" if b_i % 2 == 0 else "door")
-        cyl(f"{tag}Vase", cx + span_w * 0.20, y0, sz_top + bh * 0.42, 0.050, bh * 0.84, "ceramic")
+        part("Apron", 0.0, 0.0, h - 0.058, max(0.1, w - 0.14), max(0.1, d - 0.14), 0.044, "walnut")
+        for sx_s, sy_s in ((-1, -1), (-1, 1), (1, -1), (1, 1)): part(f"Leg_{sx_s}_{sy_s}", sx_s * (w / 2.0 - 0.055), sy_s * (d / 2.0 - 0.055), max(0.1, h - 0.038) / 2.0, 0.048, 0.048, max(0.1, h - 0.038), "walnut")
 
 
 def build_shower_3d(part, cyl, sub, aid: str, sym: str, w: float, d: float, h: float) -> None:
@@ -137,11 +177,7 @@ def build_cabinet_3d(part, cyl, sub, item: dict[str, object], name_s: str, sym: 
     dw, pz_mm = max(0.05, (w - DOOR_GAP_M * (cnt + 1)) / cnt), float((item.get("computed_transform") or {}).get("z_mm", 0.0))  # type: ignore[union-attr]
 
     if sym in {"wall_cabinet", "hood_wall_cab", "study_wall_cab"} or pz_mm >= 1150.0:
-        return build_wall_cabinet_3d(part, cyl, sub, _bevel_door, _populate_shelf_vignettes, cnt, sym, w, d, h)
-    if sym == "tatami_wardrobe":
-        return build_tatami_suite_3d(part, cyl, sub, _bevel_door, _populate_shelf_vignettes, cnt, sym, w, d, h)
-    if "西厨" in name_s and h >= 2.0 and w >= 2.0:
-        return build_water_bar_tall(part, cyl, sub, _bevel_door, build_undermount_counter, _populate_shelf_vignettes, w, d, h, toe)
+        return _build_wall_cabinet_3d(part, cnt, sym, w, d, h)
 
     carc_sy = max(0.05, d - 0.020)
     if fstyle == "middle_open" and h >= 1.8:
@@ -149,30 +185,21 @@ def build_cabinet_3d(part, cyl, sub, item: dict[str, object], name_s: str, sym: 
         part("Toe", 0.0, -0.02, toe / 2.0, w, max(0.05, d - 0.04), toe, "dark_metal")
         bevel_mesh_object(part("TopCap", 0.0, 0.0, h - 0.012, w, d, 0.024, "walnut"), width_m=0.0020)
         part("Back", 0.0, -d / 2.0 + 0.01, toe + (ih - toe) / 2.0, w - 0.048, 0.02, ih - toe, "walnut")
-        for sgn in (-1.0, 1.0):
-            part(f"Side_{int(sgn)}", sgn * (w / 2.0 - 0.012), -0.010, toe + (ih - toe) / 2.0, 0.024, carc_sy, ih - toe, "walnut")
+        for sgn in (-1.0, 1.0): part(f"Side_{int(sgn)}", sgn * (w / 2.0 - 0.012), -0.010, toe + (ih - toe) / 2.0, 0.024, carc_sy, ih - toe, "walnut")
         tall_cols = 1 if (cnt >= 3 and w >= 1.15) else 0
         open_x0, open_w = -w / 2.0 + tall_cols * (dw + DOOR_GAP_M), w - tall_cols * (dw + DOOR_GAP_M)
         open_cx, z_low, z_high = open_x0 + open_w / 2.0, 0.85, min(h - 0.45, 1.58)
         if tall_cols:
             lx_t = -w / 2.0 + DOOR_GAP_M + dw / 2.0
-            part("TallBox", lx_t, -0.010, toe + (ih - toe) / 2.0, dw + DOOR_GAP_M, carc_sy, ih - toe, "walnut")
-            part("TallDiv", open_x0 + DOOR_GAP_M / 2.0, -0.010, toe + (ih - toe) / 2.0, 0.022, carc_sy, ih - toe, "walnut")
+            for t_n, tx, tw_b in (("TallBox", lx_t, dw + DOOR_GAP_M), ("TallDiv", open_x0 + DOOR_GAP_M / 2.0, 0.022)):
+                part(t_n, tx, -0.010, toe + (ih - toe) / 2.0, tw_b, carc_sy, ih - toe, "walnut")
             _bevel_door(part, "TallDoor", lx_t, d / 2.0 - 0.010, toe + (ih - toe) / 2.0, dw, ih - toe - DOOR_GAP_M, 0, 1)
         low_h, up_h = max(0.06, z_low - 0.012 - toe), max(0.06, ih - z_high - 0.012)
-        part("LowCarcass", open_cx, -0.010, toe + low_h / 2.0, max(0.05, open_w - 0.004), carc_sy, low_h, "walnut")
-        part("UpCarcass", open_cx, -0.010, z_high + 0.012 + up_h / 2.0, max(0.05, open_w - 0.004), carc_sy, up_h, "walnut")
-        for tag, sz_c in (("DeckLow", z_low), ("CubbyMid", (z_low + z_high) / 2.0), ("DeckHigh", z_high)):
+        for c_n, cz, ch_b in (("LowCarcass", toe + low_h / 2.0, low_h), ("UpCarcass", z_high + 0.012 + up_h / 2.0, up_h)):
+            part(c_n, open_cx, -0.010, cz, max(0.05, open_w - 0.004), carc_sy, ch_b, "walnut")
+        for tag, sz_c in (("DeckLow", z_low), ("DeckHigh", z_high)):
             bevel_mesh_object(part(tag, open_cx, 0.0, sz_c, max(0.05, open_w - 0.024), d - 0.02, 0.024, "walnut"), width_m=0.0020)
-            if tag in {"CubbyMid", "DeckHigh"}:
-                part(f"{tag}LED", open_cx, d * 0.22, sz_c - 0.014, max(0.05, open_w - 0.08), 0.012, 0.006, "led_warm")
-        n_cub = max(2, round(open_w / 0.42))
-        for kc in range(n_cub):
-            if kc > 0:
-                part(f"CubDiv_{kc}", open_x0 + kc * (open_w / n_cub), 0.0, (z_low + z_high) / 2.0, 0.022, d - 0.03, z_high - z_low - 0.024, "walnut")
-            cx_c = open_x0 + (kc + 0.5) * (open_w / n_cub)
-            if not sub(f"CubVs_{kc}", "om_vase_b" if kc % 2 == 0 else "om_vase_a", cx_c, 0.0, z_low + 0.012, 0.13, 0.13, 0.18):
-                cyl(f"CubJar_{kc}", cx_c, 0.0, z_low + 0.09, 0.048, 0.15, "ceramic")
+        part("DeckHighLED", open_cx, d * 0.22, z_high - 0.014, max(0.05, open_w - 0.08), 0.012, 0.006, "led_warm")
         for k in range(tall_cols, cnt):
             lxd = -w / 2.0 + DOOR_GAP_M + dw / 2.0 + k * (dw + DOOR_GAP_M)
             _bevel_door(part, f"LowDoor_{k}", lxd, d / 2.0 - 0.010, toe + low_h / 2.0, dw, low_h - DOOR_GAP_M, k, cnt)
@@ -180,66 +207,40 @@ def build_cabinet_3d(part, cyl, sub, item: dict[str, object], name_s: str, sym: 
         return
 
     if sym == "open_shelf" or fstyle == "open_shelf" or is_curio or "书柜" in name_s:
-        is_hero = (not is_curio) and ("主书柜" in name_s or w >= 1.8)
-        part("Toe", 0.0, -0.02, toe / 2.0, w, max(0.05, d - 0.04), toe, "brass")
-        base_dh = (0.56 if is_curio else 0.66) if h >= 1.6 else 0.0
+        part("Toe", 0.0, -0.02, toe / 2.0, w, max(0.05, d - 0.04), toe, "dark_metal")
+        base_dh = (0.58 if is_curio else 0.68) if h >= 1.6 else 0.0
         sh_z0 = toe + base_dh
-        if is_hero:
-            part("BackBase", 0.0, -d / 2.0 + 0.012, toe + base_dh / 2.0, w - 0.05, 0.018, max(0.08, base_dh), "walnut")
-            part("HeroMosaicPanel", 0.0, -d / 2.0 + 0.020, sh_z0 + (h - sh_z0) / 2.0, w - 0.08, 0.014, h - sh_z0 - 0.032, "pearl_mosaic")
-        else:
-            part("BackBase", 0.0, -d / 2.0 + 0.012, toe + (h - toe - 0.02) / 2.0, w - 0.04, 0.018, max(0.1, h - toe - 0.02), "walnut")
-        pil_t, pil_off, pil_r = ("Pilaster", 0.024, 0.040) if is_hero else ("OuterPil", 0.020, 0.032)
-        for sgn, tag in ((-1.0, "L"), (1.0, "R")):
-            cyl(f"{pil_t}{tag}", sgn * (w / 2.0 - pil_off), d / 2.0 - 0.010, h / 2.0, pil_r, h, "door")
-            part(f"Side_{int(sgn)}", sgn * (w / 2.0 - 0.014), 0.0, toe + (h - toe - 0.02) / 2.0, 0.028, d, max(0.1, h - toe - 0.02), "door" if is_hero else "walnut")
-
-        n_sh = 4 if is_hero else max(2, int((h - sh_z0) / (0.35 if is_curio else 0.38)))
+        part("BackBase", 0.0, -d / 2.0 + 0.010, toe + (h - toe - 0.02) / 2.0, w - 0.04, 0.018, max(0.1, h - toe - 0.02), "walnut")
+        for sgn in (-1.0, 1.0): part(f"Side_{int(sgn)}", sgn * (w / 2.0 - 0.012), 0.0, toe + (h - toe - 0.02) / 2.0, 0.024, d, max(0.1, h - toe - 0.02), "walnut")
+        n_sh, n_cols = max(2, int(round((h - sh_z0) / 0.36))), max(1, int(round(w / 0.78)))
         step_h = (h - sh_z0) / n_sh
+        for kc in range(1, n_cols):
+            part(f"VertDiv_{kc}", -w / 2.0 + kc * (w / n_cols), -0.008, sh_z0 + (h - sh_z0) / 2.0, 0.020, max(0.04, d - 0.024), max(0.1, h - sh_z0 - 0.024), "walnut")
         for k in range(n_sh + 1):
-            sz, is_glass_sh = min(h - 0.014, sh_z0 + k * step_h), (is_hero and 0 < k < n_sh)
-            sh_obj = part(f"Shelf_{k}", 0.0, 0.0, sz, w if k == n_sh else max(0.05, w - 0.06), max(0.04, d - (0.0 if k == n_sh else 0.03)), 0.010 if is_glass_sh else 0.028, "glass" if is_glass_sh else "walnut")
-            if k > 0:
-                part(f"ShLED_{k}", 0.0, d * 0.22 if not is_glass_sh else -d * 0.34, sz - 0.015, max(0.05, w - 0.12), 0.010, 0.006, "led_warm")
-            if is_glass_sh:
-                set_no_shadow(sh_obj)
-                for rz_off in (0.022, 0.042):
-                    part(f"Rail_{k}_{int(rz_off*1000)}", 0.0, d / 2.0 - 0.038, sz + rz_off, max(0.05, w - 0.09), 0.006, 0.006, "brass")
-                for px_f in (-0.38, -0.12, 0.12, 0.38):
-                    cyl(f"RPost_{k}_{int(px_f*100)}", w * px_f, d / 2.0 - 0.038, sz + 0.024, 0.004, 0.044, "brass")
-                _populate_shelf_vignettes(part, cyl, sub, f"HeroV_{k}", (0.24 if k % 2 == 0 else -0.24), -0.02, sz + 0.006, w * 0.56, step_h - 0.03, k)
-            else:
-                bevel_mesh_object(sh_obj, width_m=0.0020)
-                if k < n_sh and is_curio and w >= 0.65:
-                    for j, ox in enumerate((-w * 0.16, w * 0.20) if k % 2 == 0 else (-w * 0.22, w * 0.12)):
-                        part(f"CurioV_{k}_{j}", ox, 0.0, sh_z0 + (k + 0.5) * step_h, 0.022, max(0.04, d - 0.03), max(0.05, step_h - 0.028), "walnut")
-                if k < n_sh:
-                    _populate_shelf_vignettes(part, cyl, sub, f"CurPrp_{k}", 0.0, -0.01, sz + 0.015, w * 0.72, step_h - 0.04, k + 1)
+            sz = min(h - 0.012, sh_z0 + k * step_h)
+            bevel_mesh_object(part(f"Shelf_{k}", 0.0, 0.0, sz, w if k == n_sh else max(0.05, w - 0.048), max(0.04, d - (0.0 if k == n_sh else 0.02)), 0.024, "walnut"), width_m=0.0020)
+            if k > 0: part(f"ShLED_{k}", 0.0, d * 0.22, sz - 0.014, max(0.05, w - 0.09), 0.010, 0.006, "led_warm")
 
         if base_dh > 0.1:
-            part("BaseCarcass", 0.0, -0.010, toe + (base_dh - 0.014) / 2.0, max(0.05, w - 0.04), carc_sy, max(0.05, base_dh - 0.014), "walnut")
-            bevel_mesh_object(part("BaseLedge", 0.0, 0.008, sh_z0, w - 0.02, d + 0.014, 0.026, "walnut" if is_hero else "door"), width_m=0.0020)
+            part("BaseCarcass", 0.0, -0.010, toe + (base_dh - 0.012) / 2.0, max(0.05, w - 0.04), carc_sy, max(0.05, base_dh - 0.012), "walnut")
             for k in range(cnt):
                 lxd = -w / 2.0 + DOOR_GAP_M + dw / 2.0 + k * (dw + DOOR_GAP_M)
-                _slatted_door(part, cyl, f"SlatDoor_{k}", lxd, d / 2.0 - 0.010, toe + (base_dh - 0.014) / 2.0, dw, base_dh - 0.014 - DOOR_GAP_M, "walnut" if (is_hero and cnt >= 4 and (k == 0 or k == cnt - 1)) else "door")
+                _bevel_door(part, f"BaseDoor_{k}", lxd, d / 2.0 - 0.010, toe + (base_dh - 0.012) / 2.0, dw, base_dh - 0.012 - DOOR_GAP_M, k, cnt)
         return
 
     top_t, is_fused = (0.036 if h <= 1.15 else 0.0), (str(item.get("id", "")) in getattr(bpy_bevel, "FUSED_COUNTER_IDS", ()))
     bh, is_sink = max(0.08, h - top_t - toe), (sym == "sink_cabinet" or "水槽" in name_s or "洗护" in name_s)
     if is_fused and "bath" in str(item.get("room_id", "")) and h <= 1.0 and not is_sink:
-        ch_v, ys_f, kf = max(0.22, h - 0.08), -d / 2.0 + 0.016, 0
-        part("VanExtToe", 0.015, 0.002, 0.05, max(0.05, w - 0.03), d + 0.004, 0.10, "dark_metal")
-        part("VanExtLow", 0.008, 0.002, 0.10 + (ch_v - 0.10) / 2.0, max(0.05, w - 0.016), d + 0.004, ch_v - 0.10, "walnut")
-        while ys_f <= d / 2.0 - 0.012: cyl(f"VanExtFlute_{kf}", -w / 2.0 + 0.0165, ys_f, 0.10 + (ch_v - 0.10) / 2.0, 0.011, ch_v - 0.11, "walnut"); ys_f, kf = ys_f + 0.028, kf + 1
+        ch_v = max(0.22, h - 0.08)
+        part("VanExtToe", 0.0, -0.02, 0.05, max(0.05, w - 0.02), max(0.05, d - 0.04), 0.10, "dark_metal")
+        part("VanExtLow", 0.0, -0.010, 0.10 + (ch_v - 0.10) / 2.0, w, carc_sy, ch_v - 0.10, "walnut")
+        for k in range(cnt):
+            _bevel_door(part, f"VanExtDoor_{k}", -w / 2.0 + DOOR_GAP_M + dw / 2.0 + k * (dw + DOOR_GAP_M), d / 2.0 - 0.010, 0.10 + (ch_v - 0.10) / 2.0, dw, ch_v - 0.10 - DOOR_GAP_M, k, cnt)
         return
     part("Toe", 0.0, -0.02, toe / 2.0, w, max(0.05, d - 0.04), toe, "dark_metal")
     part("CarcassLow" if is_sink else "Carcass", 0.0, -0.010, toe + ((bh - 0.22) if is_sink else bh) / 2.0, w, carc_sy, max(0.08, bh - 0.22) if is_sink else bh, "walnut")
     if is_sink and d >= 0.30: part("SinkSeamBack", 0.0, d / 2.0 - 0.026, toe + bh - min(0.11, bh / 2.0), w, 0.012, min(0.22, bh), "walnut")
-    if "电器高柜" in name_s and h >= 2.0:
-        _bevel_door(part, "DoorLow", 0.0, d / 2.0 - 0.010, toe + (0.56 - toe) / 2.0, w - DOOR_GAP_M * 2, 0.56 - toe - DOOR_GAP_M, 0, 1)
-        z_top_ov = build_dual_oven_stack(part, cyl, sub, "KitApp", 0.0, d / 2.0 - 0.008, w - 0.004, d, z_bot=0.56)
-        _bevel_door(part, "DoorUp", 0.0, d / 2.0 - 0.010, (z_top_ov + DOOR_GAP_M + h) / 2.0, w - DOOR_GAP_M * 2, h - z_top_ov - DOOR_GAP_M * 2, 0, 1)
-    elif d >= 0.20:
+    if d >= 0.20:
         for k in range(cnt): _bevel_door(part, f"Door_{k}", -w / 2.0 + DOOR_GAP_M + dw / 2.0 + k * (dw + DOOR_GAP_M), d / 2.0 - 0.010, toe + bh / 2.0, dw, bh - DOOR_GAP_M, k, cnt, channel_pull=(str(item.get("category")) == "wardrobe"))
 
     is_wet_cab = is_sink or sym == "cooktop_cabinet" or any(k in str(item.get("room_id", "")) for k in ("kit", "laundry", "pet", "bath"))

@@ -1,6 +1,6 @@
 ---
 name: furniture-3d-assets
-description: 活动家具共享白名单库（`assets_library/`）毫秒级离线复用、开源 3D 模型库检索下载、毛发粒子与黑块/透明破面自动净化（`hygiene_report.json`）、`400×400` 四向正交朝向核验（`_quad_preview.png`）及定制柜分工规范。
+description: 活动家具共享白名单库（`assets_library/`）毫秒级离线复用、免费外部 3D 模型 MCP 与 CLI 工具矩阵（`3d-asset-server`、`blender-assets-mcp`、`sketchfab-mcp-server`、`blender-mcp`、`polydown`、`objaverse`、`gltf-transform`）、毛发粒子与黑块/透明破面自动净化（`hygiene_report.json`）、`400×400` 四向正交朝向核验（`_quad_preview.png`）及定制柜分工规范。
 ---
 
 # 活动家具 3D 资产库复用、自动净化与定制柜精描规范 (`furniture-3d-assets`)
@@ -12,8 +12,11 @@ description: 活动家具共享白名单库（`assets_library/`）毫秒级离�
 ## 一、双轨分工边界
 
 1. **活动家具、厨电、洁具、灯具与布艺绿植软装（严禁手绘几何方块，一律接入高模 `.blend` / `.glb` 真实 3D 资产）**：
-   - 包含：三人沙发、休闲单椅、茶几/边几、餐桌椅、软包双人床、褶皱蓬松床品套件（`om_bedding_set_plush`）、捏褶抱枕（`om_pillow_creased`）、滚边飘窗软垫（`om_bay_cushion_piped`）、床头柜、床尾凳、成品书桌/梳妆台、圆妆凳、燃气灶/水槽/冰箱、马桶/花洒、艺术吊灯/台灯/百褶壁灯（`om_wall_sconce_pleated`）、陶罐橄榄树（`om_plant_olive_pot`）、绣球花艺（`om_floral_vase_hydrangea`）、香氛器皿组合（`om_decor_bottles`）及画框等。
-   - **三级资产获取优先级**：① 优先直调仓库共享白名单库 `assets_library/`（41 件预验资产，加载器自动零拷贝回退 `<repo_root>/assets_library/` 并优先加载原生 `_norm.blend` 后回退 `_norm.glb`）；② 褶皱布艺、床品、坐垫、植物花艺与定制装饰灯具通过 [scripts/build_soft_assets.py](../../scripts/build_soft_assets.py) 走无头 Blender 布料物理模拟/细分高模生成入库；③ 新品类成品家具检索外部免鉴权开源库（BlenderKit Free + Poly Haven CC0）。
+   - 包含：沙发、单椅、茶几/边几、餐桌椅、床具与褶皱床品套件、抱枕、床头柜、床尾凳、成品书桌/梳妆台、燃气灶/水槽/冰箱、马桶/龙头/花洒、吊灯/落地灯/台灯/壁灯、室内盆栽绿植、花艺器皿与桌面摆件等。
+   - **资产获取「还原度第一、同还原度本地优先」原则**：
+     - 所有活动家具、灯具、摆件、绿植及 PBR/HDRI 的选型以**目标方案或参考实景的造型、比例与质感还原度**为最高准则，本地共享白名单库 `assets_library/` 与外部网络 3D 资产库（`3d-assets`、`blender-assets`、`blender-mcp`、BlenderKit、Poly Haven、Sketchfab 等）均可自由检索选用；
+     - **两边都有（本地与网络资产在造型与还原度上同等匹配）时，优先使用本地 `assets_library/`** 以免除重复下载；
+     - **当本地库虽有同类家具（如已有某款餐椅/书桌椅）但造型风格与参考方案不符时，必须主动联网搜索、比对候选缩略图并拉取高还原度网络模型**（绝不可拿风格不符的本地资产凑数或手写简陋几何体顶替）。
    - **复合资产子网格去重防叠面铁律**：当在成品床架 `.glb`（如 `om_bed_nw_walnut`）上方叠放独立高模褶皱床品套件（`om_bedding_set_plush`）时，必须在装配阶段剥离床架内置的简陋平板床垫与硬块枕头面片，严防两层床垫共面 Z-Fighting 黑斑。
 2. **定制柜体与建筑硬装（按毫米尺度参数化精描）**：
    - 包含：通顶书柜、多宝博古柜、西厨水吧高柜、嵌入式厨电高柜、通顶衣柜、榻榻米及连接柜、定制台下盆浴室柜、淋浴房隔断、大理石壁炉、木格栅背景墙、飘窗石/坐垫、半开微透纱帘与垂褶布帘。
@@ -39,11 +42,11 @@ uv run python scripts/build_soft_assets.py
 # 4. 将新项目中经过四向预览验证的优质外部模型沉淀回共享白名单库
 hd asset-library register --asset-dir <project>/assets/<new_id> --category chair --tags "verified,old_money,chair" --notes "说明"
 ```
-> **铁律**：凡 `hd asset-library list` 已命中的常规品类，直接执行 `hd asset-library use` 复用，严禁舍近求远重新联网盲搜下载。
+> **选型准则（还原度优先，同还原度本地优先）**：先同时评估 `assets_library/` 本地资产与外部网络库（`3d-assets` / `blender-assets` / `blender-mcp`）候选模型对目标设计方案的造型匹配度；若本地与网络两边都有高度匹配的款式，优先选用本地资产；若网络模型造型还原度明显更高，果断下载网络模型并经 `hd asset-prep` 归一化后使用（优质通用款可再沉淀回本地库）。
 
 ---
 
-## 三、外部新资产接入与自动净化四步流（仅白名单库未命中时）
+## 三、外部高还原度资产检索与自动净化四步流（本地无高还原匹配款时）
 
 1. **按品类与风格关键词检索外部候选模型**：
    ```bash
@@ -74,3 +77,51 @@ hd asset-library register --asset-dir <project>/assets/<new_id> --category chair
 
 4. **绑定 `state.json` 并一键装配**：
    - 在 `variants/<v>/state.json` 对应 `SceneItem` 上设置 `"asset_id": "<asset_id>"`，运行 `hd render-suite` 与 `hd export --format all` 即可通过共享网格实例高速装配并自动分流至 SketchUp `05_活动家具_Loose_Furniture` 或 `06_灯具五金软装_Fixtures_Decor` 图层（详见 [sketchup-export-preview](../sketchup-export-preview/SKILL.md)）。
+
+---
+
+## 四、免费外部 3D 模型 MCP 与 CLI 工具矩阵（扩展检索、批量拉取与瘦身）
+
+当内置 `hd asset-search` 无法满足特定风格或需要跨平台聚合检索、批量扩充本地资产库时，优先使用以下已预装/已配置的免费 MCP 与 CLI 工具链。
+
+### 1. MCP 服务矩阵（全局配置位于 `~/.gemini/config/mcp_config.json`）
+
+| MCP 名称 | 来源仓库 | 核心能力与适用场景 | 费用与鉴权 |
+| :--- | :--- | :--- | :--- |
+| `3d-assets` | `arielshad/3d-asset-server` | **首选全能聚合**：并行检索 28+ 免费 3D 源（Poly Haven、BlenderKit 等），明确标注 CC0/CC-BY 协议，支持直接下载 `.glb/.gltf` 与 PBR/HDRI 到本地目录（亦支持远端免装端点 `https://3d.shep.bot/mcp`） | 完全免费、零 Key |
+| `blender-assets` | `TimotheFCN/blender-assets-mcp` | **零门槛白嫖**：专注 Poly Haven + ambientCG + BlenderKit 免费区，自动过滤付费锁定资产 | 完全免费、零 Key |
+| `sketchfab` | `gregkop/sketchfab-mcp-server` | **家具品类最全**：检索并下载 Sketchfab 免费 `.glb/.gltf/.usdz`，适合现代沙发、灯具、洁具、小众软装 | 免费注册填 `SKETCHFAB_API_KEY` |
+| `blender-mcp` | `ahujasid/mcp-for-blender` | **实时交互式建模**：配合 Blender 插件将 Poly Haven / Sketchfab 模型直接拉入当前 Blender 视口摆放编辑 | 开源免费（需启用 Blender 插件） |
+
+> **本地源码与可执行位置**：
+> - Python MCP（`uv tool install`）：`~/.local/bin/blender-assets-mcp`、`~/.local/bin/blender-mcp`
+> - Node.js MCP：`~/.local/share/mcp-servers/3d-asset-server/dist/cli.js`、`~/.local/share/mcp-servers/sketchfab-mcp-server/build/index.js`
+> - 若需启用 `sketchfab` MCP，只需在 `~/.gemini/config/mcp_config.json` 的 `sketchfab.env.SKETCHFAB_API_KEY` 中填入免费注册获取的 Sketchfab API Token。
+
+### 2. 命令行 CLI 与 Python 工具箱
+
+```bash
+# 1. 多源聚合命令行搜索免费 3D 模型（arielshad/3d-asset-server）
+3d-asset-server search "modern armchair" --type model --free --limit 10
+
+# 2. 批量拉取 Poly Haven 全站 CC0 3D 模型 / 2K PBR 材质 / HDRI（polydown）
+polydown models -s 2k -mf gltf
+polydown textures -s 2k
+polydown hdris -s 2k
+
+# 3. 超大开源 3D 数据集按标签兜底筛选下载 .glb（objaverse，托管于 Hugging Face）
+uv run --with objaverse python -c "import objaverse; uids = objaverse.load_uids()[:3]; print(objaverse.download_objects(uids=uids))"
+
+# 4. 下载后大体积 .glb 网格 Draco 压缩 + 贴图 WebP 瘦身（@gltf-transform/cli）
+gltf-transform optimize raw_furniture.glb opt_furniture.glb --compress draco --texture-compress webp
+```
+
+### 3. 外部模型与 HDRI 接入流水线门禁（必做）
+
+通过上述 MCP 或 CLI 获取的任何外部模型（`.glb` / `.gltf` / `.blend` / `.fbx` / `.obj`）或环境贴图（`.hdr` / `.exr`），**严禁未经核验直接盲挂入场景**，必须按以下顺序过检：
+
+1. **联网下载落盘路径规范**：调用 MCP 下载工具时优先使用支持显式传入工作区目标目录的接口（如 `3d-assets:download_asset` 并传 `dest_dir="<project>/assets/online_cache"`），避免文件落入沙箱外系统缓存目录（如 `~/.xdg/cache`）导致无头 Blender 脚本读取失败；
+2. **可选瘦身**：模型体积 `> 15 MB` 时先跑 `gltf-transform optimize` 压缩网格与贴图；
+3. **归一化、顶点包围盒对齐与自动净化**：执行 `hd asset-prep <file> --id <asset_id> --size W,D,H --align-front <0|90|180|270> [--preserve-xy-aspect] -o <project>/assets`（或在自定义深化脚本中基于 `mesh.vertices` 实测顶点坐标做旋转后尺寸归一化，严禁读取未刷新的 `obj.bound_box`）；
+4. **四向朝向与 HDRI 缩略图肉眼验真**：家具模型必查 `<asset_id>_quad_preview.png`（确认 `+Y` 正面、`Z=0` 贴地无悬空）与 `hygiene_report.json`；**任何 `.hdr` / `.exr` 环境贴图挂入 `World` 前必须先渲染一张缩略 PNG 肉眼验真（确认为真实摄影全景而非纯灰/条纹假占位文件）**；
+5. **沉淀复用**：验证通过的通用优质家具，运行 `hd asset-library register --asset-dir <project>/assets/<asset_id> --category <cat> --tags "verified,..."` 收入共享白名单库 `assets_library/`。

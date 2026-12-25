@@ -63,9 +63,9 @@ def build_group_context(data: dict[str, object] | None, item_ids: list[str] | No
             items[iid] = it
             if sym in {"curtain", "sheer"} or "窗帘" in nm or "纱帘" in nm:
                 dc_set.add(iid)
-            elif sym in {"shower_3panel", "shower_l", "shower_arc"} or (cat == "sanitary" and ("马桶" in nm or "淋浴" in nm or it.get("asset_id"))):
+            elif sym in {"shower_3panel", "shower_l", "shower_arc", "bathtub"} or (cat == "sanitary" and ("马桶" in nm or "淋浴" in nm or "浴缸" in nm or it.get("asset_id"))):
                 san_set.add(iid)
-            elif cat in {"wardrobe", "cabinet", "sanitary"} or it.get("lod200") is not None or sym in MILLWORK_SYMS:
+            elif cat in {"wardrobe", "cabinet", "sanitary"} or it.get("lod200") is not None or sym in MILLWORK_SYMS or (cat == "table" and "岛" in nm):
                 mw_set.add(iid)
         hs = data.get("hardscape")
         if isinstance(hs, dict):
@@ -171,7 +171,7 @@ def classify_scene_object(obj_name: str, ctx: dict[str, object]) -> tuple[list[s
     if obj_name.startswith(("Obs_Door", "Obs_DrRos", "Obs_DrLev")):
         oid = _match_suffix_id(obj_name, oids) or obj_name.split("_")[-1]
         return ([CAT_WALL, "04_室内门总成_Doors", f"Door_{oid}"], "02c_门窗隔断_Openings")
-    if obj_name.startswith(("Obs_Head_", "Obs_Jamb", "Obs_PartGlass_", "Obs_Grid")):
+    if obj_name.startswith(("Obs_Head_", "Obs_Jamb", "Obs_PartGlass_", "Obs_Grid", "Obs_Slide")):
         oid = _match_suffix_id(obj_name, oids) or obj_name.split("_")[-1]
         return ([CAT_WALL, "05_玻璃移门隔断_Partitions", f"Partition_{oid}"], "02c_门窗隔断_Openings")
 
@@ -215,20 +215,26 @@ def classify_scene_object(obj_name: str, ctx: dict[str, object]) -> tuple[list[s
 
 
 def organize_blend_collections_and_tags(data: dict[str, object]) -> int:
-    """Stamp `hd_group_path`/`hd_skp_tag` on all scene meshes and organize 2-level Blender Collections."""
+    """Stamp `hd_group_path`/`hd_skp_tag` on all scene meshes and organize 3-level nested Blender Collections."""
     ctx = build_group_context(data)
     root_col = bpy.context.scene.collection
     col_cache: dict[tuple[str, ...], object] = {}
 
-    def _ensure_col(path_pair: tuple[str, ...]):
-        if path_pair in col_cache:
-            return col_cache[path_pair]
-        parent = root_col if len(path_pair) == 1 else _ensure_col(path_pair[:-1])
-        cname = path_pair[0] if len(path_pair) == 1 else f"{path_pair[0][:2]}_{path_pair[-1]}"
+    def _ensure_col(path_seq: tuple[str, ...]):
+        if path_seq in col_cache:
+            return col_cache[path_seq]
+        parent = root_col if len(path_seq) == 1 else _ensure_col(path_seq[:-1])
+        if len(path_seq) == 1:
+            cname = path_seq[0]
+        elif len(path_seq) == 2:
+            cname = f"{path_seq[0][:2]}_{path_seq[1]}"
+        else:
+            r_short = path_seq[1].replace("Room_", "")[:16]
+            cname = f"{path_seq[0][:2]}_{r_short}_{path_seq[2]}"[:62]
         col = bpy.data.collections.get(cname) or bpy.data.collections.new(cname)
         if col.name not in parent.children:  # type: ignore[attr-defined]
             parent.children.link(col)  # type: ignore[attr-defined]
-        col_cache[path_pair] = col
+        col_cache[path_seq] = col
         return col
 
     tagged = 0
@@ -238,7 +244,7 @@ def organize_blend_collections_and_tags(data: dict[str, object]) -> int:
         gpath, skp_tag = classify_scene_object(obj.name, ctx)
         obj["hd_group_path"] = json.dumps(gpath, ensure_ascii=False)
         obj["hd_skp_tag"] = skp_tag
-        target_col = _ensure_col(tuple(gpath[:2]))
+        target_col = _ensure_col(tuple(gpath[:3]))
         if obj.name not in target_col.objects:  # type: ignore[attr-defined]
             target_col.objects.link(obj)  # type: ignore[attr-defined]
         for old_c in list(obj.users_collection):

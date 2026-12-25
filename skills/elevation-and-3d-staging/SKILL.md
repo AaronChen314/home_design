@@ -27,17 +27,18 @@ description: 原始 CAD 标高/梁线自动提取（`elevation_hints`）、3D �
      - 卫生间高窗（兼顾隐私与排风）：`1100 mm`。
 3. **3D 前置双立面可视化门禁**：
    - **门窗标高门禁**：运行 `hd elevation-map base/base_shell.json -o base/` 生成 `base/elevation_markers.png`（自动归并连续飘窗/弧窗并标注 `离地 / 窗高 / 顶标高`），目视自检标注无重叠并请用户确认；
-   - **木作立面防漏门禁**：运行 `hd millwork-elevations variants/<v>/state.json -o variants/<v>/elevations/`，确认定制高柜齐平边吊 `SOFFIT`、厨房/书房顶部吊柜与卫生间镜柜无遗漏（单柜板件深化详见 [millwork-studio](../millwork-studio/SKILL.md)）。
+   - **木作立面防漏门禁**：运行 `hd millwork-elevations variants/<v>/state.json -o variants/<v>/elevations/`，重点核验柜体立面完整性（注：以下 ①② 为**无视觉参考图时的自主设计默认标准**；若有参考效果图/VR 输入则严格按实景与 [custom-millwork-design](../custom-millwork-design/SKILL.md) 还原）：① **客厅默认满墙通顶收纳**（无参考图时采用 `2400~2610mm` 通顶一体高柜并带 `middle_open` 电视留空龛）；② **卧室严格区分床尾半高矮柜与斗柜**（正对床尾为 `750~820mm` 横向多门半高矮柜，斗柜为 `960~1150mm` 单列横抽四/五斗柜 `一列横抽` 且高于床尾半高柜）；③ **厨房实墙面地柜 + 吊柜成套齐备**（所有非外窗实墙地柜上方均配齐 `z_mm = 1550~1600mm` 的 `wall_cabinet` / `hood_wall_cab` 吊柜及冰箱顶柜，顶齐边吊或统一顶线，且不遮挡外窗、卫生间镜柜无遗漏；单柜板件深化详见 [millwork-studio](../millwork-studio/SKILL.md)）。
 
 ---
 
 ## 二、阶段二：声明式风格色板（`hd palettes`）与多房间渲染套件（`hd render-suite`）
 
-1. **查询与选定声明式色彩材质主题（`hd palettes`）**：
+1. **查询与选定七通道材质基底（`hd palettes` & `hd schema style_channels`）**：
    ```bash
    hd palettes --project <project_dir>
+   hd schema style_channels
    ```
-   - 支持四大内置设计师色板：`old_money_emerald`（老钱风冷翡翠奢石×烟熏胡桃，`3500K`）、`french_cream`（法式奶油轻奢，`3300K`）、`minimal_microcement`（现代微水泥极简，`3800K`）、`oriental_quiet_luxury`（宋式东方静奢，`3000K`），以及 `<project>/assets/palettes/<name>.json` 项目自定义色板。
+   - 内置零偏见中性建筑基底 **`neutral_studio`**（墙/顶/地/木/石/金/布 7 通道解耦、零老钱纹样污染）及四套差异化基底（`minimal_microcement`、`oriental_quiet_luxury`、`french_cream`、`old_money_emerald`），支持在 `<project>/assets/palettes/<name>.json` 中用 `"channels": {...}` 声明七通道参数；若有小红书/Pinterest 参考图，优先按 [reference-style-generalization](../reference-style-generalization/SKILL.md) 执行构造+材质+软装真换血泛化。
 2. **零脚本多房间白模先行与光追套件（`hd render-suite`）**：
      - 完整四阶递进法、四大照片级工程支柱与数值速查表详见 [clay-first-pbr-staging](../clay-first-pbr-staging/SKILL.md) 及 [photoreal_3d_craft.md](../clay-first-pbr-staging/photoreal_3d_craft.md)（高模 `.blend/.glb` 软装资产复用详见 [furniture-3d-assets](../furniture-3d-assets/SKILL.md)）：
        ```bash
@@ -53,7 +54,7 @@ description: 原始 CAD 标高/梁线自动提取（`elevation_hints`）、3D �
        hd render-suite variants/<v>/state.json --stage pbr --samples 64 -o variants/<v>/renders_pbr/
        hd render-suite variants/<v>/state.json --stage pbr --camera-style diagonal --angles-per-room 2 --samples 64 -o variants/<v>/renders_multi_angle_pbr/
        ```
-     - `hd render-suite` 会自动构建 `scene.blend`（含 `1.5~2.5mm` 硬装圆角倒角、一体成型 `CounterMono_*` 无缝 L/U 台面、`2.0mm` 柜门工艺暗缝与 `assets_library/` 原生 `.blend/.glb` 高模软装回退装配）、按 `--camera-style` 与 `--angles-per-room` 计算 `>=55°` 方位角分离的多角度防穿模两点透视机位、沿外窗外法线朝室外偏移 `650mm` 布置隐形窗户补光板（Window Portals）、自动布设天花与书柜/壁龛三级 `2700K~2850K` `.ies` 光域网，并挂载共享 `textures_library/` **4K/3K 微观法线/粗糙度贴图**、物理 `Translucent` 透光纱帘、`AgX` 胶片色调与 `sunny_park_2k.hdr` 实景阳光外景。
+     - `hd render-suite` 会自动构建干净中性的空间布局基底模型 `scene.blend`（含 `1.5~2.5mm` 硬装圆角倒角、一体成型 `CounterMono_*` 无缝 L/U 台面、`2.0mm` 柜门工艺暗缝与高还原度 `.blend/.glb` 软装资产装配；当重点空间需对照场景参考图/VR 精细化还原时，转由项目变体目录下的自适应 `bpy` 脚本深化）、按 `--camera-style` 与 `--angles-per-room` 计算防穿模两点透视机位、沿外窗外法线朝室外偏移 `650mm` 布置隐形窗户补光板（Window Portals），并在 `World` 节点挂载**做法 A 双路解耦实景 4K HDRI（`residential_garden_4k.hdr`，零室外 3D 假建筑与树木）**。
 3. **底层单图精细补拍（按需使用）**：
    - 当仅需单独重建 `.blend` 或针对某单一视角/风格（`--angle <auto|diagonal|axial|reverse|intimate>`）微调采样补拍时，仍可直接调用 `hd blender-build <state.json> -o scene.blend` 与 `hd blender-render <scene.blend> --resolved <resolved.json> --view <room_id|birdseye> --angle diagonal --mode <draft|final> -o <out.png>`。
    - 每次渲染完成后必须逐张目视审片，确认无窗帘过曝条纹、无共面 Z-Fighting 黑斑、无镜头贴墙遮挡后再交付。

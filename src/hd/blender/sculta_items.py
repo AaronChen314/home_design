@@ -122,14 +122,24 @@ def compile_item_clay_parts(it: SceneItem, rlbl: str) -> list[ClayBoxPart]:
                 sz_k = toe + 22.0 + (body_h - 44.0) * k / (n_sh + 1)
                 _box(f"Carcass_Shelf_{k}", 0.0, -10.0, sz_k, max(80.0, w - 40.0), max(40.0, d - 32.0), 20.0, "carcass", gp_c, "04a_木作柜体骨架_Carcass", bev=0.5)
         elif sym not in {"feature_wall", "sill"}:
-            dw = max(60.0, (w - 2.0 * (cnt + 1)) / cnt)
-            for k in range(cnt):
-                lx = -w / 2.0 + 2.0 + dw / 2.0 + k * (dw + 2.0)
-                if fstyle == "middle_open" and h >= 1800.0:
-                    _box(f"Door_Low_{k}", lx, d / 2.0 - 9.0, toe + (870.0 - toe) / 2.0, dw, door_t, max(80.0, 868.0 - toe), "fronts", gp_d, "04b_木作门板抽面_Doors")
-                    _box(f"Door_Up_{k}", lx, d / 2.0 - 9.0, 1490.0 + (h - 1490.0) / 2.0, dw, door_t, max(80.0, h - 1492.0), "fronts", gp_d, "04b_木作门板抽面_Doors")
-                else:
-                    _box(f"Door_{k}", lx, d / 2.0 - 9.0, toe + body_h / 2.0, dw, door_t, max(60.0, body_h - 4.0), "fronts", gp_d, "04b_木作门板抽面_Doors")
+            bays = list(lod.bays) if (lod and lod.bays) else []
+            if ("斗柜" in nm) or (bool(bays) and all(b.kind == "drawers" for b in bays) and (lod is not None and lod.door_count == 1)):
+                n_drw = len(bays) if len(bays) >= 3 else max(4, min(6, round(body_h / 200.0)))
+                d_gap, dw = 8.0, max(60.0, w - 6.0)
+                dh = max(45.0, (body_h - d_gap * (n_drw + 1)) / n_drw)
+                for k in range(n_drw):
+                    lz = toe + d_gap + dh / 2.0 + k * (dh + d_gap)
+                    _box(f"Drawer_{k}", 0.0, d / 2.0 - 8.0, lz, dw, door_t + 2.0, dh, "fronts", gp_d, "04b_木作门板抽面_Doors", bev=2.5)
+                    _box(f"Drawer_Pull_{k}", 0.0, d / 2.0 + 6.0, lz + dh * 0.14, min(220.0, dw * 0.28), 10.0, 12.0, "frame", gp_d, "04b_木作门板抽面_Doors", bev=0.0)
+            else:
+                dw = max(60.0, (w - 2.0 * (cnt + 1)) / cnt)
+                for k in range(cnt):
+                    lx = -w / 2.0 + 2.0 + dw / 2.0 + k * (dw + 2.0)
+                    if fstyle == "middle_open" and h >= 1800.0:
+                        _box(f"Door_Low_{k}", lx, d / 2.0 - 9.0, toe + (870.0 - toe) / 2.0, dw, door_t, max(80.0, 868.0 - toe), "fronts", gp_d, "04b_木作门板抽面_Doors")
+                        _box(f"Door_Up_{k}", lx, d / 2.0 - 9.0, 1490.0 + (h - 1490.0) / 2.0, dw, door_t, max(80.0, h - 1492.0), "fronts", gp_d, "04b_木作门板抽面_Doors")
+                    else:
+                        _box(f"Door_{k}", lx, d / 2.0 - 9.0, toe + body_h / 2.0, dw, door_t, max(60.0, body_h - 4.0), "fronts", gp_d, "04b_木作门板抽面_Doors")
         return out
 
     if cat == "sanitary":

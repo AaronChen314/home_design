@@ -31,6 +31,7 @@ from hd.ingest.prep import prep_non_cad_input
 from hd.millwork.pipeline import run_millwork_studio
 from hd.millwork.sculta_studio import find_sculta_binary, sculta_install_hint
 from hd.quotation.engine import run_shanghai_quotation
+from hd.schema_inspect import inspect_schema_topic
 from hd.spatial.room_slice import inspect_room_slice, patch_scene_item
 from hd.spatial.solver import load_scene, solve_scene
 from hd.spatial.validator import run_solve_check
@@ -166,6 +167,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "palettes":
         _emit({"ok": True, "palettes": list_palettes(args.project)})
+        return 0
+    if args.cmd == "schema":
+        _emit(inspect_schema_topic(args.topic))
         return 0
     if args.cmd == "render-suite":
         out_dir = args.out_dir or (args.state_path.parent / f"renders_{args.stage}")

@@ -64,7 +64,7 @@
 
 ---
 
-## 四、Blender 4.x / 5.x 无头管线五大实战排障手册
+## 四、Blender 4.x / 5.x 无头管线十一大实战排障与几何门禁手册
 
 1. **Blender 5.3 无头模式下 `AgX` Look 与 Metal GPU 静默失效**：
    - **现象**：通过 `bl_rna.properties["look"].enum_items` 或 `compute_device_type.enum_items` 预检枚举时，Blender 5.3 无头上下文未初始化 UI 缓存，返回空列表或仅 `['NONE']`，导致代码跳过 `AgX - Medium High Contrast` 与 GPU 加速。
@@ -80,3 +80,22 @@
    - **修复**：`bpy_pbr.py` 采用 `_resolve_tex(tex_dir, fname)` **按单文件名逐级回退**，项目无自定义覆写时无需在项目内冗余拷贝贴图。
 5. **纯 Blender 脚本依赖隔离红线（由 `test_blender_pipeline.py` AST 守护）**：
    - `src/` 下所有 `bpy_*.py` 运行于系统 Blender 内置 Python，**严禁 `import hd`、`pydantic`、`shapely` 或 `ezdxf`**，仅允许使用 Python 标准库、`bpy / bmesh / mathutils` 及同目录 `bpy_*.py` 模块；一切 Shapely 布尔切墙与相机防遮挡计算必须在 `.venv` 侧预解算为 JSON 后传入。
+6. **凹多边形水平挤出封顶黑三角伪影根治（`tessellate_polygon` + 水平面禁平滑）**：
+   - **现象**：带窗帘盒凹口或 L/U 转角的吊顶顶板/底板在 Cycles 光追下出现巨大黑色斜楔三角伪影。
+   - **原因**：① 2D 多边形绕序为顺时针时底面初态法线朝下，`bmesh.ops.triangulate(..., ngon_method="EAR_CLIP")` 在翻转法线前把凹角当凸角跨空拉弦；② 对 `90°` 直角边缘开启无角度保护的 `use_smooth = True` 或错误 `harden_normals` 导致水平大面顶点插值法线歪斜触发阴影终结线黑斑。
+   - **修复**：挤出前用鞋带公式强制统一为**逆时针（`shoelace > 0`）**，封顶一律调用 `mathutils.geometry.tessellate_polygon([pts_3d])`（底层 `BLI_polyfill_calc` 精确处理任意凹多边形），且**所有水平顶/底盖（`|poly.normal.z| >= 0.25`）强制保持 `poly.use_smooth = False`**（仅曲率平滑立面开平滑）。
+7. **无头 `bpy` 网格旋转后 `obj.bound_box` 脏缓存导致模型被拉长数倍**：
+   - **现象**：导入摆件/家具后先调用 `obj.data.transform(rot_mat)` 调整倾斜或朝向，再按 `obj.bound_box` 计算缩放比时，物体在 Z 轴或水平方向被异常拉长数倍。
+   - **原因**：无头模式下 `mesh.transform()` + `mesh.update()` 不会刷新对象级 `obj.bound_box` 缓存（仍保留旋转前的旧包围盒尺寸）。
+   - **修复**：在任何无头归一化或摆放函数中（包括 `bpy_asset_loader.py`），**严禁读取 `obj.bound_box` 计算原尺寸**，一律直接遍历 `[v.co for v in obj.data.vertices]` 计算精确 `vmin / vmax`。
+8. **同向法线共面重叠（Z-Fighting）与纯室内边界数学门禁（`scripts/check_blend_geometry.py`）**：
+   - **现象**：肉眼极难提前发现 `0.0mm` 共面贴合（如灯带紧贴层板底面、正交墙体端面重合），直到 Cycles 渲染出斑驳黑块；或误在窗外建了假建筑与景观树污染室内模型。
+   - **修复**：保存 `.blend` 后统一运行 `blender -b <scene.blend> --python-exit-code 1 -P scripts/check_blend_geometry.py -- --base <base_shell.json>`。脚本按**有向法线 `(nx, ny, nz, d)`**（仅检测法线同向 `n_a · n_b > 0.998` 的外露可见共面，自动放行法线反向 `n_a · n_b ≈ -1` 的柜背贴墙/墙底贴地正常接触面）做 2D 多边形裁剪相交扫描，强制要求 `coplanar_conflict_count == 0` 且 `exterior_outlier_count == 0`。
+9. **做法 A 窗外实景球面 `World` HDRI 双路解耦节点范式（零室外 3D 几何体）**：
+   - **规范**：户型模型严禁在窗外堆砌 3D 假别墅、院墙或高面数树木。统一在 `World` 节点树中用 `Light Path -> MAXIMUM(Is Camera Ray, Is Transmission Ray)` 驱动 `MixShader`：
+     - **分支 1（室内 GI 漫射/反射天光）**：高动态照度（如 `Strength = 1.85 ~ 1.95`），保证室内纵深自然采光充沛；
+     - **分支 2（相机直视与窗玻璃透射外景）**：柔和实景曝光（如 `Strength = 1.05 ~ 1.25`），配合 `Mapping` 的 `Rotation.Z` 对准主采光窗庭院树景、`Location.Z` 微调视平线高度，确保窗外绿意与天空清晰柔和绝不过曝（`bpy_suite_render._setup_world` 已内置支持）。
+10. **小规格手工釉面条砖（如 `65×240mm` 竖贴条砖）单 `BMesh` 3D 实体倒角法**：
+    - **配方**：对厨卫局部特征条砖背景墙，无需依赖易拉伸变形的平面砖贴图；直接在一个 `BMesh` 内循环生成留缝 `1.5mm` 的 `4mm` 厚微倒角实体砖块 + 后衬勾缝底板，为每块砖随机写入 `±2.5%` 亮度的 `TileTint` 顶点色属性并接入 `Principled BSDF (Coat=0.94, Roughness=0.14)`。整面墙仅 `< 1500` 面，侧光下砖缝立体阴影与手工釉面波光远超平面贴图。
+11. **厚透明亚克力桌腿与淋浴屏玻璃的 `Is Shadow Ray` 透明阴影混合**：
+    - **配方**：Cycles 常规 `6~8` 次透射弹射下，`20~30mm` 厚透明亚克力支腿或淋浴玻璃边缘与投影易发黑；必须在折射 `Principled BSDF (Transmission=1.0, IOR=1.49/1.52)` 输出后串联 `MixShader(Fac = Light Path.Is Shadow Ray)` 混合浅色 `Transparent BSDF (0.94, 0.95, 0.96)`，一步消除黑边与死黑阴影。

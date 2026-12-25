@@ -44,10 +44,19 @@ def test_pure_blender_modules_import_only_stdlib_and_bpy() -> None:
 
 def test_builtin_and_custom_style_palettes(tmp_path: Path) -> None:
     names = list_palettes()
-    assert names == ["old_money_emerald", "french_cream", "minimal_microcement", "oriental_quiet_luxury"]
+    assert names == ["neutral_studio", "old_money_emerald", "french_cream", "minimal_microcement", "oriental_quiet_luxury"]
     assert set(BUILTIN_PALETTES) == set(names)
 
-    # Aliases map cleanly to old_money_emerald for 100% backward compatibility
+    # Neutral baseline has zero old-money parquet / smoked-walnut / emerald / boucle bindings
+    for n_alias in ("neutral_studio", "neutral", "default", "clean_neutral"):
+        ns = resolve_palette_spec(StyleSpec(palette_name=n_alias))
+        assert ns["name"] == "neutral_studio"
+        assert ns["overrides"]["oak_floor"]["tex_stem"] == ""  # type: ignore[index]
+        assert ns["overrides"]["walnut"]["tex_stem"] == ""  # type: ignore[index]
+        assert ns["overrides"]["jade_marble"]["tex_stem"] == "warm_calacatta"  # type: ignore[index]
+        assert ns["overrides"]["sofa"]["tex_stem"] == "linen_voile"  # type: ignore[index]
+
+    # Legacy aliases map cleanly to old_money_emerald for 100% backward compatibility
     for alias in ("old_money_emerald", "old_money", "old_money_quiet_luxury", "midcentury_walnut"):
         spec = resolve_palette_spec(StyleSpec(palette_name=alias))
         assert spec["name"] == "old_money_emerald"
@@ -60,17 +69,23 @@ def test_builtin_and_custom_style_palettes(tmp_path: Path) -> None:
     fc = resolve_palette_spec(StyleSpec(palette_name="french_cream"))
     assert fc["overrides"]["wall"]["hex"] == "#F5EFE6"  # type: ignore[index]
     assert fc["overrides"]["walnut"]["hex"] == "#8C6747"  # type: ignore[index]
+    assert fc["overrides"]["walnut"]["tex_stem"] == ""  # type: ignore[index]
     assert fc["overrides"]["jade_marble"]["tex_stem"] == "warm_calacatta"  # type: ignore[index]
     assert fc["overrides"]["brass"]["hex"] == "#D1B178"  # type: ignore[index]
 
     mm = resolve_palette_spec(StyleSpec(palette_name="minimal_microcement"))
     assert mm["overrides"]["wall"]["hex"] == "#DFDCD6"  # type: ignore[index]
-    assert mm["overrides"]["walnut"]["hex"] == "#2E2622"  # type: ignore[index]
+    assert mm["overrides"]["oak_floor"]["tex_stem"] == "limewash_plaster"  # type: ignore[index]
+    assert mm["overrides"]["walnut"]["tex_stem"] == ""  # type: ignore[index]
+    assert mm["overrides"]["sofa"]["tex_stem"] == "linen_voile"  # type: ignore[index]
     assert mm["overrides"]["brass"]["hex"] == "#332E2B"  # type: ignore[index]
 
     oq = resolve_palette_spec(StyleSpec(palette_name="oriental_quiet_luxury", color_temp_k=3000))
     assert oq["overrides"]["wall"]["hex"] == "#EDE6DA"  # type: ignore[index]
     assert oq["overrides"]["oak_floor"]["hex"] == "#AD8762"  # type: ignore[index]
+    assert oq["overrides"]["oak_floor"]["tex_stem"] == ""  # type: ignore[index]
+    assert oq["overrides"]["jade_marble"]["tex_stem"] == "roman_travertine"  # type: ignore[index]
+    assert oq["overrides"]["sofa"]["tex_stem"] == "linen_voile"  # type: ignore[index]
     assert oq["overrides"]["brass"]["hex"] == "#A8844C"  # type: ignore[index]
     assert oq["color_temp_k"] == 3000
 
@@ -78,14 +93,18 @@ def test_builtin_and_custom_style_palettes(tmp_path: Path) -> None:
     wc_ovr = resolve_palette_spec(StyleSpec(palette_name="french_cream", wall_color="#E2EAE5"))
     assert wc_ovr["overrides"]["wall"]["hex"] == "#E2EAE5"  # type: ignore[index]
 
-    # Custom JSON palette under <project>/assets/palettes/<name>.json
+    # Custom JSON palette supporting 7-channel semantic `channels` + fine-grained `overrides`
     pdir = tmp_path / "assets" / "palettes"
     pdir.mkdir(parents=True)
     (pdir / "nordic_birch.json").write_text(
         json.dumps({
             "extends": "french_cream",
             "label": "Nordic Birch Studio",
-            "overrides": {"wall": {"hex": "#F7F6F2"}, "walnut": {"hex": "#C8A97E", "rough": 0.35}},
+            "channels": {
+                "ceiling": {"hex": "#FAF9F5", "rough": 0.88},
+                "wood": {"hex": "#C8A97E", "rough": 0.35, "tex_stem": ""},
+            },
+            "overrides": {"wall": {"hex": "#F7F6F2"}},
         }),
         encoding="utf-8",
     )
@@ -97,7 +116,9 @@ def test_builtin_and_custom_style_palettes(tmp_path: Path) -> None:
     custom = resolve_palette_spec(StyleSpec(palette_name="nordic_birch"), state_fp)
     assert custom["name"] == "nordic_birch"
     assert custom["overrides"]["wall"]["hex"] == "#F7F6F2"  # type: ignore[index]
+    assert custom["overrides"]["ceiling"]["hex"] == "#FAF9F5"  # type: ignore[index]
     assert custom["overrides"]["walnut"]["hex"] == "#C8A97E"  # type: ignore[index]
+    assert custom["overrides"]["door"]["hex"] == "#C8A97E"  # type: ignore[index]
     assert custom["overrides"]["brass"]["hex"] == "#D1B178"  # type: ignore[index]
 
     with pytest.raises(ValueError, match="available palettes"):

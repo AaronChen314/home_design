@@ -8,8 +8,8 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+from bpy import context as _bctx  # type: ignore[import-not-found]
 import bpy  # type: ignore[import-not-found]
-from mathutils import Vector  # type: ignore[import-not-found]
 
 _TEMPLATE_CACHE: dict[str, tuple[object, float, float, float]] = {}
 _MULTIPART_CACHE: dict[str, tuple[list[tuple[str, object]], float, float, float]] = {}
@@ -60,12 +60,15 @@ def _resolve_asset_file(asset_id: str, explicit_path: str = "") -> Path | None:
     for root in [*_PROJECT_ASSET_DIRS, _SHARED_LIB_DIR]:
         if not root.is_dir():
             continue
-        cand_blend = root / aid / f"{aid}_norm.blend"
-        if cand_blend.is_file():
-            return cand_blend.resolve()
-        cand_glb = root / aid / f"{aid}_norm.glb"
-        if cand_glb.is_file():
-            return cand_glb.resolve()
+        for cand in (
+            root / aid / f"{aid}_norm.blend",
+            root / aid / f"{aid}_norm.glb",
+            root / "online_cache" / f"{aid}.blend",
+            root / "online_cache" / f"{aid}.glb",
+            root / "online_cache" / aid / f"{aid}.glb",
+        ):
+            if cand.is_file():
+                return cand.resolve()
     return None
 
 
@@ -101,10 +104,19 @@ def _import_asset_meshes(p: Path) -> list[object]:
         and len(o.data.vertices) >= 3
         and not o.name.startswith(("_Front", "_Right", "_Tpl_"))
     ]
-    for non_mesh in added:
-        if non_mesh not in meshes:
-            bpy.data.objects.remove(non_mesh, do_unlink=True)
+    keep_set = set(meshes)
+    for non_mesh in [o for o in added if o not in keep_set]:
+        bpy.data.objects.remove(non_mesh, do_unlink=True)
     return meshes
+
+
+def _vertices_bounds(meshes: list[object]) -> tuple[float, float, float, float, float, float]:
+    """Compute `(tw, td, th, cx, cy, min_z)` directly from `mesh.vertices` (immune to stale headless `bound_box`)."""
+    xs = [float(v.co.x) for m in meshes for v in m.data.vertices]  # type: ignore[attr-defined]
+    ys = [float(v.co.y) for m in meshes for v in m.data.vertices]  # type: ignore[attr-defined]
+    zs = [float(v.co.z) for m in meshes for v in m.data.vertices]  # type: ignore[attr-defined]
+    x0, x1, y0, y1, z0, z1 = min(xs), max(xs), min(ys), max(ys), min(zs), max(zs)
+    return max(1e-4, x1 - x0), max(1e-4, y1 - y0), max(1e-4, z1 - z0), (x0 + x1) / 2.0, (y0 + y1) / 2.0, z0
 
 
 def _is_semantic_multipart(meshes: list[object], stem_low: str) -> bool:
@@ -132,14 +144,7 @@ def _cache_multipart(cache_key: str, meshes: list[object], stem: str) -> tuple[l
     bpy.ops.object.make_single_user(object=True, obdata=True)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
-    xs, ys, zs = [], [], []
-    for m in meshes:
-        for c in m.bound_box:  # type: ignore[attr-defined]
-            xs.append(float(c[0]))
-            ys.append(float(c[1]))
-            zs.append(float(c[2]))
-    tw, td, th = max(1e-4, max(xs) - min(xs)), max(1e-4, max(ys) - min(ys)), max(1e-4, max(zs) - min(zs))
-    cx, cy, mz = (min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0, min(zs)
+    tw, td, th, cx, cy, mz = _vertices_bounds(meshes)
 
     parts: list[tuple[str, object]] = []
     for idx, m in enumerate(meshes):
@@ -194,11 +199,7 @@ def _load_template(asset_path: str) -> tuple[object, float, float, float] | None
             for poly in tmpl.data.polygons:
                 poly.use_smooth = True
 
-    bb = [Vector(c) for c in tmpl.bound_box]
-    tw = max(1e-4, max(v.x for v in bb) - min(v.x for v in bb))
-    td = max(1e-4, max(v.y for v in bb) - min(v.y for v in bb))
-    th = max(1e-4, max(v.z for v in bb) - min(v.z for v in bb))
-    cx, cy, mz = (min(v.x for v in bb) + max(v.x for v in bb)) / 2.0, (min(v.y for v in bb) + max(v.y for v in bb)) / 2.0, min(v.z for v in bb)
+    tw, td, th, cx, cy, mz = _vertices_bounds([tmpl])
     if abs(cx) > 1e-4 or abs(cy) > 1e-4 or abs(mz) > 1e-4:
         tmpl.location = (-cx, -cy, -mz)
         bpy.ops.object.select_all(action="DESELECT")

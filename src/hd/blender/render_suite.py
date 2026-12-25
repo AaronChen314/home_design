@@ -34,7 +34,10 @@ def _asset_search_dirs(state_path: Path, sub: str) -> list[Path]:
 
 def _discover_hdri_path(state_path: Path) -> str | None:
     for hdir in _asset_search_dirs(state_path, "hdri"):
-        if hdir.is_dir() and (hdrs := sorted(hdir.glob("*.hdr")) or sorted(hdir.glob("*.exr"))): return str(hdrs[0].resolve())
+        if not hdir.is_dir(): continue
+        for pref in ("residential_garden_4k.hdr", "sunny_park_2k.hdr"):
+            if (hdir / pref).is_file(): return str((hdir / pref).resolve())
+        if hdrs := (sorted(hdir.glob("*.hdr")) or sorted(hdir.glob("*.exr"))): return str(hdrs[0].resolve())
     return None
 
 
@@ -174,14 +177,13 @@ def _collect_downlights_and_bath_features(scene: ResolvedScene, cab_lights: list
 
 
 def _collect_sconce_and_fireplace_lights_m(scene: ResolvedScene) -> tuple[list[list[float]], list[list[float]]]:
-    sconces, hearths = [], []
+    sconces: list[list[float]] = []
     for it in scene.items:
-        if it.computed_transform is None or it.category != "bed" or str(it.symbol or "") == "tatami": continue
-        tf, w, d = it.computed_transform, float(it.size_mm[0]) / 1000.0, float(it.size_mm[1]) / 1000.0
-        px, py, pz, rz = tf.x_mm / 1000.0, tf.y_mm / 1000.0, tf.z_mm / 1000.0, math.radians(float(tf.rot_deg))
-        c, s, ly, lz = math.cos(rz), math.sin(rz), -d / 2.0 + 0.105, (1.54 if "master" in it.id else 1.48)
-        for sgn in (-1.0, 1.0): sconces.append([round(px + sgn * (w / 2.0 + 0.32) * c - ly * s, 4), round(py + sgn * (w / 2.0 + 0.32) * s + ly * c, 4), round(pz + lz, 4)])
-    return sconces, hearths
+        if it.computed_transform is None or (it.category != "lighting" and "壁灯" not in it.name):
+            continue
+        tf = it.computed_transform
+        sconces.append([round(tf.x_mm / 1000.0, 4), round(tf.y_mm / 1000.0, 4), round(max(1.35, tf.z_mm / 1000.0), 4)])
+    return sconces, []
 
 
 def _write_suite_gallery_html(gallery_path: Path, job: dict[str, object]) -> None:

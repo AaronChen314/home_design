@@ -86,21 +86,19 @@ def _chain_gentle_windows(segs: list[LineString], max_gap: float = 180.0, max_tu
 
 def _inscribed_clean_coffer(eroded: Polygon) -> Polygon | None:
     minx, miny, maxx, maxy = eroded.bounds
-    if maxx - minx < 1200.0 or maxy - miny < 1200.0: return None
+    if maxx - minx < 1050.0 or maxy - miny < 1050.0: return None
     simp = eroded.simplify(35.0, preserve_topology=True)
     vx = sorted({round(minx + (maxx - minx) * i / 12.0, 1) for i in range(13)} | {round(x, 1) for x, _ in simp.exterior.coords if minx <= x <= maxx})
     vy = sorted({round(miny + (maxy - miny) * i / 12.0, 1) for i in range(13)} | {round(y, 1) for _, y in simp.exterior.coords if miny <= y <= maxy})
     prep_p, best_rect, best_area = eroded.buffer(6.0), None, 0.0
     for i, x0 in enumerate(vx):
         for x1 in vx[i + 1 :]:
-            if x1 - x0 < 1250.0: continue
+            if x1 - x0 < 1050.0: continue
             for j, y0 in enumerate(vy):
                 for y1 in vy[j + 1 :]:
-                    if y1 - y0 >= 1250.0 and (area := (x1 - x0) * (y1 - y0)) > best_area and prep_p.contains(cand := box(x0, y0, x1, y1)):
+                    if y1 - y0 >= 1050.0 and (area := (x1 - x0) * (y1 - y0)) > best_area and prep_p.contains(cand := box(x0, y0, x1, y1)):
                         best_area, best_rect = area, cand
-    if best_rect is None: return None
-    rad = min(320.0, (best_rect.bounds[2] - best_rect.bounds[0]) * 0.22, (best_rect.bounds[3] - best_rect.bounds[1]) * 0.22)
-    return _largest_poly(best_rect.buffer(-rad, quad_segs=12).buffer(rad, quad_segs=12)) or best_rect
+    return best_rect
 
 
 def _collect_window_curtain_spans(scene: ResolvedScene) -> tuple[list[Polygon], list[dict[str, object]]]:
@@ -222,7 +220,9 @@ def build_hardscape_data(scene: ResolvedScene) -> dict[str, object]:
     blocker_u, rmap = (unary_union(floor_blockers + op_blockers) if (floor_blockers or op_blockers) else Polygon()), {r.id: Polygon(r.polygon) for r in scene.rooms}
     for r in scene.rooms:
         rpoly, rname = rmap[r.id], r.name
-        is_bath, is_flat2600, is_corr, is_wet = any(k in rname for k in BATH_KEYS), any(k in rname for k in FLAT_2600_KEYS), any(k in rname for k in CORRIDOR_KEYS), any(k in rname for k in WET_KEYS)
+        is_bath = any(k in rname for k in BATH_KEYS)
+        is_flat2600 = any(k in rname for k in FLAT_2600_KEYS) and not any(k in rname for k in ("客", "餐", "卧"))
+        is_corr, is_wet = any(k in rname for k in CORRIDOR_KEYS), (any(k in rname for k in WET_KEYS) and not any(k in rname for k in ("客", "餐", "卧")))
         r_pocket = rpoly.intersection(pocket_union) if (not is_wet and not pocket_union.is_empty) else Polygon()
         if is_bath or is_flat2600 or is_corr:
             z_sof = (ceil_top - 350.0) if is_bath else ((ceil_top - 200.0) if is_flat2600 else (ceil_top - 320.0))
@@ -238,20 +238,17 @@ def build_hardscape_data(scene: ResolvedScene) -> dict[str, object]:
             talls = tall_by_room.get(r.id, [])
             z_sof = min(ceil_top - 200.0, max([h for _, h in talls], default=ceil_top - 320.0))
             avail = rpoly.difference(unary_union([p for p, _ in talls]) if talls else Polygon()).difference(r_pocket)
-            if r.id == "r_bed_master":
-                minx, miny, maxx, maxy = rpoly.bounds
-                avail = avail.intersection(box(minx + 2450.0, miny, maxx, maxy))
             margin = 460.0 if ("客" in rname or "餐" in rname) else 360.0
             raw_cof = _largest_poly(avail.buffer(-margin, join_style=2))
-            cof = _inscribed_clean_coffer(raw_cof) if raw_cof is not None and raw_cof.area > 1_800_000.0 else None
-            if cof is not None and cof.area > 1_500_000.0:
+            cof = _inscribed_clean_coffer(raw_cof) if raw_cof is not None and raw_cof.area > 1_300_000.0 else None
+            if cof is not None and cof.area > 1_200_000.0:
                 sof_body, p_fields = _pocket_fields(r_pocket, rpoly.difference(cof).difference(r_pocket), ceil_top)
                 dl_track = cof.buffer(margin * 0.48, join_style=2)
                 dls = compute_room_downlights(rpoly, r.lighting) if r.lighting is not None else (_sample_downlights(dl_track.exterior, 1450.0) if isinstance(dl_track, Polygon) else [])
                 dls_use, cc, cb, cof_rings = (dls if r.lighting else dls[:8]), cof.centroid, cof.bounds, _hole_free_rings(cof)
                 along_y, max_span = (cb[3] - cb[1]) >= (cb[2] - cb[0]), max(cb[2] - cb[0], cb[3] - cb[1])
                 slot_len = min(2800.0, max_span * 0.64) if any(k in rname for k in ("客", "餐", "主卧")) else 0.0
-                ceilings.append({"room_id": r.id, "kind": "coffer", "soffit_z_mm": z_sof, "ceil_top_mm": ceil_top, "soffit_rings": _hole_free_rings(_punch_downlights(sof_body, dls_use)), "recess_rings": cof_rings, "coffer_rings": cof_rings, "coffer_z_mm": ceil_top - 80.0, "eye1_rings": _hole_free_rings(sof_body.intersection(rpoly.difference(rpoly.buffer(-48.0, join_style=2)))), "eye2_rings": _hole_free_rings(sof_body.intersection(rpoly.difference(rpoly.buffer(-22.0, join_style=2)))), "cove_lip_rings": _hole_free_rings(cof.difference(cof.buffer(-92.0, quad_segs=10))), "baffle_rings": _hole_free_rings(cof.buffer(-74.0, quad_segs=10).difference(cof.buffer(-92.0, quad_segs=10))), "led_rings": _hole_free_rings(cof.buffer(-44.0, quad_segs=10).difference(cof.buffer(-66.0, quad_segs=10))), "vault_mould_rings": _hole_free_rings(cof.buffer(-125.0, quad_segs=10).difference(cof.buffer(-142.0, quad_segs=10))), "downlights_mm": dls_use, "linear_slot": [round(cc.x, 1), round(cc.y, 1), round(slot_len, 1), 1 if along_y else 0] if slot_len >= 850.0 else None, **p_fields})
+                ceilings.append({"room_id": r.id, "kind": "coffer", "soffit_z_mm": z_sof, "ceil_top_mm": ceil_top, "soffit_rings": _hole_free_rings(_punch_downlights(sof_body, dls_use)), "recess_rings": cof_rings, "coffer_rings": cof_rings, "coffer_z_mm": ceil_top - 80.0, "eye1_rings": _hole_free_rings(sof_body.intersection(rpoly.difference(rpoly.buffer(-48.0, join_style=2)))), "eye2_rings": _hole_free_rings(sof_body.intersection(rpoly.difference(rpoly.buffer(-22.0, join_style=2)))), "cove_lip_rings": _hole_free_rings(cof.difference(cof.buffer(-92.0, join_style=2))), "baffle_rings": _hole_free_rings(cof.buffer(-74.0, join_style=2).difference(cof.buffer(-92.0, join_style=2))), "led_rings": _hole_free_rings(cof.buffer(-44.0, join_style=2).difference(cof.buffer(-66.0, join_style=2))), "downlights_mm": dls_use, "linear_slot": [round(cc.x, 1), round(cc.y, 1), round(slot_len, 1), 1 if along_y else 0] if slot_len >= 850.0 else None, **p_fields})
             else:
                 sof_body, p_fields = _pocket_fields(r_pocket, rpoly.difference(r_pocket), ceil_top)
                 dl_ring, rp_c = _largest_poly(sof_body.buffer(-min(500.0, math.sqrt(rpoly.area) * 0.24), join_style=2)), sof_body.representative_point()
@@ -278,10 +275,5 @@ def build_hardscape_data(scene: ResolvedScene) -> dict[str, object]:
             tiles = [rg for gx in range(int(math.floor(minx / sx_t) * sx_t), int(maxx) + 1, int(sx_t)) for gy in range(int(math.floor(miny / sy_t) * sy_t), int(maxy) + 1, int(sy_t)) if not (cell := box(gx + gap, gy + gap, gx + sx_t - gap, gy + sy_t - gap).intersection(inner_fl)).is_empty and cell.area > 900.0 for rg in _hole_free_rings(cell)]
             floor_panels.append({"room_id": r.id, "is_wet": True, "tiles": tiles})
 
-    imap = {it.id: it for it in scene.items}
-    for rid_k, iid_k, hw_r, hd1, hd2, rad_r in (("living", "desk_living", 1950, 1450, 1450, 320), ("master", "bed_master", 1500, 1650, 950, 220)):
-        if iid_k in imap and (tf := imap[iid_k].computed_transform):
-            rug_p = box(tf.x_mm - hw_r, tf.y_mm - hd1, tf.x_mm + hw_r, tf.y_mm + hd2).buffer(-rad_r, quad_segs=9).buffer(rad_r, quad_segs=9)
-            rugs.append({"id": rid_k, "outer": _hole_free_rings(rug_p), "inner": _hole_free_rings(rug_p.buffer(-150, quad_segs=8))})
     fused_counters, fused_counter_item_ids = _build_fused_counters(scene, rmap)
     return {"ceilings": ceilings, "curtain_spans": curtain_spans, "skirtings": skirtings, "bath_walls": bath_walls, "floor_panels": floor_panels, "thresholds": thresholds, "rugs": rugs, "fused_counters": fused_counters, "fused_counter_item_ids": fused_counter_item_ids}

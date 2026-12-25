@@ -242,8 +242,14 @@ def test_cad_item_symbols_all_subtypes_and_overlay_mode() -> None:
 
     low_cab = "\n".join(render_item_symbol(_item("c3", "电视柜", "cabinet", (2000, 400, 500)), False, sy))
     tall_cab = "\n".join(render_item_symbol(_item("c4", "玄关高柜", "cabinet", (1600, 450, 2400)), False, sy))
+    wall_cab = "\n".join(render_item_symbol(SceneItem(
+        id="c5", name="厨房东吊柜", category="cabinet", room_id="r1", size_mm=(1200, 350, 850),
+        symbol="wall_cabinet", placement=PlacementSpec(mode="center"),
+        computed_transform=Transform3D(x_mm=500.0, y_mm=600.0, z_mm=1550.0, rot_deg=0.0),
+    ), False, sy))
     assert low_cab.count('stroke-dasharray="55,35"') == 1
     assert tall_cab.count('stroke-dasharray="55,35"') == 2
+    assert 'stroke="#C2410C"' in wall_cab and 'stroke-dasharray="48,26"' in wall_cab and "translate(0.0,77.0)" in wall_cab
 
     wc = "\n".join(render_item_symbol(_item("s1", "智能马桶", "sanitary", (450, 700, 780)), False, sy))
     shower = "\n".join(render_item_symbol(_item("s2", "淋浴区", "sanitary", (1000, 1000, 2200)), False, sy))

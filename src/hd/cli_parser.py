@@ -105,6 +105,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_pal = sub.add_parser("palettes", help="List built-in and project custom declarative style palettes")
     p_pal.add_argument("--project", type=Path, default=None)
 
+    p_sch = sub.add_parser("schema", help="Progressive on-demand Schema inspector (outline or specific topic slice)")
+    p_sch.add_argument("topic", nargs="?", default="outline", help="Topic key (e.g. placement, millwork_lod200, style_channels, mep)")
+
     p_rs = sub.add_parser("render-suite", help="Zero-script automated multi-room Clay, Cutaway & Cycles PBR render suite")
     p_rs.add_argument("state_path", type=Path)
     p_rs.add_argument("-o", "--out-dir", type=Path, default=None)
